@@ -103,8 +103,8 @@ function RoutedApp() {
   const navigate = useNavigate();
   const providers = useAppStore((s) => s.providers);
 
-  // Double-tap F: stop active playback views and open decoy destination tab.
-  useDoubleKeyShortcut("f", () => {
+  // Double-tap E: stop active playback views and open decoy destination tab.
+  useDoubleKeyShortcut("e", () => {
     const ui = useUIStore.getState();
     if (ui.detail) ui.closeDetail();
     if (ui.commandOpen) ui.setCommandOpen(false);

@@ -543,7 +543,7 @@ export function SettingsPage() {
 
           <SectionCard
             title="Quick switch"
-            description="Press F twice quickly anywhere outside text fields to stop active playback and switch straight to another site."
+            description="Press E twice quickly anywhere outside text fields to stop active playback and switch straight to another site."
           >
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -551,10 +551,10 @@ export function SettingsPage() {
                   <span>Shortcut</span>
                   <span className="inline-flex items-center gap-1">
                     <kbd className="rounded-ctl border border-hairline bg-surface-2 px-2 py-0.5 font-mono text-xs text-ink">
-                      F
+                      E
                     </kbd>
                     <kbd className="rounded-ctl border border-hairline bg-surface-2 px-2 py-0.5 font-mono text-xs text-ink">
-                      F
+                      E
                     </kbd>
                   </span>
                 </div>

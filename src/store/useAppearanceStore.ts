@@ -106,7 +106,7 @@ interface AppearanceState {
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
   toggleSidebarCollapsed: () => void;
-  // double-F quick-switch destination (stops theater playback + switches tab)
+  // double-E quick-switch destination (stops theater playback + switches tab)
   quickSwitchUrl: string;
   setQuickSwitchUrl: (url: string) => void;
 }
