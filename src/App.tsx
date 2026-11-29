@@ -11,7 +11,12 @@ import TitleDetailModal from "./components/detail/TitleDetailModal";
 import { ErrorBoundary } from "./components/shared/ErrorBoundary";
 import Toaster from "./components/shared/Toaster";
 import { useAppStore } from "./store/useAppStore";
-import { useAppearanceStore } from "./store/useAppearanceStore";
+import {
+  openQuickSwitchTarget,
+  useAppearanceStore,
+} from "./store/useAppearanceStore";
+import { useUIStore } from "./store/useUIStore";
+import { useDoubleKeyShortcut } from "./hooks/useKeyboardShortcut";
 import { syncEmbedHosts } from "./services/embedHosts";
 import { ROUTE_TRANSITION } from "./services/motion";
 import { TmdbError } from "./services/tmdb";
@@ -95,7 +100,20 @@ function DeepLinkHandler() {
 
 function RoutedApp() {
   const location = useLocation();
+  const navigate = useNavigate();
   const providers = useAppStore((s) => s.providers);
+
+  // Double-tap F: stop active playback views and open decoy destination tab.
+  useDoubleKeyShortcut("f", () => {
+    const ui = useUIStore.getState();
+    if (ui.detail) ui.closeDetail();
+    if (ui.commandOpen) ui.setCommandOpen(false);
+    if (ui.sourcesOpen) ui.setSourcesOpen(false);
+    if (location.pathname.startsWith("/watch")) {
+      navigate("/", { replace: true });
+    }
+    openQuickSwitchTarget();
+  });
   const windowGlass = useAppearanceStore((s) => s.windowGlass);
   const compatibilityMode = useAppearanceStore(
     (s) => s.compatibilityMode,

@@ -1,13 +1,16 @@
 import { motion } from "framer-motion";
 import type { Variants } from "framer-motion";
-import { Server, Trash2, Upload } from "lucide-react";
+import { ExternalLink, Server, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
-import type { ChangeEvent, CSSProperties } from "react";
+import type { ChangeEvent, CSSProperties, FormEvent } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { DestructiveRow } from "../components/settings/DestructiveRow";
 import Switch from "../components/settings/Switch";
 import {
   AMBIENT_PRESETS,
+  QUICK_SWITCH_PRESETS,
+  normalizeQuickSwitchUrl,
+  openQuickSwitchTarget,
   useAppearanceStore,
   WALLPAPER_KEY,
 } from "../store/useAppearanceStore";
@@ -241,6 +244,12 @@ export function SettingsPage() {
   const setCompatibilityMode = useAppearanceStore(
     (state) => state.setCompatibilityMode,
   );
+  const quickSwitchUrl = useAppearanceStore((state) => state.quickSwitchUrl);
+  const setQuickSwitchUrl = useAppearanceStore(
+    (state) => state.setQuickSwitchUrl,
+  );
+  const [quickUrlDraft, setQuickUrlDraft] = useState(quickSwitchUrl);
+  const [quickUrlError, setQuickUrlError] = useState<string | null>(null);
   const pushToast = useToastStore((state) => state.pushToast);
   const setSourcesOpen = useUIStore((state) => state.setSourcesOpen);
 
@@ -304,6 +313,23 @@ export function SettingsPage() {
     setAmbientBackdrop("custom");
     pushToast({ title: "Wallpaper set", tone: "success" });
     event.target.value = "";
+  };
+
+  const applyQuickSwitchUrl = (raw: string) => {
+    const normalized = normalizeQuickSwitchUrl(raw);
+    if (!normalized) {
+      setQuickUrlError("Enter a valid http or https address.");
+      return;
+    }
+    setQuickUrlError(null);
+    setQuickSwitchUrl(normalized);
+    setQuickUrlDraft(normalized);
+    pushToast({ title: "Quick switch destination saved", tone: "success" });
+  };
+
+  const onQuickSwitchSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    applyQuickSwitchUrl(quickUrlDraft);
   };
 
   const providers = useAppStore((state) => state.providers);
@@ -512,6 +538,92 @@ export function SettingsPage() {
                 Per-source opt-out stays available in Manage sources, for
                 keeping the rest protected.
               </p>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title="Quick switch"
+            description="Press F twice quickly anywhere outside text fields to stop active playback and switch straight to another site."
+          >
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-sm text-ink">
+                  <span>Shortcut</span>
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="rounded-ctl border border-hairline bg-surface-2 px-2 py-0.5 font-mono text-xs text-ink">
+                      F
+                    </kbd>
+                    <kbd className="rounded-ctl border border-hairline bg-surface-2 px-2 py-0.5 font-mono text-xs text-ink">
+                      F
+                    </kbd>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openQuickSwitchTarget(quickSwitchUrl)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-4 text-sm font-semibold text-ink transition-colors duration-[250ms] ease-in-out hover:bg-white/15 active:scale-[0.96]"
+                >
+                  <ExternalLink size={15} aria-hidden="true" />
+                  Test quick switch
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {QUICK_SWITCH_PRESETS.map((preset) => {
+                  const selected =
+                    normalizeQuickSwitchUrl(quickSwitchUrl) ===
+                    normalizeQuickSwitchUrl(preset.url);
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => applyQuickSwitchUrl(preset.url)}
+                      className={`min-h-11 rounded-ctl border px-3.5 text-sm transition-colors duration-[250ms] ease-in-out active:scale-[0.96] ${
+                        selected
+                          ? "border-white/25 bg-white/[0.08] text-ink"
+                          : "border-hairline text-ink-dim hover:border-white/15 hover:text-ink"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <form
+                onSubmit={onQuickSwitchSubmit}
+                className="flex flex-col gap-2 sm:flex-row"
+              >
+                <label htmlFor="quick-switch-url" className="sr-only">
+                  Quick switch URL
+                </label>
+                <input
+                  id="quick-switch-url"
+                  type="url"
+                  inputMode="url"
+                  value={quickUrlDraft}
+                  onChange={(event) => {
+                    setQuickUrlDraft(event.target.value);
+                    if (quickUrlError) {
+                      setQuickUrlError(null);
+                    }
+                  }}
+                  placeholder="https://www.youtube.com"
+                  className="min-h-11 min-w-0 flex-1 rounded-ctl border border-hairline bg-white/[0.04] px-3 text-sm text-ink placeholder:text-ink-dim focus:border-white/40 max-lg:text-base"
+                />
+                <button
+                  type="submit"
+                  className="min-h-11 shrink-0 rounded-lg bg-accent px-5 text-sm font-bold text-canvas transition-colors duration-[250ms] ease-in-out hover:bg-white/80 active:scale-[0.96]"
+                >
+                  Save URL
+                </button>
+              </form>
+              {quickUrlError && (
+                <p role="alert" className="text-xs text-red-400">
+                  {quickUrlError}
+                </p>
+              )}
             </div>
           </SectionCard>
 

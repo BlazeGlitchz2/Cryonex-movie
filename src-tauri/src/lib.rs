@@ -81,6 +81,33 @@ fn set_compat_mode(enabled: bool, state: tauri::State<CompatFlag>) {
   state.0.store(enabled, Ordering::SeqCst);
 }
 
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+  let parsed = Url::parse(url.trim()).map_err(|_| "Invalid URL".to_string())?;
+  if !matches!(parsed.scheme(), "http" | "https") {
+    return Err("Only http and https URLs are allowed".to_string());
+  }
+  #[cfg(target_os = "macos")]
+  let mut cmd = {
+    let mut c = std::process::Command::new("open");
+    c.arg(parsed.as_str());
+    c
+  };
+  #[cfg(target_os = "linux")]
+  let mut cmd = {
+    let mut c = std::process::Command::new("xdg-open");
+    c.arg(parsed.as_str());
+    c
+  };
+  #[cfg(target_os = "windows")]
+  let mut cmd = {
+    let mut c = std::process::Command::new("cmd");
+    c.args(["/C", "start", "", parsed.as_str()]);
+    c
+  };
+  cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 // Every deep-link navigation lands here, so Nova can verify (and audit) where the app actually went.
 #[tauri::command]
 fn log_nav(url: String) {
@@ -194,7 +221,8 @@ pub fn run() {
       set_embed_hosts,
       log_nav,
       set_adblock,
-      set_compat_mode
+      set_compat_mode,
+      open_external_url
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

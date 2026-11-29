@@ -10,6 +10,7 @@ function isTextEntry(target: EventTarget | null): boolean {
   return (
     target.tagName === "INPUT" ||
     target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT" ||
     target.isContentEditable
   );
 }
@@ -49,4 +50,56 @@ export function useKeyboardShortcut(key: string, handler: () => void): void {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [key]);
+}
+
+/**
+ * Triggers handler when a plain key is tapped twice within `windowMs`.
+ * Ignores held auto-repeat, modifier combos, and text entry elements.
+ */
+export function useDoubleKeyShortcut(
+  key: string,
+  handler: () => void,
+  windowMs = 450,
+): void {
+  const handlerRef = useRef(handler);
+
+  useEffect(() => {
+    handlerRef.current = handler;
+  });
+
+  useEffect(() => {
+    const targetKey = key.toLowerCase();
+    let lastTapAt = 0;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.repeat ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey ||
+        isTextEntry(event.target)
+      ) {
+        lastTapAt = 0;
+        return;
+      }
+
+      if (event.key.toLowerCase() !== targetKey) {
+        lastTapAt = 0;
+        return;
+      }
+
+      const now = Date.now();
+      if (lastTapAt > 0 && now - lastTapAt <= windowMs) {
+        lastTapAt = 0;
+        event.preventDefault();
+        handlerRef.current();
+      } else {
+        lastTapAt = now;
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [key, windowMs]);
 }
