@@ -1,10 +1,19 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { Variants } from "framer-motion";
-import { ChevronDown, ChevronUp, Pencil, Plus, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  X,
+} from "lucide-react";
 import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -12,12 +21,17 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import {
+  BACKDROP_FADE,
+  EXPO_OUT,
+  SPRING_SNAPPY,
+  dialogVariants,
+} from "../../services/motion";
 import { useAppStore } from "../../store/useAppStore";
+import { useToastStore } from "../../store/useToastStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { StreamProvider } from "../../types/media";
 import Switch from "./Switch";
-
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
 
 // AppShell owns the same query; matching it keeps one nav/chrome breakpoint contract
 const DESKTOP_QUERY = window.matchMedia("(min-width: 1024px)");
@@ -29,12 +43,12 @@ function subscribeDesktop(onChange: () => void) {
 
 const rowStagger: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.06 } },
+  show: { transition: { staggerChildren: 0.035 } },
 };
 
 const rowRise: Variants = {
   hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: EASE } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.28, ease: EXPO_OUT } },
 };
 
 // touch needs 44px targets, so the compact desktop icon buttons grow below lg
@@ -239,6 +253,7 @@ function ProviderRow({
   provider,
   index,
   total,
+  canReorder,
   isDefault,
   isEditing,
   isArmedForRemove,
@@ -253,6 +268,7 @@ function ProviderRow({
   provider: StreamProvider;
   index: number;
   total: number;
+  canReorder: boolean;
   isDefault: boolean;
   isEditing: boolean;
   isArmedForRemove: boolean;
@@ -270,13 +286,20 @@ function ProviderRow({
     <motion.div
       variants={rowRise}
       layout
-      transition={{ duration: 0.45, ease: EASE }}
+      transition={SPRING_SNAPPY}
       className="material-card rounded-card p-3"
     >
       {/* below lg the controls wrap under the name, so a 360px row never collides */}
       <div className="flex items-start gap-3 max-lg:flex-col">
         <div className="min-w-0 flex-1 max-lg:w-full">
           <div className="flex items-center gap-3">
+            {/* the dot is the real live-status marker: emerald only when this source is enabled */}
+            <span
+              aria-hidden="true"
+              className={`size-1.5 shrink-0 rounded-full ${
+                provider.enabled ? "bg-emerald" : "bg-white/25"
+              }`}
+            />
             <span
               className={`font-display text-sm ${
                 provider.enabled ? "text-ink" : "text-ink-dim"
@@ -328,9 +351,12 @@ function ProviderRow({
           <motion.button
             type="button"
             aria-label={`Move ${provider.name} up`}
-            disabled={index === 0}
+            title={
+              canReorder ? `Move ${provider.name} up` : "Clear filter to reorder"
+            }
+            disabled={!canReorder || index === 0}
             onClick={() => onMove(provider.id, -1)}
-            whileTap={{ scale: 0.94, transition: { duration: 0.25, ease: EASE } }}
+            whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
             className={iconButtonClass}
           >
             <ChevronUp size={16} aria-hidden="true" />
@@ -338,9 +364,14 @@ function ProviderRow({
           <motion.button
             type="button"
             aria-label={`Move ${provider.name} down`}
-            disabled={index === total - 1}
+            title={
+              canReorder
+                ? `Move ${provider.name} down`
+                : "Clear filter to reorder"
+            }
+            disabled={!canReorder || index === total - 1}
             onClick={() => onMove(provider.id, 1)}
-            whileTap={{ scale: 0.94, transition: { duration: 0.25, ease: EASE } }}
+            whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
             className={iconButtonClass}
           >
             <ChevronDown size={16} aria-hidden="true" />
@@ -411,11 +442,29 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
     (state) => state.toggleProviderEnabled,
   );
   const moveProvider = useAppStore((state) => state.moveProvider);
+  const resetProviders = useAppStore((state) => state.resetProviders);
   const setActiveProvider = useAppStore((state) => state.setActiveProvider);
+  const pushToast = useToastStore((state) => state.pushToast);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [armedRemoveId, setArmedRemoveId] = useState<string | null>(null);
+  const [armedReset, setArmedReset] = useState(false);
+  const [search, setSearch] = useState("");
   const [addFormKey, setAddFormKey] = useState(0);
+
+  const trimmed = search.trim().toLowerCase();
+  const filteredProviders = useMemo(() => {
+    if (!trimmed) {
+      return providers;
+    }
+    return providers.filter(
+      (provider) =>
+        provider.name.toLowerCase().includes(trimmed) ||
+        (provider.badge?.toLowerCase().includes(trimmed) ?? false) ||
+        provider.movieTemplate.toLowerCase().includes(trimmed) ||
+        provider.tvTemplate.toLowerCase().includes(trimmed),
+    );
+  }, [providers, trimmed]);
 
   useEffect(() => {
     const previouslyFocused =
@@ -499,10 +548,10 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
   return (
     <motion.div
       className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/70 p-4 max-lg:items-end max-lg:p-0"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3, ease: EASE }}
+      variants={BACKDROP_FADE}
+      initial="initial"
+      animate="animate"
+      exit="exit"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -515,53 +564,120 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-label="Streaming sources"
         className="material-modal flex max-h-[80vh] w-[560px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-[24px] max-lg:max-h-[85dvh] max-lg:w-full max-lg:max-w-none max-lg:rounded-t-[24px] max-lg:rounded-b-none"
-        // below lg the sheet rises from the bottom edge; desktop keeps its scale-settle
-        initial={{ opacity: 0, ...(isDesktop ? { scale: 0.96 } : { y: 56 }) }}
-        animate={{
-          opacity: 1,
-          ...(isDesktop
-            ? {
-                // 2% overshoot on settle, one gentle keyframe pass, no bounce
-                scale: [0.96, 1.008, 1],
-                transition: { duration: 0.55, ease: EASE, times: [0, 0.7, 1] },
-              }
-            : {
-                y: 0,
-                transition: { duration: 0.55, ease: EASE },
-              }),
-        }}
-        exit={{
-          opacity: 0,
-          ...(isDesktop ? { scale: 0.96 } : { y: 56 }),
-          transition: { duration: 0.3, ease: EASE },
-        }}
+        variants={dialogVariants(isDesktop)}
+        initial="initial"
+        animate="animate"
+        exit="exit"
         onKeyDown={onPanelKeyDown}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-hairline px-5 pb-4 pt-5">
-          <div>
-            <h2 className="font-display text-sm font-semibold text-ink">
-              Streaming sources
-            </h2>
-            <p className="mt-1 max-w-90 text-sm text-ink-dim">
-              Each source is an embed server template. Cryonex fills in the
-              TMDB id, season and episode to build the player URL.
-            </p>
+        <div className="border-b border-hairline px-5 pb-4 pt-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-sm font-semibold text-ink">
+                Streaming sources
+              </h2>
+              <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                <p className="text-xs text-ink-dim">
+                  {providers.filter((provider) => provider.enabled).length} of{" "}
+                  {providers.length} enabled. Order sets the bar sequence.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (armedReset) {
+                      resetProviders();
+                      setArmedReset(false);
+                      setEditingId(null);
+                      setArmedRemoveId(null);
+                      pushToast({
+                        title: "Sources reset to defaults",
+                        tone: "success",
+                      });
+                    } else {
+                      setArmedReset(true);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-ctl border px-2.5 py-1 text-xs font-medium transition-colors duration-[250ms] ease-in-out max-lg:min-h-11 ${
+                    armedReset
+                      ? "border-white/30 bg-white/10 text-ink"
+                      : "border-hairline text-ink-dim hover:border-white/20 hover:text-ink"
+                  }`}
+                >
+                  <RotateCcw size={12} aria-hidden="true" />
+                  {armedReset ? "Confirm reset?" : "Reset defaults"}
+                </button>
+                {armedReset && (
+                  <button
+                    type="button"
+                    onClick={() => setArmedReset(false)}
+                    className="text-xs text-ink-dim underline underline-offset-2 hover:text-ink max-lg:min-h-11"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+              <p className="mt-1.5 max-w-90 text-sm text-ink-dim">
+                Each source is an embed server template. Cryonex fills in the
+                TMDB id, season and episode to build the player URL.
+              </p>
+            </div>
+            <button
+              type="button"
+              autoFocus
+              aria-label="Close streaming sources"
+              onClick={onClose}
+              className="grid place-items-center rounded-ctl p-1.5 text-ink-dim transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 hover:text-ink max-lg:size-11"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
           </div>
-          <button
-            type="button"
-            autoFocus
-            aria-label="Close streaming sources"
-            onClick={onClose}
-            className="grid place-items-center rounded-ctl p-1.5 text-ink-dim transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 hover:text-ink max-lg:size-11"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
+          <div className="mt-3 flex items-center gap-2 rounded-ctl border border-hairline bg-canvas/80 px-3 focus-within:border-white/60 focus-within:ring-2 focus-within:ring-white/50">
+            <Search
+              size={14}
+              aria-hidden="true"
+              className="shrink-0 text-ink-dim"
+            />
+            <label htmlFor="sources-filter" className="sr-only">
+              Filter streaming sources
+            </label>
+            <input
+              id="sources-filter"
+              type="text"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={`Filter ${providers.length} sources by name, badge, or host...`}
+              className="w-full bg-transparent py-2 text-sm text-ink placeholder:text-ink-dim focus:outline-none max-lg:min-h-11 max-lg:text-base"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear source filter"
+                className="grid size-7 shrink-0 place-items-center rounded-full text-ink-dim transition-colors duration-[250ms] ease-in-out hover:text-ink max-lg:size-11"
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 max-lg:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-4 max-lg:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {providers.length === 0 ? (
             <p className="py-6 text-sm text-ink-dim">
               No sources yet. Add one below.
             </p>
+          ) : filteredProviders.length === 0 ? (
+            <div className="py-6 text-center">
+              <p className="text-sm text-ink-dim">
+                No sources match &ldquo;{search.trim()}&rdquo;.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="mt-2 rounded-ctl border border-hairline px-3 py-1.5 text-xs font-medium text-ink transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 max-lg:min-h-11"
+              >
+                Clear filter
+              </button>
+            </div>
           ) : (
             <motion.div
               variants={rowStagger}
@@ -569,12 +685,13 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
               animate="show"
               className="space-y-3"
             >
-              {providers.map((provider, index) => (
+              {filteredProviders.map((provider, index) => (
                 <ProviderRow
                   key={provider.id}
                   provider={provider}
                   index={index}
-                  total={providers.length}
+                  total={filteredProviders.length}
+                  canReorder={!trimmed}
                   isDefault={activeProviderId === provider.id}
                   isEditing={editingId === provider.id}
                   isArmedForRemove={armedRemoveId === provider.id}

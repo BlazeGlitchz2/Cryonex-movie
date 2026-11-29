@@ -11,6 +11,12 @@ import {
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  EXPO_IN,
+  SPRING_CARD,
+  SPRING_SNAPPY,
+  SPRING_STAGE,
+} from "../../services/motion";
+import {
   fetchMediaDetails,
   fetchSeasonEpisodes,
 } from "../../services/tmdb";
@@ -19,12 +25,14 @@ import { buildWatchPath } from "../shared/MediaCard";
 import { standardQueryOptions } from "../shared/MediaRow";
 import TmdbImage from "../shared/TmdbImage";
 
-// Motion v2 token from DESIGN.md
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
-
 // dock transport keeps 44px touch targets below lg; desktop sizes unchanged
 const CIRCLE_BTN =
-  "grid size-10 max-lg:size-11 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-in-out hover:border-white disabled:cursor-not-allowed disabled:border-white/20 disabled:opacity-40";
+  "grid size-10 max-lg:size-11 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-smooth hover:border-white disabled:cursor-not-allowed disabled:border-white/20 disabled:opacity-40";
+
+// secondary transport (episode steps, server cycle, theater) collapses at
+// rest and opens on hover or keyboard focus; touch keeps it open
+const EXPAND =
+  "flex items-center gap-2 overflow-hidden opacity-0 max-w-0 transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/dock:max-w-[13rem] group-hover/dock:opacity-100 group-focus-within/dock:max-w-[13rem] group-focus-within/dock:opacity-100 [@media(hover:none)]:max-w-[13rem] [@media(hover:none)]:opacity-100";
 
 export function MiniPlayerDock() {
   const navigate = useNavigate();
@@ -106,26 +114,37 @@ export function MiniPlayerDock() {
     entry !== undefined && !dismissed && !pathname.startsWith("/watch");
 
   const thumbClass =
-    "size-11 shrink-0 rounded-xl border border-hairline object-cover";
+    "size-11 shrink-0 rounded-xl border border-hairline object-cover transition-transform duration-350 ease-smooth group-hover/dock:scale-[1.06]";
 
   return (
     <AnimatePresence>
       {visible && entry && (
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 0, y: 20, scale: 0.96 }}
           animate={{
             opacity: 1,
             y: 0,
-            // stage-tier spring from DESIGN.md, settles in about 550ms
-            transition: { type: "spring", stiffness: 180, damping: 24 },
+            scale: 1,
+            transition: SPRING_STAGE,
           }}
           exit={{
             opacity: 0,
-            y: 24,
-            transition: { duration: 0.3, ease: EASE },
+            y: 16,
+            scale: 0.97,
+            transition: { duration: 0.18, ease: EXPO_IN },
           }}
-          className="material-dock fixed left-1/2 z-40 flex w-max -translate-x-1/2 items-center gap-3 rounded-hero px-5 py-2.5 shadow-2xl dock-bottom max-lg:gap-2 max-lg:px-3 max-lg:max-w-[calc(100vw-2rem)] max-lg:dock-bottom-raised lg:max-w-3xl"
+          whileHover={{
+            y: -3,
+            transition: SPRING_CARD,
+          }}
+          className="material-dock group/dock fixed left-1/2 z-40 flex w-max -translate-x-1/2 items-center gap-3 rounded-hero px-5 py-2.5 dock-bottom max-lg:gap-2 max-lg:px-3 max-lg:max-w-[calc(100vw-2rem)] max-lg:dock-bottom-raised lg:max-w-3xl"
         >
+          {/* hairline catch-light along the dock rim, not a glow */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent"
+          />
+
           {entry.backdropPath ? (
             <TmdbImage
               // tmdb.ts exposes no w300 size; w500 is the smallest allowed
@@ -179,22 +198,12 @@ export function MiniPlayerDock() {
 
           <div aria-hidden="true" className="h-8 w-px shrink-0 bg-white/[0.06] max-lg:hidden" />
 
-          <div className="flex items-center gap-2">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              transition={{ duration: 0.25, ease: EASE }}
-              onClick={() => setDismissedAt(lastWatchedAt)}
-              aria-label="Hide mini player"
-              className={`${CIRCLE_BTN} size-9 border`}
-            >
-              <X size={16} aria-hidden="true" />
-            </motion.button>
-            {isTv && (
+          {isTv && (
+            <div className={EXPAND}>
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.94 }}
-                transition={{ duration: 0.25, ease: EASE }}
+                transition={SPRING_SNAPPY}
                 disabled={!prevTarget}
                 onClick={() =>
                   prevTarget &&
@@ -212,35 +221,15 @@ export function MiniPlayerDock() {
                     ? `Play previous episode of ${entry.title}`
                     : `No previous episode of ${entry.title}`
                 }
+                title={prevTarget ? "Previous episode" : "No previous episode"}
                 className={CIRCLE_BTN}
               >
                 <ChevronLeft size={20} aria-hidden="true" />
               </motion.button>
-            )}
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              transition={{ duration: 0.25, ease: EASE }}
-              onClick={() =>
-                navigate(
-                  buildWatchPath(
-                    entry.mediaType,
-                    entry.id,
-                    entry.season,
-                    entry.episode,
-                  ),
-                )
-              }
-              aria-label={`Continue ${entry.title}`}
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-canvas shadow-xl transition-colors duration-250 ease-in-out hover:bg-white/80"
-            >
-              <Play size={20} aria-hidden="true" className="fill-current" />
-            </motion.button>
-            {isTv && (
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.94 }}
-                transition={{ duration: 0.25, ease: EASE }}
+                transition={SPRING_SNAPPY}
                 disabled={!nextTarget}
                 onClick={() =>
                   nextTarget &&
@@ -258,38 +247,18 @@ export function MiniPlayerDock() {
                     ? `Play next episode of ${entry.title}`
                     : `No next episode of ${entry.title}`
                 }
+                title={nextTarget ? "Next episode" : "No next episode"}
                 className={CIRCLE_BTN}
               >
                 <ChevronRight size={20} aria-hidden="true" />
               </motion.button>
-            )}
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              transition={{ duration: 0.25, ease: EASE }}
-              disabled={enabledProviders.length === 0}
-              onClick={cycleServer}
-              aria-label={
-                enabledProviders.length > 1
-                  ? `Switch server from ${activeProvider?.name ?? "none"}`
-                  : "Switch server"
-              }
-              className={`${CIRCLE_BTN} size-9 border`}
-            >
-              <RefreshCw size={16} aria-hidden="true" />
-            </motion.button>
-          </div>
+            </div>
+          )}
 
-          <div
-            aria-hidden="true"
-            className="h-8 w-px shrink-0 bg-white/[0.06] max-lg:hidden"
-          />
-
-          {/* duplicates the resume play navigation, hidden where width is tightest */}
           <motion.button
             type="button"
             whileTap={{ scale: 0.94 }}
-            transition={{ duration: 0.25, ease: EASE }}
+            transition={SPRING_SNAPPY}
             onClick={() =>
               navigate(
                 buildWatchPath(
@@ -300,11 +269,72 @@ export function MiniPlayerDock() {
                 ),
               )
             }
-            aria-label={`Open ${entry.title} in theater`}
-            className={`${CIRCLE_BTN} size-9 max-[419px]:hidden border`}
+            aria-label={`Continue ${entry.title}`}
+            title={`Resume ${entry.title}`}
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-canvas transition-colors duration-250 ease-smooth hover:bg-white/80"
           >
-            <Maximize2 size={16} aria-hidden="true" />
+            <Play size={20} aria-hidden="true" className="fill-current" />
           </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_SNAPPY}
+            onClick={() => setDismissedAt(lastWatchedAt)}
+            aria-label="Hide mini player"
+            title="Hide mini player"
+            className={`${CIRCLE_BTN} lg:size-9 border`}
+          >
+            <X size={16} aria-hidden="true" />
+          </motion.button>
+
+          <div className={EXPAND}>
+            <div
+              aria-hidden="true"
+              className="h-8 w-px shrink-0 bg-white/[0.06] max-lg:hidden"
+            />
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_SNAPPY}
+              disabled={enabledProviders.length === 0}
+              onClick={cycleServer}
+              aria-label={
+                enabledProviders.length > 1
+                  ? `Switch server from ${activeProvider?.name ?? "none"}`
+                  : "Switch server"
+              }
+              title={
+                enabledProviders.length > 1
+                  ? `Switch server (current: ${activeProvider?.name ?? "none"})`
+                  : "Switch server"
+              }
+              className={`${CIRCLE_BTN} lg:size-9 border`}
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+            </motion.button>
+            {/* duplicates the resume play navigation, hidden where width is tightest */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_SNAPPY}
+              onClick={() =>
+                navigate(
+                  buildWatchPath(
+                    entry.mediaType,
+                    entry.id,
+                    entry.season,
+                    entry.episode,
+                  ),
+                )
+              }
+              aria-label={`Open ${entry.title} in theater`}
+              title="Open theater"
+              className={`${CIRCLE_BTN} lg:size-9 max-[419px]:hidden border`}
+            >
+              <Maximize2 size={16} aria-hidden="true" />
+            </motion.button>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

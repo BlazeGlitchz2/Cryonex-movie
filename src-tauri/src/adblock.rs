@@ -17,7 +17,9 @@ use objc2_web_kit::{WKContentRuleList, WKContentRuleListStore, WKUserContentCont
 /// Compiled into a WKContentRuleList at startup and attached to the
 /// webview's user content controller so it applies in all frames.
 /// WebKit url-filters reject regex disjunctions (|), so network blocks use
-/// one catch-all filter gated by if-domain arrays instead.
+/// one catch-all filter gated by if-domain arrays instead. Short tokens
+/// (vast, adzone, pagead) are boundary-anchored: a bare substring can hit
+/// random TMDB poster hashes and permanently block those images.
 pub const CONTENT_BLOCKER_RULES: &str = r#"[
   {
     "trigger": {
@@ -94,11 +96,11 @@ pub const CONTENT_BLOCKER_RULES: &str = r#"[
     "action": { "type": "block" }
   },
   {
-    "trigger": { "url-filter": "vast" },
+    "trigger": { "url-filter": "[./?&]vast" },
     "action": { "type": "block" }
   },
   {
-    "trigger": { "url-filter": "adzone" },
+    "trigger": { "url-filter": "[./?&]adzone" },
     "action": { "type": "block" }
   },
   {
@@ -114,7 +116,7 @@ pub const CONTENT_BLOCKER_RULES: &str = r#"[
     "action": { "type": "block" }
   },
   {
-    "trigger": { "url-filter": "pagead" },
+    "trigger": { "url-filter": "[./?&]pagead" },
     "action": { "type": "block" }
   },
   {
@@ -139,7 +141,25 @@ pub const CONTENT_BLOCKER_RULES: &str = r#"[
         "*vidfast.vc",
         "*vixsrc.to",
         "*vidrock.net",
-        "*multiembed.mov"
+        "*multiembed.mov",
+        "*vidjoy.pro",
+        "*vidsrc.app",
+        "*vidsrc.buzz",
+        "*vidhub.icu",
+        "*vidsrc.su",
+        "*spencerdevs.xyz",
+        "*cinemaos.tech",
+        "*mapple.fun",
+        "*vidnest.fun",
+        "*autoembed.me",
+        "*moviesapi.to",
+        "*nontongo.win",
+        "*www.nontongo.win",
+        "*www.viduki.net",
+        "*viduki.net",
+        "*vidsrc.sh",
+        "*vidprime.top",
+        "*streamingnow.mov"
       ]
     },
     "action": {

@@ -1,19 +1,25 @@
 import { motion } from "framer-motion";
 import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { MediaCard } from "../components/shared/MediaCard";
+import { EXPO_OUT, SPRING_SNAPPY } from "../services/motion";
 import { useAppStore } from "../store/useAppStore";
 import type { MediaItem, WatchlistEntry } from "../types/media";
 
-// Motion v2 token from DESIGN.md
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
-
 type SortMode = "recent" | "title" | "rating";
+type TypeFilter = "all" | "movie" | "tv";
 
 const SORT_OPTIONS: { id: SortMode; label: string }[] = [
   { id: "recent", label: "Recently added" },
   { id: "title", label: "Title A-Z" },
   { id: "rating", label: "Rating" },
+];
+
+const TYPE_OPTIONS: { id: TypeFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "movie", label: "Movies" },
+  { id: "tv", label: "Series" },
 ];
 
 const toMediaItem = (entry: WatchlistEntry): MediaItem => ({
@@ -28,21 +34,24 @@ const toMediaItem = (entry: WatchlistEntry): MediaItem => ({
   genreIds: [],
 });
 
-function SortControl({
+function SegmentedControl<T extends string>({
+  label,
+  layoutId,
+  options,
   value,
   onChange,
 }: {
-  value: SortMode;
-  onChange: (mode: SortMode) => void;
+  label: string;
+  layoutId: string;
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (mode: T) => void;
 }) {
-  const buttonsRef = useRef(new Map<SortMode, HTMLButtonElement>());
+  const buttonsRef = useRef(new Map<T, HTMLButtonElement>());
 
   const move = (direction: 1 | -1) => {
-    const index = SORT_OPTIONS.findIndex((option) => option.id === value);
-    const next =
-      SORT_OPTIONS[
-        (index + direction + SORT_OPTIONS.length) % SORT_OPTIONS.length
-      ];
+    const index = options.findIndex((option) => option.id === value);
+    const next = options[(index + direction + options.length) % options.length];
     onChange(next.id);
     buttonsRef.current.get(next.id)?.focus();
   };
@@ -60,11 +69,11 @@ function SortControl({
   return (
     <div
       role="radiogroup"
-      aria-label="Sort my list"
+      aria-label={label}
       onKeyDown={onKeyDown}
-      className="material-card flex rounded-ctl p-0.5"
+      className="material-card flex max-w-full rounded-ctl p-0.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden"
     >
-      {SORT_OPTIONS.map((option) => {
+      {options.map((option) => {
         const active = option.id === value;
         return (
           <motion.button
@@ -81,20 +90,20 @@ function SortControl({
             aria-checked={active}
             tabIndex={active ? 0 : -1}
             whileTap={{ scale: 0.96 }}
-            transition={{ duration: 0.25, ease: EASE }}
+            transition={SPRING_SNAPPY}
             onClick={() => onChange(option.id)}
-            className="relative rounded-ctl px-3 py-1.5 text-xs transition-colors duration-250 ease-in-out max-lg:min-h-11 max-lg:px-4 max-lg:text-sm"
+            className="relative rounded-ctl px-3 py-1.5 text-xs transition-colors duration-250 ease-in-out max-lg:min-h-11 max-lg:px-4 max-lg:text-sm max-sm:shrink-0"
           >
             {active && (
               <motion.span
-                layoutId="mylist-sort-active"
+                layoutId={layoutId}
                 aria-hidden="true"
-                transition={{ type: "spring", stiffness: 180, damping: 24 }}
-                className="absolute inset-0 rounded-ctl bg-surface-2"
+                transition={SPRING_SNAPPY}
+                className="absolute inset-0 rounded-ctl border border-white/10 bg-surface-2"
               />
             )}
             <span
-              className={`relative ${active ? "text-ink" : "text-ink-dim"}`}
+              className={`relative font-medium ${active ? "text-ink" : "text-ink-dim"}`}
             >
               {option.label}
             </span>
@@ -107,10 +116,33 @@ function SortControl({
 
 export function MyListPage() {
   const watchlist = useAppStore((state) => state.watchlist);
-  const [sortMode, setSortMode] = useState<SortMode>("recent");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
 
-  const sorted = useMemo(() => {
-    const list = [...watchlist];
+  const sortParam = searchParams.get("sort");
+  const sortMode: SortMode =
+    sortParam === "title" || sortParam === "rating" ? sortParam : "recent";
+
+  const setSortMode = (next: SortMode) => {
+    setSearchParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev);
+        if (next === "recent") {
+          updated.delete("sort");
+        } else {
+          updated.set("sort", next);
+        }
+        return updated;
+      },
+      { replace: true },
+    );
+  };
+
+  const filteredAndSorted = useMemo(() => {
+    const list =
+      typeFilter === "all"
+        ? [...watchlist]
+        : watchlist.filter((entry) => entry.mediaType === typeFilter);
     if (sortMode === "title") {
       list.sort((a, b) => a.title.localeCompare(b.title));
     } else if (sortMode === "rating") {
@@ -119,39 +151,89 @@ export function MyListPage() {
       list.sort((a, b) => b.addedAt - a.addedAt);
     }
     return list;
-  }, [watchlist, sortMode]);
+  }, [watchlist, sortMode, typeFilter]);
+
+  const countLabel =
+    typeFilter === "all"
+      ? `${watchlist.length} title${watchlist.length === 1 ? "" : "s"}`
+      : `${filteredAndSorted.length} of ${watchlist.length} title${
+          watchlist.length === 1 ? "" : "s"
+        }`;
 
   return (
-    <div className="px-8 pb-10 pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="px-4 pb-10 pt-6 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex items-baseline gap-3">
           <h1 className="font-display text-2xl font-extrabold text-ink">
             My List
           </h1>
           {watchlist.length > 0 && (
-            <span className="text-sm text-ink-dim">
-              {watchlist.length} titles
-            </span>
+            <span className="text-sm text-ink-dim">{countLabel}</span>
           )}
         </div>
         {watchlist.length > 0 && (
-          <SortControl value={sortMode} onChange={setSortMode} />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <SegmentedControl
+              label="Filter my list by type"
+              layoutId="mylist-filter-active"
+              options={TYPE_OPTIONS}
+              value={typeFilter}
+              onChange={setTypeFilter}
+            />
+            <SegmentedControl
+              label="Sort my list"
+              layoutId="mylist-sort-active"
+              options={SORT_OPTIONS}
+              value={sortMode}
+              onChange={setSortMode}
+            />
+          </div>
         )}
       </div>
+
       {watchlist.length === 0 ? (
-        <p className="mt-6 max-w-md text-sm leading-relaxed text-ink-dim">
-          Nothing saved yet. Press + on any title to keep it here.
-        </p>
+        <div className="mt-6 max-w-md">
+          <p className="text-sm leading-relaxed text-ink-dim">
+            Nothing saved yet. Titles you add with the plus button collect
+            here for later.
+          </p>
+          <Link
+            to="/movies"
+            className="mt-5 inline-flex h-11 items-center rounded-lg bg-white/10 px-7 text-sm font-bold text-ink transition-colors duration-250 ease-in-out hover:bg-white/20"
+          >
+            Browse movies
+          </Link>
+        </div>
+      ) : filteredAndSorted.length === 0 ? (
+        <div className="mt-6 max-w-md">
+          <p className="text-sm leading-relaxed text-ink-dim">
+            No {typeFilter === "movie" ? "movies" : "series"} in My List yet.
+            Switch back to All or add more titles while browsing.
+          </p>
+          <button
+            type="button"
+            onClick={() => setTypeFilter("all")}
+            className="mt-5 inline-flex h-11 items-center rounded-lg bg-white/10 px-7 text-sm font-bold text-ink transition-colors duration-250 ease-in-out hover:bg-white/20"
+          >
+            Show all titles
+          </button>
+        </div>
       ) : (
-        <div className="mt-8 flex flex-wrap gap-4">
-          {sorted.map((entry) => (
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-6">
+          {filteredAndSorted.map((entry, index) => (
             <motion.div
               key={`${entry.mediaType}-${entry.id}`}
               layout
-              transition={{ layout: { duration: 0.45, ease: EASE } }}
-              className="shrink-0"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                layout: SPRING_SNAPPY,
+                delay: Math.min(index, 6) * 0.025,
+                duration: 0.28,
+                ease: EXPO_OUT,
+              }}
             >
-              <MediaCard item={toMediaItem(entry)} />
+              <MediaCard item={toMediaItem(entry)} className="w-full" />
             </motion.div>
           ))}
         </div>

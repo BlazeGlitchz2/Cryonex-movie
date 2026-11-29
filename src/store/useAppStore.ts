@@ -28,13 +28,15 @@ interface AppState {
   removeProvider: (id: string) => void;
   toggleProviderEnabled: (id: string) => void;
   moveProvider: (id: string, direction: -1 | 1) => void;
+  resetProviders: () => void;
   setActiveProvider: (id: string) => void;
   toggleCinemaDim: () => void;
 }
 
 // order = curl timing (movie 550 + tv 1396/1/1 avg, single run per URL)
 // first ten are the primary set, the rest are verified backups
-const DEFAULT_PROVIDERS: StreamProvider[] = [
+// entries after vcr are appended-only (curl-verified 2026-11), never re-ranked
+export const DEFAULT_PROVIDERS: StreamProvider[] = [
   {
     id: "vidzee",
     name: "Vidzee",
@@ -57,7 +59,7 @@ const DEFAULT_PROVIDERS: StreamProvider[] = [
     badge: "Backup",
     movieTemplate: "https://vidora.su/movie/{id}",
     tvTemplate: "https://vidora.su/tv/{id}/{season}/{episode}",
-    enabled: true,
+    enabled: false,
   },
   {
     id: "vidrift",
@@ -166,6 +168,110 @@ const DEFAULT_PROVIDERS: StreamProvider[] = [
     movieTemplate: "https://streamsrcs.2embed.cc/vcr?tmdb={id}",
     tvTemplate:
       "https://streamsrcs.2embed.cc/vcr?tmdb={id}&season={season}&episode={episode}",
+    enabled: true,
+  },
+  {
+    id: "vidjoy",
+    name: "VidJoy",
+    badge: "Backup",
+    movieTemplate: "https://vidjoy.pro/embed/movie/{id}",
+    tvTemplate: "https://vidjoy.pro/embed/tv/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
+    id: "vidsrc-app",
+    name: "VidSrc.app",
+    badge: "Backup",
+    movieTemplate: "https://vidsrc.app/embed/movie/{id}",
+    tvTemplate: "https://vidsrc.app/embed/tv/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
+    id: "vidsrc-buzz",
+    name: "VidSrc.buzz",
+    badge: "Backup",
+    movieTemplate: "https://vidsrc.buzz/embed/movie/{id}",
+    tvTemplate: "https://vidsrc.buzz/embed/tv/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
+    id: "vidhub",
+    name: "VidHub",
+    badge: "Backup",
+    movieTemplate: "https://vidhub.icu/movie/{id}",
+    tvTemplate: "https://vidhub.icu/tv/{id}/{season}/{episode}",
+    enabled: false,
+  },
+  {
+    id: "vidsrc-su",
+    name: "VidSrc.su",
+    badge: "Backup",
+    movieTemplate: "https://vidsrc.su/embed/movie/{id}",
+    tvTemplate: "https://vidsrc.su/embed/tv/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
+    id: "spencerdevs",
+    name: "SpencerDevs",
+    badge: "Fast",
+    movieTemplate: "https://spencerdevs.xyz/movie/{id}",
+    tvTemplate: "https://spencerdevs.xyz/tv/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
+    id: "cinemaos",
+    name: "CinemaOS",
+    badge: "4K",
+    movieTemplate: "https://cinemaos.tech/player/{id}",
+    tvTemplate: "https://cinemaos.tech/player/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
+    id: "mapple",
+    name: "Mapple",
+    badge: "Fast",
+    movieTemplate: "https://mapple.fun/watch/movie/{id}",
+    tvTemplate: "https://mapple.fun/watch/tv/{id}-{season}-{episode}",
+    enabled: true,
+  },
+  {
+    id: "vidnest",
+    name: "VidNest",
+    badge: "Fast",
+    movieTemplate: "https://vidnest.fun/movie/{id}",
+    tvTemplate: "https://vidnest.fun/tv/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
+    id: "autoembed",
+    name: "AutoEmbed",
+    badge: "Multi",
+    movieTemplate: "https://autoembed.me/movie/tmdb/{id}",
+    tvTemplate: "https://autoembed.me/tv/tmdb/{id}-{season}-{episode}",
+    enabled: true,
+  },
+  {
+    id: "moviesapi",
+    name: "MoviesAPI",
+    badge: "Backup",
+    movieTemplate: "https://moviesapi.to/movie/{id}",
+    tvTemplate: "https://moviesapi.to/tv/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
+    id: "nontongo",
+    name: "Nontongo",
+    badge: "Backup",
+    movieTemplate: "https://nontongo.win/embed/movie/{id}",
+    tvTemplate: "https://nontongo.win/embed/tv/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
+    id: "viduki",
+    name: "Viduki",
+    badge: "Backup",
+    movieTemplate: "https://www.viduki.net/1/movie/{id}",
+    tvTemplate: "https://www.viduki.net/1/tv/{id}/{season}/{episode}",
     enabled: true,
   },
 ];
@@ -283,6 +389,14 @@ export const useAppStore = create<AppState>()(
           providers[target] = moved;
           return { providers };
         }),
+      resetProviders: () =>
+        set((state) => ({
+          providers: DEFAULT_PROVIDERS.map((p) => ({ ...p })),
+          activeProviderId: resolveActiveProvider(
+            DEFAULT_PROVIDERS,
+            state.activeProviderId,
+          ),
+        })),
       setActiveProvider: (id) => set({ activeProviderId: id }),
       toggleCinemaDim: () =>
         set((state) => ({ cinemaDim: !state.cinemaDim })),
@@ -295,21 +409,33 @@ export const useAppStore = create<AppState>()(
         setItem,
         removeItem,
       })),
-      version: 5,
+      version: 6,
       migrate: (persisted) => {
         const state = persisted as Partial<AppState> | undefined;
         if (!state?.providers) {
           return state as AppState;
         }
         // merge in default providers added after the stored state was written,
-        // and fill the sandbox flag for records written before it existed
+        // upgrade broken legacy vidjoy templates, and backfill sandboxBypass
         const missing = DEFAULT_PROVIDERS.filter(
           (def) => !state.providers?.some((p) => p.id === def.id),
         );
-        const providers = [...state.providers, ...missing].map((p) => ({
-          ...p,
-          sandboxBypass: p.sandboxBypass ?? false,
-        }));
+        const providers = [...state.providers, ...missing].map((p) => {
+          const upgraded =
+            p.id === "vidjoy" &&
+            p.movieTemplate === "https://vidjoy.pro/movie/{id}"
+              ? {
+                  ...p,
+                  movieTemplate: "https://vidjoy.pro/embed/movie/{id}",
+                  tvTemplate:
+                    "https://vidjoy.pro/embed/tv/{id}/{season}/{episode}",
+                }
+              : p;
+          return {
+            ...upgraded,
+            sandboxBypass: upgraded.sandboxBypass ?? false,
+          };
+        });
         return {
           ...state,
           providers,

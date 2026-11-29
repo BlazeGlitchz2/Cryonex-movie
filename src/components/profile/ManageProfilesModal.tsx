@@ -11,6 +11,12 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import {
+  BACKDROP_FADE,
+  EXPO_IN,
+  EXPO_OUT,
+  dialogVariants,
+} from "../../services/motion";
+import {
   readProfileStats,
   rehydrateForActiveProfile,
   switchProfile,
@@ -23,9 +29,7 @@ import {
   useProfileStore,
   type ProfileColor,
 } from "../../store/useProfileStore";
-import { useToastStore } from "../../store/useToastStore";;
-
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
+import { useToastStore } from "../../store/useToastStore";
 
 // AppShell owns the same query; matching it keeps one nav/chrome breakpoint contract
 const DESKTOP_QUERY = window.matchMedia("(min-width: 1024px)");
@@ -37,12 +41,12 @@ function subscribeDesktop(onChange: () => void) {
 
 const gridStagger: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.08 } },
+  show: { transition: { staggerChildren: 0.055 } },
 };
 
 const tileRise: Variants = {
   hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: EASE } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.32, ease: EXPO_OUT } },
 };
 
 // honest counts straight from the profile's own saved record
@@ -113,7 +117,7 @@ function ProfileEditor({
       <div className="flex items-center gap-4">
         <span
           aria-hidden="true"
-          className="grid size-20 shrink-0 place-items-center rounded-[12px] font-display text-3xl font-bold shadow-[inset_0_2px_18px_rgba(0,0,0,0.22)]"
+          className="grid size-20 shrink-0 place-items-center rounded-ctl font-display text-3xl font-bold shadow-[inset_0_2px_18px_rgba(0,0,0,0.22)]"
           style={{
             background: profileTileBackground(color),
             color: profileInitialInk(color),
@@ -145,7 +149,9 @@ function ProfileEditor({
           className="mt-1 w-full rounded-ctl border border-hairline bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-dim max-lg:min-h-11 max-lg:text-base"
         />
         {touchedName && !valid && (
-          <p className="mt-1 text-xs text-ink">Name is required.</p>
+          <p className="mt-1 text-xs text-red-400" aria-live="polite">
+            Name is required.
+          </p>
         )}
       </div>
       <fieldset>
@@ -159,7 +165,7 @@ function ProfileEditor({
               aria-label={`Set tile color to ${entry.label}`}
               title={entry.label}
               onClick={() => setColor(entry.id)}
-              className={`size-8 max-lg:size-11 rounded-[10px] border-2 transition-colors duration-[250ms] ease-in-out ${
+              className={`size-8 max-lg:size-11 rounded-[10px] border-2 transition-colors duration-[250ms] ease-in-out active:scale-[0.96] ${
                 color === entry.id
                   ? "border-white"
                   : "border-transparent hover:border-white/30"
@@ -173,7 +179,7 @@ function ProfileEditor({
         <button
           type="submit"
           disabled={!valid}
-          className="rounded-ctl bg-accent px-3 py-2 text-sm font-medium text-canvas transition-colors duration-[250ms] ease-in-out disabled:opacity-40 max-lg:min-h-11"
+          className="flex h-11 items-center rounded-ctl bg-accent px-7 text-sm font-bold text-canvas transition duration-[250ms] ease-in-out hover:bg-white/80 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
         >
           {isNew ? "Add profile" : "Save"}
         </button>
@@ -193,9 +199,9 @@ function ProfileEditor({
               }
               setArmed(true);
             }}
-            className={`rounded-ctl border px-3 py-2 text-sm transition-colors duration-[250ms] ease-in-out disabled:cursor-not-allowed disabled:opacity-40 max-lg:min-h-11 ${
+            className={`rounded-ctl border px-4 py-2 text-sm transition duration-[250ms] ease-in-out active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 max-lg:min-h-11 ${
               armed
-                ? "border-red-400/40 text-red-400"
+                ? "border-red-400/40 bg-red-400/10 text-red-400"
                 : "border-hairline text-ink-dim hover:bg-surface-2 hover:text-ink"
             }`}
           >
@@ -205,7 +211,7 @@ function ProfileEditor({
         <button
           type="button"
           onClick={onBack}
-          className="rounded-ctl border border-hairline px-3 py-2 text-sm text-ink-dim transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 max-lg:min-h-11"
+          className="rounded-ctl border border-hairline px-4 py-2 text-sm text-ink-dim transition duration-[250ms] ease-in-out hover:bg-surface-2 active:scale-[0.96] max-lg:min-h-11"
         >
           Back
         </button>
@@ -215,6 +221,14 @@ function ProfileEditor({
           The last profile cannot be deleted.
         </p>
       )}
+      <div aria-live="polite">
+        {armed && (
+          <p className="text-xs leading-relaxed text-red-400">
+            Deleting removes this profile&apos;s watchlist, continue watching
+            and search history from this device.
+          </p>
+        )}
+      </div>
     </form>
   );
 }
@@ -248,10 +262,17 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
       canvas.style.overflow = "hidden";
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
+      if (event.key !== "Escape") {
+        return;
       }
+      event.preventDefault();
+      // editing first: Escape backs out to the grid, then closes the modal
+      if (editing !== null) {
+        setEditing(null);
+        closeRef.current?.focus();
+        return;
+      }
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -261,7 +282,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
       }
       previouslyFocused?.focus();
     };
-  }, [onClose]);
+  }, [onClose, editing]);
 
   const onPanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Tab") {
@@ -307,10 +328,10 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
   return (
     <motion.div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md max-lg:items-end max-lg:p-0"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3, ease: EASE }}
+      variants={BACKDROP_FADE}
+      initial="initial"
+      animate="animate"
+      exit="exit"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -323,26 +344,10 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-label="Manage profiles"
         className="flex max-h-[80vh] w-[560px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-[24px] material-modal max-lg:max-h-[85dvh] max-lg:w-full max-lg:max-w-none max-lg:rounded-t-[24px] max-lg:rounded-b-none"
-        // below lg the sheet rises from the bottom edge; desktop keeps its scale-settle
-        initial={{ opacity: 0, ...(isDesktop ? { scale: 0.96 } : { y: 56 }) }}
-        animate={{
-          opacity: 1,
-          ...(isDesktop
-            ? {
-                // 2% overshoot on settle, one gentle keyframe pass, no bounce
-                scale: [0.96, 1.008, 1],
-                transition: { duration: 0.55, ease: EASE, times: [0, 0.7, 1] },
-              }
-            : {
-                y: 0,
-                transition: { duration: 0.55, ease: EASE },
-              }),
-        }}
-        exit={{
-          opacity: 0,
-          ...(isDesktop ? { scale: 0.96 } : { y: 56 }),
-          transition: { duration: 0.3, ease: EASE },
-        }}
+        variants={dialogVariants(isDesktop)}
+        initial="initial"
+        animate="animate"
+        exit="exit"
         onKeyDown={onPanelKeyDown}
       >
         <div className="flex items-start justify-between gap-3 border-b border-hairline px-5 pb-4 pt-5">
@@ -382,8 +387,8 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
                 animate="show"
                 exit={{
                   opacity: 0,
-                  y: -8,
-                  transition: { duration: 0.25, ease: EASE },
+                  y: -6,
+                  transition: { duration: 0.16, ease: EXPO_IN },
                 }}
                 className="flex flex-wrap gap-x-6 gap-y-6 pt-5"
               >
@@ -398,7 +403,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
                   >
                     <span
                       aria-hidden="true"
-                      className="relative grid size-[120px] place-items-center overflow-hidden rounded-[12px] font-display text-4xl font-bold shadow-[inset_0_2px_18px_rgba(0,0,0,0.22)]"
+                      className="relative grid size-[120px] place-items-center overflow-hidden rounded-ctl font-display text-4xl font-bold shadow-[inset_0_2px_18px_rgba(0,0,0,0.22)]"
                       style={{
                         background: profileTileBackground(profile.color),
                         color: profileInitialInk(profile.color),
@@ -422,7 +427,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
                 >
                   <span
                     aria-hidden="true"
-                    className="grid size-[120px] place-items-center rounded-[12px] border-2 border-dashed border-white/25 text-ink-dim transition-colors duration-[250ms] ease-in-out group-hover:border-white/60 group-hover:text-ink"
+                    className="grid size-[120px] place-items-center rounded-ctl border-2 border-dashed border-white/25 text-ink-dim transition-colors duration-[250ms] ease-in-out group-hover:border-white/60 group-hover:text-ink"
                   >
                     <Plus size={28} aria-hidden="true" />
                   </span>
@@ -438,12 +443,12 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
                 animate={{
                   opacity: 1,
                   y: 0,
-                  transition: { duration: 0.35, ease: EASE },
+                  transition: { duration: 0.28, ease: EXPO_OUT },
                 }}
                 exit={{
                   opacity: 0,
-                  y: -8,
-                  transition: { duration: 0.25, ease: EASE },
+                  y: -6,
+                  transition: { duration: 0.16, ease: EXPO_IN },
                 }}
                 className="pt-5"
               >

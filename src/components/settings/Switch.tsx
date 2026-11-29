@@ -15,7 +15,7 @@ export function Switch({
       aria-checked={checked}
       aria-label={label}
       onClick={onToggle}
-      className={`flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition-colors duration-[250ms] ease-in-out max-lg:h-11 max-lg:w-16 ${
+      className={`flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition duration-[250ms] ease-in-out active:scale-[0.97] max-lg:h-11 max-lg:w-16 ${
         checked ? "bg-accent" : "bg-white/10"
       }`}
     >

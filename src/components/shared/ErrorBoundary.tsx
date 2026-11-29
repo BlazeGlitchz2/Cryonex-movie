@@ -28,39 +28,51 @@ export class ErrorBoundary extends Component<
     );
   }
 
+  private tryAgain = (): void => {
+    // remounts the children; if the crash repeats the boundary catches again
+    this.setState({ error: null });
+  };
+
   render(): ReactNode {
     if (this.state.error === null) {
       return this.props.children;
     }
 
+    const message =
+      this.state.error.message.trim() !== ""
+        ? this.state.error.message
+        : "An unexpected error stopped this view from rendering.";
+
     return (
-      <div className="mx-auto flex min-h-[70vh] max-w-7xl flex-col items-center justify-center px-4 py-10 text-center">
-        <div
-          role="alert"
-          className="material-card flex w-full max-w-md flex-col items-center gap-3 rounded-hero px-6 py-10"
-        >
+      <div
+        role="alert"
+        className="mx-auto flex min-h-[70vh] max-w-7xl flex-col items-center justify-center px-4 py-10 text-center"
+      >
+        <div className="material-card flex w-full max-w-md flex-col items-center gap-3 rounded-card px-6 py-10">
           <h1 className="font-display text-xl font-bold text-ink">
-            Something went wrong in this view.
+            This view stopped working.
           </h1>
+          <p className="text-sm leading-relaxed text-ink-dim">{message}</p>
           <p className="text-sm leading-relaxed text-ink-dim">
-            {this.state.error.message}
+            The rest of Cryonex is unaffected. Try again, or reload the app if
+            it keeps happening.
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
-            {/* full reload is the recovery: a crashed render tree cannot be trusted */}
+            <button
+              type="button"
+              onClick={this.tryAgain}
+              className="flex h-11 items-center gap-2 rounded-ctl bg-accent px-7 text-sm font-bold text-canvas transition duration-[250ms] ease-in-out hover:bg-white/80 active:scale-[0.96]"
+            >
+              <RotateCcw size={20} aria-hidden="true" />
+              Try again
+            </button>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="flex h-11 items-center gap-2 rounded-xl bg-accent px-7 text-sm font-semibold text-canvas transition duration-[250ms] ease-in-out hover:bg-white/80 active:scale-[0.96]"
+              className="flex h-11 items-center rounded-ctl bg-white/10 px-7 text-sm font-bold text-ink transition-colors duration-[250ms] ease-in-out hover:bg-white/20 active:scale-[0.96]"
             >
-              <RotateCcw size={20} aria-hidden="true" />
-              Reload view
+              Reload app
             </button>
-            <a
-              href="/"
-              className="flex h-11 items-center rounded-xl bg-white/10 px-7 text-sm font-semibold text-ink transition-colors duration-[250ms] ease-in-out hover:bg-white/20"
-            >
-              Go home
-            </a>
           </div>
         </div>
       </div>

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useAppearanceStore } from "../../store/useAppearanceStore";
 import type { AmbientPreset } from "../../store/useAppearanceStore";
 import { WALLPAPER_KEY } from "../../store/useAppearanceStore";
 import { readWallpaperBlob } from "../../services/wallpaperStore";
+import { EXPO_OUT } from "../../services/motion";
 
 interface Blob {
   className: string;
@@ -26,7 +28,7 @@ const PRESET_BLOBS: Record<
   projector: [
     {
       className:
-        "ambient-blob-a absolute -left-[8%] -top-[24%] h-[75vh] w-[55vw] rounded-full blur-[110px]",
+        "ambient-blob-a absolute -left-[8%] -top-[24%] h-[75vh] w-[55vw] rounded-full blur-[64px]",
       style: {
         background: `radial-gradient(circle at 40% 40%, ${EMERALD_BRIGHT}, ${EMERALD} 60%, transparent 72%)`,
       },
@@ -34,7 +36,7 @@ const PRESET_BLOBS: Record<
     },
     {
       className:
-        "ambient-blob-b absolute right-[-12%] top-[8%] h-[65vh] w-[45vw] rounded-full blur-[120px]",
+        "ambient-blob-b absolute right-[-12%] top-[8%] h-[65vh] w-[45vw] rounded-full blur-[72px]",
       style: {
         background: `radial-gradient(circle at 50% 50%, ${WARM_WHITE}, transparent 70%)`,
       },
@@ -42,7 +44,7 @@ const PRESET_BLOBS: Record<
     },
     {
       className:
-        "ambient-blob-c absolute bottom-[-30%] left-[18%] h-[70vh] w-[50vw] rounded-full blur-[110px]",
+        "ambient-blob-c absolute bottom-[-30%] left-[18%] h-[70vh] w-[50vw] rounded-full blur-[64px]",
       style: {
         background: `radial-gradient(circle at 45% 55%, ${EMERALD}, transparent 72%)`,
       },
@@ -52,7 +54,7 @@ const PRESET_BLOBS: Record<
   aurora: [
     {
       className:
-        "ambient-ribbon-a absolute -left-[15%] -top-[30%] h-[160vh] w-[34vw] rounded-full blur-[130px]",
+        "ambient-ribbon-a absolute -left-[15%] -top-[30%] h-[160vh] w-[34vw] rounded-full blur-[72px]",
       style: {
         background: `linear-gradient(200deg, ${EMERALD_BRIGHT}, ${EMERALD} 45%, transparent 78%)`,
       },
@@ -60,7 +62,7 @@ const PRESET_BLOBS: Record<
     },
     {
       className:
-        "ambient-ribbon-b absolute -right-[12%] -top-[24%] h-[150vh] w-[28vw] rounded-full blur-[140px]",
+        "ambient-ribbon-b absolute -right-[12%] -top-[24%] h-[150vh] w-[28vw] rounded-full blur-[48px]",
       style: {
         background: `linear-gradient(160deg, ${WARM_WHITE}, ${EMERALD} 55%, transparent 82%)`,
       },
@@ -68,7 +70,7 @@ const PRESET_BLOBS: Record<
     },
     {
       className:
-        "ambient-blob-c absolute bottom-[-38%] left-[24%] h-[60vh] w-[46vw] rounded-full blur-[130px]",
+        "ambient-blob-c absolute bottom-[-38%] left-[24%] h-[60vh] w-[46vw] rounded-full blur-[72px]",
       style: {
         background: `radial-gradient(circle at 50% 50%, ${EMERALD}, transparent 72%)`,
       },
@@ -78,7 +80,7 @@ const PRESET_BLOBS: Record<
   ember: [
     {
       className:
-        "ambient-ember-a absolute -left-[6%] bottom-[-32%] h-[80vh] w-[52vw] rounded-full blur-[110px]",
+        "ambient-ember-a absolute -left-[6%] bottom-[-32%] h-[80vh] w-[52vw] rounded-full blur-[64px]",
       style: {
         background: `radial-gradient(circle at 45% 30%, ${AMBER}, ${CRIMSON} 60%, transparent 72%)`,
       },
@@ -86,7 +88,7 @@ const PRESET_BLOBS: Record<
     },
     {
       className:
-        "ambient-ember-b absolute right-[-10%] bottom-[-40%] h-[75vh] w-[46vw] rounded-full blur-[120px]",
+        "ambient-ember-b absolute right-[-10%] bottom-[-40%] h-[75vh] w-[46vw] rounded-full blur-[72px]",
       style: {
         background: `radial-gradient(circle at 55% 45%, ${CRIMSON}, transparent 72%)`,
       },
@@ -94,7 +96,7 @@ const PRESET_BLOBS: Record<
     },
     {
       className:
-        "ambient-blob-b absolute left-[30%] top-[6%] h-[45vh] w-[34vw] rounded-full blur-[120px]",
+        "ambient-blob-b absolute left-[30%] top-[6%] h-[45vh] w-[34vw] rounded-full blur-[72px]",
       style: {
         background: `radial-gradient(circle at 50% 50%, ${AMBER}, transparent 70%)`,
       },
@@ -104,7 +106,7 @@ const PRESET_BLOBS: Record<
   spotlight: [
     {
       className:
-        "ambient-beam-a absolute -left-[10%] -top-[30%] h-[130vh] w-[16vw] blur-[70px]",
+        "ambient-beam-a absolute -left-[10%] -top-[30%] h-[130vh] w-[16vw] blur-[24px]",
       style: {
         background: `linear-gradient(to bottom, ${WARM_WHITE}, transparent 72%)`,
       },
@@ -112,7 +114,7 @@ const PRESET_BLOBS: Record<
     },
     {
       className:
-        "ambient-beam-b absolute right-[-8%] -top-[30%] h-[130vh] w-[14vw] blur-[80px]",
+        "ambient-beam-b absolute right-[-8%] -top-[30%] h-[130vh] w-[14vw] blur-[48px]",
       style: {
         background: `linear-gradient(to bottom, ${WARM_WHITE}, transparent 70%)`,
       },
@@ -120,7 +122,7 @@ const PRESET_BLOBS: Record<
     },
     {
       className:
-        "ambient-blob-c absolute bottom-[-45%] left-[30%] h-[65vh] w-[40vw] rounded-full blur-[130px]",
+        "ambient-blob-c absolute bottom-[-45%] left-[30%] h-[65vh] w-[40vw] rounded-full blur-[72px]",
       style: {
         background: `radial-gradient(circle at 50% 50%, ${EMERALD}, transparent 72%)`,
       },
@@ -132,7 +134,7 @@ const PRESET_BLOBS: Record<
       // oversized sheet translating on x: the whole window becomes a slow
       // cinema gradient, transform-only so it stays cheap
       className:
-        "ambient-gradient absolute -left-[70%] -top-[10%] h-[120vh] w-[240vw] blur-[40px]",
+        "ambient-gradient absolute -left-[70%] -top-[10%] h-[120vh] w-[240vw] blur-[24px]",
       style: {
         background: `linear-gradient(115deg, #121312 0%, ${EMERALD} 28%, ${EMERALD_BRIGHT} 46%, ${WARM_WHITE} 62%, ${EMERALD} 78%, #121312 100%)`,
       },
@@ -203,6 +205,8 @@ function WallpaperVideo({ src }: { src: string }) {
     <video
       ref={videoRef}
       src={src}
+      // WKWebView can sit on the first frame without an explicit preload
+      preload="auto"
       autoPlay
       muted
       loop
@@ -253,7 +257,9 @@ function useWallpaper(): Wallpaper {
 }
 
 // Desktop-only projector haze behind the window glass. Hidden below lg
-// so phones and tablets never pay the large-blur GPU cost.
+// so phones and tablets never pay the large-blur GPU cost. Blur radii stay
+// at half the light diameter: the gradients already fade to transparent,
+// so the blur only has to smooth the last stop, not the whole blob.
 export function AmbientBackdrop() {
   const ambientBackdrop = useAppearanceStore((state) => state.ambientBackdrop);
   const ambientIntensity = useAppearanceStore(
@@ -261,58 +267,64 @@ export function AmbientBackdrop() {
   );
   const wallpaper = useWallpaper();
 
-  if (ambientBackdrop === "off") {
-    return null;
-  }
-
   // intensity 0-100 maps to a 0.5x..1.8x light multiplier
   const k = 0.5 + (ambientIntensity / 100) * 1.3;
 
-  if (ambientBackdrop === "custom") {
-    if (!wallpaper) {
-      return null;
-    }
-    return (
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden lg:block"
-      >
-        {wallpaper.kind === "video" ? (
-          <WallpaperVideo src={wallpaper.url} />
-        ) : (
-          <img
-            src={wallpaper.kind === "dataurl" ? wallpaper.src : wallpaper.url}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-            style={{ opacity: Math.min(k, 1) }}
-          />
-        )}
-        {/* scrim keeps text over the wallpaper readable */}
-        <div className="absolute inset-0 bg-canvas/45" />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(to top, rgba(18,19,18,0.6), transparent 60%)",
-          }}
-        />
-      </div>
-    );
-  }
+  // custom without a stored wallpaper renders nothing, so the previous
+  // preset still gets its crossfade out before the wallpaper arrives
+  const hasCustomArt = ambientBackdrop !== "custom" || wallpaper !== null;
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden lg:block"
-    >
-      {PRESET_BLOBS[ambientBackdrop].map((blob, index) => (
-        <div
-          key={index}
-          className={blob.className}
-          style={{ ...blob.style, opacity: Math.min(blob.base * k, 1) }}
-        />
-      ))}
-    </div>
+    <AnimatePresence>
+      {ambientBackdrop !== "off" && hasCustomArt && (
+        <motion.div
+          key={ambientBackdrop}
+          aria-hidden="true"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          // ambient tier: preset swaps read like a slow lighting change
+          transition={{ duration: 0.75, ease: EXPO_OUT }}
+          className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden lg:block"
+        >
+          {ambientBackdrop === "custom" && wallpaper ? (
+            <>
+              {wallpaper.kind === "video" ? (
+                <WallpaperVideo src={wallpaper.url} />
+              ) : (
+                <img
+                  src={wallpaper.kind === "dataurl" ? wallpaper.src : wallpaper.url}
+                  alt=""
+                  loading="eager"
+                  decoding="sync"
+                  className="absolute inset-0 h-full w-full object-cover"
+                  // composited layer so the wallpaper paints without a repaint jog
+                  style={{ opacity: Math.min(k, 1), transform: "translateZ(0)" }}
+                />
+              )}
+              {/* scrim keeps text over the Wallpaper readable */}
+              <div className="absolute inset-0 bg-canvas/45" />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    "linear-gradient(to top, rgba(18,19,18,0.6), transparent 60%)",
+                }}
+              />
+            </>
+          ) : (
+            ambientBackdrop !== "custom" &&
+            PRESET_BLOBS[ambientBackdrop].map((blob, index) => (
+              <div
+                key={index}
+                className={blob.className}
+                style={{ ...blob.style, opacity: Math.min(blob.base * k, 1) }}
+              />
+            ))
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 

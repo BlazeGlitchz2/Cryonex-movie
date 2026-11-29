@@ -17,14 +17,27 @@ smoked-glass style, dial ENERGY 2 / RHYTHM 2 / MOTION 3.
   `useAppearanceStore.windowGlass` (persist v2) keeps the off switch.
 - Shell: fixed left sidebar (230px, `.material-sidebar`) with brand,
   search pill, Browse and Library nav groups, sources entry, and the
-  window glass status line. Right column: TopBar (route section header +
-  active server quick-switch) above the scrollable canvas
+  window glass status line (Tauri only; web never claims native vibrancy).
+  Right column: TopBar (route section header + active server quick-switch,
+  syncs the browser tab title per section) above the scrollable canvas
   (`#canvas-scroll`). Routes live in `src/App.tsx`, layout in
   `src/components/shell/`.
+- Launch: an inline boot splash (wordmark + shimmer bar) shows before
+  React mounts; the shell then settles in once, sidebar from the left,
+  TopBar from above, canvas a beat behind (stage tier).
+- Route changes: the old page exits (250-350ms), the canvas resets to
+  the top in the blank moment (`AnimatePresence onExitComplete`), the
+  new page enters (650ms). No mid-exit scroll snap.
+- Web build: `index.html` carries the real title, description,
+  theme-color and color-scheme; `data-window-glass` is set only inside
+  Tauri, so plain web stays solid warm charcoal and hides the window
+  glass status line.
 - Home: asymmetric bento spotlight hero (radius-hero 20px), then rows.
 - Floating bottom mini-player dock (`.material-dock`, radius-hero):
   thumbnail, title, `S{n} E{m}` or Movie, provider name, resume play,
-  prev/next episode for tv, cycle-server, dismiss.
+  dismiss; episode steps, cycle-server and theater controls collapse at
+  rest and expand on hover or keyboard focus (open always on touch);
+  hover lifts the dock 4px and brightens the rim.
 - Modals: `.material-modal`, solid-leaning, radius-hero.
 
 ## R-17 honesty decisions (override the pasted master spec)
@@ -58,10 +71,23 @@ See `src/index.css` `@theme`.
 - Materials (class contract, see `index.css`): `.material-shell`,
   `.material-sidebar`, `.material-card`, `.material-dock`,
   `.material-modal`. `.glass-surface` is an alias of `.material-card`
-  for backwards compat.
+  for backwards compat. The dock rim brightens to
+  rgba(255,255,255,0.22) on hover, hover devices only.
+- Type scale tokens: `--text-title` (15px) and `--text-display-lg`
+  (18px) carry shell headers. Display font stays Sora, body stays system.
+- Motion token `--ease-smooth` = cubic-bezier(0.4, 0, 0.2, 1); every
+  timed transition in the shell uses the `ease-smooth` utility.
+- Focus ring: 2px rgba(245,245,247,0.75), offset 2px. Modern WebKit
+  follows the element's own radius for outlines, so the ring is never
+  forced square or rounded by a global override.
+- Scrollbar: 6px thin everywhere; the canvas thumb rests at
+  rgba(255,255,255,0.07) and brightens to 0.22 on hover;
+  `scrollbar-gutter: stable` keeps the canvas from shifting.
 - Window glass mode: `html[data-window-glass="true"]` turns the tokens
   translucent in one shot (canvas alpha 0.6) so the native macOS
-  under-window blur reads through the whole app. Off: solid warm charcoal.
+  under-window blur reads through the whole app. Off or plain web: solid
+  warm charcoal. App.tsx sets the attribute only inside Tauri, because
+  web has no native blur behind the window.
 
 ## Typography
 
@@ -79,11 +105,15 @@ Creative but choreographed, every piece has a purpose:
   autoplay audio.
 - Rows: cards stagger in once (80ms offsets), hover lifts with a spring.
   Purpose: depth cue for scroll affordance.
-- Sidebar active pill slides between items (`layoutId="side-active"`).
-  Purpose: one continuous object, not blinking tabs.
+- Sidebar active pill slides between items (`layoutId="side-active"`)
+  and carries a hairline rim. Purpose: one continuous object, not
+  blinking tabs.
 - Watch transition: hero or card play click flows into the theater view
   with a fade and scale, ambient tint carried over. Purpose: continuity
   of place.
+- TopBar section label crossfades on route change (250ms in, 150ms
+  out); dropdown menus scale in from their trigger (350ms in, 200ms
+  out, origin top right).
 - Skeleton shimmer everywhere data loads (`shimmer` class exists), never
   bare spinners.
 - Modals: spring scale with fade, exits faster than entrances.
@@ -140,7 +170,8 @@ Cryonex timing tiers, ease-in-out family, token
 - Component (card lifts, panels, pills, toasts): 350 to 450ms.
 - Stage (page transitions, hero crossfades, modal settles): 550 to
   750ms. Exits at 250 to 350ms.
-- Ambient (spill bloom, hero rotation drift): 800 to 1000ms.
+- Ambient (spill bloom, hero rotation drift, preset crossfades): 800 to
+  1000ms.
 - Springs when used: stiffness 180, damping 24 (heavier than before).
 - Stagger: 80ms, never per-frame cascades.
 - Replace every existing [0.22, 1, 0.36, 1] usage with the new token.
@@ -161,5 +192,8 @@ Cryonex timing tiers, ease-in-out family, token
   projector lights (emerald and warm white, the palette's own colors)
   drift on 80 to 120 second transform loops behind the glass. Desktop
   only, hidden below lg for phone GPU budgets; the global
-  reduced-motion kill freezes the drift. Purpose: the room keeps
-  breathing between artwork spills.
+  reduced-motion kill freezes the drift. Preset switches crossfade over
+  900ms (ambient tier) instead of hard-swapping; blur radiuses stay at
+  half the light diameter because the gradients already fade to
+  transparent, which halves the GPU cost without dimming the light.
+  Purpose: the room keeps breathing between artwork spills.

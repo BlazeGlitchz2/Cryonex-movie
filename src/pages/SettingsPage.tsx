@@ -17,19 +17,19 @@ import {
   saveWallpaperBlob,
 } from "../services/wallpaperStore";
 import { useAppStore } from "../store/useAppStore";
+import { useSearchHistoryStore } from "../store/useSearchHistoryStore";
 import { useToastStore } from "../store/useToastStore";
 import { useUIStore } from "../store/useUIStore";
-
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
+import { EXPO_OUT } from "../services/motion";
 
 const stagger: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.08 } },
+  show: { transition: { staggerChildren: 0.055 } },
 };
 
 const rise: Variants = {
-  hidden: { opacity: 0, y: 14 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE } },
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.34, ease: EXPO_OUT } },
 };
 
 // swatch previews use the preset's own light, never a second palette
@@ -95,19 +95,24 @@ async function downscaleToDataUrl(file: File): Promise<string | null> {
 
 function SectionCard({
   title,
+  description,
   children,
 }: {
   title: string;
+  description?: string;
   children: React.ReactNode;
 }) {
   return (
     <motion.section
       variants={rise}
-      className="material-card rounded-hero p-5 max-lg:p-4"
+      className="material-card rounded-card p-5 max-lg:p-4"
     >
       <h2 className="font-display text-sm font-semibold text-ink">
         {title}
       </h2>
+      {description && (
+        <p className="mt-1 text-xs text-ink-dim">{description}</p>
+      )}
       <div className="mt-4">{children}</div>
     </motion.section>
   );
@@ -127,7 +132,7 @@ function AppearanceRow({
   onToggle: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-3">
+    <div className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">
       <div className="min-w-0">
         <p className="text-sm text-ink">{title}</p>
         <p className="mt-0.5 text-xs text-ink-dim">{description}</p>
@@ -192,7 +197,7 @@ function BackdropPicker() {
             aria-checked={active}
             tabIndex={active ? 0 : -1}
             onClick={() => setAmbientBackdrop(preset.id)}
-            className={`flex min-h-11 items-center gap-2.5 rounded-ctl border px-3.5 text-sm transition-colors duration-250 ease-in-out ${
+            className={`flex min-h-11 items-center gap-2.5 rounded-ctl border px-3.5 text-sm transition-colors duration-[250ms] ease-in-out active:scale-[0.96] ${
               active
                 ? "border-white/25 bg-white/[0.08] text-ink"
                 : "border-hairline text-ink-dim hover:border-white/15 hover:text-ink"
@@ -313,6 +318,8 @@ export function SettingsPage() {
   const removeFromContinueWatching = useAppStore(
     (state) => state.removeFromContinueWatching,
   );
+  const recentSearches = useSearchHistoryStore((state) => state.recent);
+  const clearRecent = useSearchHistoryStore((state) => state.clearRecent);
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -323,133 +330,162 @@ export function SettingsPage() {
         >
           Settings
         </motion.h1>
+        <motion.p
+          variants={rise}
+          className="mt-1 text-sm text-ink-dim"
+        >
+          Appearance applies app-wide. Data sections change the active
+          profile only.
+        </motion.p>
 
-        <div className="mt-6 space-y-4">
-          <SectionCard title="Appearance">
-            <AppearanceRow
-              title="Glass surfaces"
-              description="Translucent frosted panels across the app"
-              checked={glass}
-              label="Glass surfaces"
-              onToggle={() => {
-                setGlass(!glass);
-                pushToast({
-                  title: !glass ? "Glass surfaces on" : "Glass surfaces off",
-                });
-              }}
-            />
-            <AppearanceRow
-              title="Desktop window"
-              description="The whole window turns frosted glass over your desktop"
-              checked={windowGlass}
-              label="Desktop window"
-              onToggle={() => {
-                setWindowGlass(!windowGlass);
-                pushToast({
-                  title: !windowGlass
-                    ? "Desktop glass on"
-                    : "Desktop glass off",
-                });
-              }}
-            />
-            <div className="border-t border-hairline py-4">
-              <p className="text-sm text-ink">Animated backdrop</p>
-              <p className="mt-0.5 text-xs text-ink-dim">
-                Slow light drifts behind the window glass, desktop only
-              </p>
-              <div className="mt-3">
-                <BackdropPicker />
-              </div>
-              {ambientBackdrop !== "off" && (
-                <div className="mt-4">
-                  <label
-                    htmlFor="backdrop-intensity"
-                    className="text-xs text-ink-dim"
-                  >
-                    Intensity, {ambientIntensity} of 100
-                  </label>
-                  <input
-                    id="backdrop-intensity"
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={ambientIntensity}
-                    onChange={(event) =>
-                      setAmbientIntensity(Number(event.target.value))
-                    }
-                    className="mt-2 h-11 w-full max-w-xs cursor-pointer accent-accent"
-                  />
+        <div className="mt-6 space-y-5">
+          <SectionCard
+            title="Appearance"
+            description="Look of the window, saved on this device."
+          >
+            <div className="divide-y divide-hairline">
+              <AppearanceRow
+                title="Desktop window"
+                description="The whole window turns frosted glass over your desktop. Off gives a solid charcoal window."
+                checked={windowGlass}
+                label="Desktop window"
+                onToggle={() => {
+                  setWindowGlass(!windowGlass);
+                  pushToast({
+                    title: !windowGlass
+                      ? "Desktop glass on"
+                      : "Desktop glass off",
+                  });
+                }}
+              />
+              <AppearanceRow
+                title="Glass surfaces"
+                description="Frosted translucent panels on modals, rows and the player bar. The dock is glass either way."
+                checked={glass}
+                label="Glass surfaces"
+                onToggle={() => {
+                  setGlass(!glass);
+                  pushToast({
+                    title: !glass ? "Glass surfaces on" : "Glass surfaces off",
+                  });
+                }}
+              />
+              <div className="pt-4">
+                <p className="text-sm text-ink">Animated backdrop</p>
+                <p className="mt-0.5 text-xs text-ink-dim">
+                  Slow light drifts behind the window glass. Desktop layout
+                  only, off on phones and tablets.
+                </p>
+                <div className="mt-3">
+                  <BackdropPicker />
                 </div>
-              )}
-              {ambientBackdrop === "custom" && (
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  <label
-                    htmlFor="wallpaper-file"
-                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-ctl border border-hairline px-4 text-sm text-ink-dim transition-colors duration-250 ease-in-out hover:border-white/15 hover:text-ink"
-                  >
-                    <Upload size={15} aria-hidden="true" />
-                    Choose image or video
-                  </label>
-                  <input
-                    id="wallpaper-file"
-                    type="file"
-                    accept="image/*,video/mp4,video/webm,video/quicktime"
-                    className="sr-only"
-                    onChange={onWallpaperPick}
-                  />
-                  {wallpaperSet && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        try {
-                          localStorage.removeItem(WALLPAPER_KEY);
-                        } catch {
-                          // an unset key is the same as a missing one
-                        }
-                        void clearWallpaperBlob();
-                        window.dispatchEvent(
-                          new StorageEvent("storage"),
-                        );
-                        setWallpaperSet(false);
-                        pushToast({ title: "Wallpaper removed" });
-                      }}
-                      className="flex min-h-11 items-center gap-2 rounded-ctl border border-hairline px-4 text-sm text-ink-dim transition-colors duration-250 ease-in-out hover:border-white/15 hover:text-ink"
+                {ambientBackdrop !== "off" && (
+                  <div className="mt-4">
+                    <label
+                      htmlFor="backdrop-intensity"
+                      className="text-xs text-ink-dim"
                     >
-                      <Trash2 size={15} aria-hidden="true" />
-                      Remove
-                    </button>
-                  )}
-                  <p className="w-full text-xs text-ink-dim">
-                    Images scale to 1600px. Videos and GIFs up to 40 MB
-                    stay on this device and loop muted.
-                  </p>
-                </div>
-              )}
+                      Intensity, {ambientIntensity} of 100
+                    </label>
+                    <input
+                      id="backdrop-intensity"
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={ambientIntensity}
+                      onChange={(event) =>
+                        setAmbientIntensity(Number(event.target.value))
+                      }
+                      className="mt-2 h-11 w-full max-w-xs cursor-pointer accent-accent"
+                    />
+                  </div>
+                )}
+                {ambientBackdrop === "custom" && (
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <label
+                      htmlFor="wallpaper-file"
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-ctl border border-hairline px-4 text-sm text-ink-dim transition-colors duration-[250ms] ease-in-out hover:border-white/15 hover:text-ink"
+                    >
+                      <Upload size={15} aria-hidden="true" />
+                      Choose image or video
+                    </label>
+                    <input
+                      id="wallpaper-file"
+                      type="file"
+                      accept="image/*,video/mp4,video/webm,video/quicktime"
+                      className="sr-only"
+                      onChange={onWallpaperPick}
+                    />
+                    {wallpaperSet && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            localStorage.removeItem(WALLPAPER_KEY);
+                          } catch {
+                            // an unset key is the same as a missing one
+                          }
+                          void clearWallpaperBlob();
+                          window.dispatchEvent(
+                            new StorageEvent("storage"),
+                          );
+                          setWallpaperSet(false);
+                          pushToast({ title: "Wallpaper removed" });
+                        }}
+                        className="flex min-h-11 items-center gap-2 rounded-ctl border border-hairline px-4 text-sm text-ink-dim transition-colors duration-[250ms] ease-in-out hover:border-white/15 hover:text-ink"
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                        Remove
+                      </button>
+                    )}
+                    <p className="w-full text-xs text-ink-dim">
+                      Images scale to 1600px. Videos and GIFs up to 40 MB
+                      stay on this device and loop muted.
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           </SectionCard>
 
-          <SectionCard title="Streaming sources">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionCard
+            title="Streaming sources"
+            description="Servers are managed in their own dialog, per profile."
+          >
+            <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm text-ink">
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 shrink-0 rounded-full ${
+                      active ? "bg-emerald" : "bg-white/25"
+                    }`}
+                  />
                   <Server size={14} aria-hidden="true" className="text-ink-dim" />
-                  {active ? active.name : "No server"}
+                  <span className="truncate font-medium">
+                    {active ? active.name : "No server"}
+                  </span>
+                  {active?.badge && (
+                    <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] text-ink-dim">
+                      {active.badge}
+                    </span>
+                  )}
                 </p>
-                <p className="mt-0.5 text-xs text-ink-dim">
+                <p className="mt-1 text-xs text-ink-dim">
                   {enabled.length} of {providers.length} sources enabled
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSourcesOpen(true)}
-                className="rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas transition-colors duration-250 ease-in-out hover:bg-white/80 max-lg:min-h-11"
+                className="flex h-11 items-center justify-center rounded-lg bg-accent px-7 text-sm font-bold text-canvas transition duration-[250ms] ease-in-out hover:bg-white/80 active:scale-[0.96]"
               >
                 Manage sources
               </button>
             </div>
-            <div className="mt-2 border-t border-hairline pt-2">
-              <div className="flex items-center justify-between gap-3 py-3">
+            <div className="mt-4 border-t border-hairline pt-2">
+              <div className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">
                   <p className="text-sm text-ink">Compatibility mode</p>
                   <p className="mt-0.5 text-xs text-ink-dim">
@@ -479,7 +515,10 @@ export function SettingsPage() {
             </div>
           </SectionCard>
 
-          <SectionCard title="Your data">
+          <SectionCard
+            title="Your data"
+            description="Clearing removes the active profile's records on this device."
+          >
             <div className="divide-y divide-hairline">
               <DestructiveRow
                 label="Clear continue watching"
@@ -515,10 +554,29 @@ export function SettingsPage() {
                   pushToast({ title: "Watchlist cleared", tone: "success" });
                 }}
               />
+              <DestructiveRow
+                label="Clear search history"
+                description={
+                  recentSearches.length > 0
+                    ? `${recentSearches.length} recent searches.`
+                    : "No recent searches."
+                }
+                disabled={recentSearches.length === 0}
+                onConfirm={() => {
+                  clearRecent();
+                  pushToast({
+                    title: "Search history cleared",
+                    tone: "success",
+                  });
+                }}
+              />
             </div>
           </SectionCard>
 
-          <SectionCard title="About">
+          <SectionCard
+            title="About"
+            description="Cryonex, a personal cinema hub."
+          >
             <p className="text-sm leading-relaxed text-ink-dim">
               Cryonex plays TMDB titles through embed sources you control.
               Popups, redirects and ad networks are blocked inside every

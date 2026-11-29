@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import { Command } from "cmdk";
 import { AnimatePresence, motion } from "framer-motion";
-import type { Variants } from "framer-motion";
 import { Search, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -12,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
+import { BACKDROP_FADE, dialogVariants } from "../../services/motion";
 import {
   fetchTrendingAll,
   searchMulti,
@@ -22,8 +24,6 @@ import type { MediaItem } from "../../types/media";
 import { standardQueryOptions } from "../shared/MediaRow";
 import TmdbImage from "../shared/TmdbImage";
 
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
-
 // AppShell owns the same query; matching it keeps one nav/chrome breakpoint contract
 const DESKTOP_QUERY = window.matchMedia("(min-width: 1024px)");
 
@@ -32,15 +32,16 @@ function subscribeDesktop(onChange: () => void) {
   return () => DESKTOP_QUERY.removeEventListener("change", onChange);
 }
 
-const rowList: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.05 } },
-};
+type TypeFilter = "all" | "movie" | "tv";
 
-const rowItem: Variants = {
-  hidden: { opacity: 0, y: 6 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.25, ease: EASE } },
-};
+const FILTER_OPTIONS: { id: TypeFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "movie", label: "Movies" },
+  { id: "tv", label: "TV Shows" },
+];
+
+// results land while the owner still types; 300ms felt like a wait
+const DEBOUNCE_MS = 160;
 
 function Kbd({ children }: { children: ReactNode }) {
   return (
@@ -77,53 +78,40 @@ function PosterThumb({ item }: { item: MediaItem }) {
 
 function ResultRow({
   item,
-  index,
-  active,
   onSelect,
 }: {
   item: MediaItem;
-  index: number;
-  active: boolean;
   onSelect: (item: MediaItem) => void;
 }) {
+  const typeLabel = item.mediaType === "movie" ? "Movie" : "TV Show";
+  const subParts = [
+    item.releaseYear !== null ? String(item.releaseYear) : null,
+    typeLabel,
+  ].filter((part): part is string => part !== null);
+
   return (
-    <motion.button
-      type="button"
-      data-index={index}
-      variants={rowItem}
-      onClick={() => onSelect(item)}
-      className="relative flex min-h-14 w-full items-center gap-3 px-4 text-left hover:bg-surface-2"
+    <Command.Item
+      value={`${item.mediaType}-${item.id}`}
+      onSelect={() => onSelect(item)}
+      className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left outline-none transition-colors duration-150 ease-smooth data-[selected=true]:bg-white/[0.08] data-[selected=true]:ring-1 data-[selected=true]:ring-inset data-[selected=true]:ring-white/55"
     >
-      {active && (
-        <motion.span
-          layoutId="palette-active"
-          aria-hidden="true"
-          transition={{ duration: 0.4, ease: EASE }}
-          className="absolute inset-0 bg-surface-2"
-        />
-      )}
-      <span className="relative flex min-w-0 flex-1 items-center gap-3">
-        <PosterThumb item={item} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-display text-sm font-semibold text-ink">
-            {item.title}
-          </span>
-          {item.releaseYear !== null && (
-            <span className="block text-xs text-ink-dim">
-              {item.releaseYear}
-            </span>
-          )}
+      <PosterThumb item={item} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-display text-sm font-semibold text-ink">
+          {item.title}
         </span>
-      </span>
-      <span className="relative rounded-full border border-hairline px-2 py-0.5 text-xs text-ink-dim">
-        {item.mediaType === "movie" ? "Movie" : "Series"}
+        {subParts.length > 0 && (
+          <span className="mt-0.5 block text-xs text-ink-dim">
+            {subParts.join(" · ")}
+          </span>
+        )}
       </span>
       {item.voteAverage > 0 && (
-        <span className="relative text-xs text-ink-dim">
+        <span className="shrink-0 text-xs font-semibold text-emerald">
           {item.voteAverage.toFixed(1)}
         </span>
       )}
-    </motion.button>
+    </Command.Item>
   );
 }
 
@@ -141,28 +129,24 @@ function RecentSection({
   return (
     <div className="py-3">
       <div className="flex items-center justify-between px-4">
-        <span className="text-xs text-ink-dim">Recent searches</span>
+        <span className="text-xs font-medium text-ink-dim">
+          Recent searches
+        </span>
         {recent.length > 1 && (
           <button
             type="button"
             onClick={onClear}
-            className="flex min-h-11 items-center px-1 text-xs text-ink-dim transition-colors duration-[250ms] ease-in-out hover:text-ink"
+            className="flex min-h-9 items-center px-1 text-xs text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink max-lg:min-h-11"
           >
             Clear
           </button>
         )}
       </div>
-      <motion.div
-        variants={rowList}
-        initial="hidden"
-        animate="show"
-        className="mt-2 flex flex-wrap gap-2 px-4"
-      >
+      <div className="mt-2 flex flex-wrap gap-2 px-4">
         {recent.map((query) => (
-          <motion.span
+          <span
             key={query}
-            variants={rowItem}
-            className="flex items-center overflow-hidden rounded-full bg-white/[0.07] transition-colors duration-[250ms] ease-in-out hover:bg-white/[0.15]"
+            className="flex items-center overflow-hidden rounded-full bg-white/[0.07] transition-colors duration-[250ms] ease-smooth hover:bg-white/[0.15]"
           >
             <button
               type="button"
@@ -175,57 +159,108 @@ function RecentSection({
               type="button"
               aria-label={`Remove ${query} from recent searches`}
               onClick={() => onRemove(query)}
-              className="border-l border-hairline px-1.5 py-1 text-ink-dim transition-colors duration-[250ms] ease-in-out hover:text-ink max-lg:min-h-11 max-lg:min-w-11 max-lg:px-2"
+              className="border-l border-hairline px-1.5 py-1 text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink max-lg:min-h-11 max-lg:min-w-11 max-lg:px-2"
             >
               <X size={11} aria-hidden="true" />
             </button>
-          </motion.span>
+          </span>
         ))}
-      </motion.div>
+      </div>
     </div>
   );
 }
 
-// results land while the owner still types; 300ms felt like a wait
-const DEBOUNCE_MS = 160;
-
-type TypeFilter = "all" | "movie" | "tv";
-
-function TrendingSection({ onSelect }: { onSelect: (item: MediaItem) => void }) {
+function TrendingSection({
+  typeFilter,
+  onSelect,
+}: {
+  typeFilter: TypeFilter;
+  onSelect: (item: MediaItem) => void;
+}) {
   const trending = useQuery({
     queryKey: ["trending"],
     queryFn: fetchTrendingAll,
     ...standardQueryOptions,
   });
-  const items = (trending.data ?? []).slice(0, 6);
+
+  if (trending.isLoading) {
+    return (
+      <div className="space-y-2 px-4 py-3" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex items-center gap-3 py-1">
+            <div className="shimmer h-14 w-9 rounded-ctl" />
+            <div className="flex-1 space-y-2">
+              <div className="shimmer h-4 w-2/5 rounded" />
+              <div className="shimmer h-3 w-1/5 rounded" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (trending.isError) {
+    return (
+      <div className="px-4 py-4">
+        <p className="text-sm text-ink">Could not load trending titles.</p>
+        <p className="mt-1 text-xs text-ink-dim">
+          {trending.error instanceof Error
+            ? trending.error.message
+            : "Check your TMDB connection and try again."}
+        </p>
+      </div>
+    );
+  }
+
+  const items = (trending.data ?? [])
+    .filter((item) => typeFilter === "all" || item.mediaType === typeFilter)
+    .slice(0, 6);
+
+  if (items.length === 0) {
+    return null;
+  }
 
   return (
-    <div className="py-3">
-      <span className="px-4 text-xs text-ink-dim">Popular right now</span>
-      <motion.div
-        variants={rowList}
-        initial="hidden"
-        animate="show"
-        className="mt-2"
-      >
-        {items.map((item, index) => (
-          <ResultRow
-            key={`trending-${item.mediaType}-${item.id}`}
-            item={item}
-            index={index}
-            active={false}
-            onSelect={onSelect}
-          />
-        ))}
-      </motion.div>
-    </div>
+    <Command.Group
+      heading={
+        <span className="block px-4 pb-1 pt-2 text-xs font-medium text-ink-dim">
+          Popular right now
+        </span>
+      }
+    >
+      {items.map((item) => (
+        <ResultRow
+          key={`trending-${item.mediaType}-${item.id}`}
+          item={item}
+          onSelect={onSelect}
+        />
+      ))}
+    </Command.Group>
   );
+}
+
+interface ResultGroup {
+  label: string;
+  items: MediaItem[];
+}
+
+function groupResults(items: MediaItem[]): ResultGroup[] {
+  const groups: ResultGroup[] = [];
+  for (const type of ["movie", "tv"] as const) {
+    const grouped = items.filter((item) => item.mediaType === type);
+    if (grouped.length > 0) {
+      groups.push({
+        label: type === "movie" ? "Movies" : "TV Shows",
+        items: grouped,
+      });
+    }
+  }
+  return groups;
 }
 
 function PalettePanel({ onClose }: { onClose: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
   const isDesktop = useSyncExternalStore(
     subscribeDesktop,
     () => DESKTOP_QUERY.matches,
@@ -233,7 +268,6 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
 
   const [raw, setRaw] = useState("");
   const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
 
   const openDetail = useUIStore((state) => state.openDetail);
@@ -245,14 +279,13 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       setQuery(raw);
-      setActiveIndex(0);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [raw]);
 
   const trimmed = query.trim();
   const inputEmpty = raw.trim().length === 0;
-  const { data: results, isLoading, error } = useQuery({
+  const { data: results, isLoading, error, refetch } = useQuery({
     queryKey: ["search", query],
     queryFn: () => searchMulti(query),
     enabled: trimmed.length > 1,
@@ -262,7 +295,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     // only queries that returned results earn a place in history
-    if (results && results.length > 0) {
+    if (results && results.length > 0 && trimmed.length > 1) {
       addRecent(trimmed);
     }
   }, [results, trimmed, addRecent]);
@@ -302,73 +335,45 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
     };
   }, [onClose]);
 
-  useEffect(() => {
-    const row = listRef.current?.querySelector<HTMLElement>(
-      `[data-index="${activeIndex}"]`,
-    );
-    row?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, results]);
+  const filteredResults = useMemo(() => {
+    const list = results ?? [];
+    if (typeFilter === "all") {
+      return list;
+    }
+    return list.filter((item) => item.mediaType === typeFilter);
+  }, [results, typeFilter]);
 
-  const items = results ?? [];
-  const filtered =
-    typeFilter === "all"
-      ? items
-      : items.filter((item) => item.mediaType === typeFilter);
-  const counts: Record<TypeFilter, number> = {
-    all: items.length,
-    movie: items.filter((item) => item.mediaType === "movie").length,
-    tv: items.filter((item) => item.mediaType === "tv").length,
-  };
+  const groups = useMemo(
+    () => groupResults(filteredResults),
+    [filteredResults],
+  );
 
   const onPanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (filtered.length === 0) {
-        return;
-      }
-      event.preventDefault();
-      const delta = event.key === "ArrowDown" ? 1 : -1;
-      setActiveIndex((index) =>
-        Math.min(Math.max(index + delta, 0), filtered.length - 1),
-      );
+    if (event.key !== "Tab") {
       return;
     }
-    if (event.key === "Enter") {
-      // Rows are real buttons and activate on Enter natively; the input drives the active index.
-      if (document.activeElement !== inputRef.current) {
-        return;
-      }
-      const item = filtered[activeIndex];
-      if (!item) {
-        return;
-      }
-      event.preventDefault();
-      go(item);
+    event.preventDefault();
+    const focusables = Array.from(
+      panelRef.current?.querySelectorAll<HTMLElement>(
+        "button, input, select, [href]",
+      ) ?? [],
+    ).filter((el) => !el.hasAttribute("disabled"));
+    if (focusables.length === 0) {
       return;
     }
-    if (event.key === "Tab") {
-      event.preventDefault();
-      const focusables = Array.from(
-        panelRef.current?.querySelectorAll<HTMLElement>(
-          "button, input, select, [href]",
-        ) ?? [],
-      ).filter((el) => !el.hasAttribute("disabled"));
-      if (focusables.length === 0) {
-        return;
-      }
-      const current = focusables.indexOf(
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : focusables[0],
-      );
-      const next = event.shiftKey
-        ? current <= 0
-          ? focusables.length - 1
-          : current - 1
-        : current === -1 || current === focusables.length - 1
-          ? 0
-          : current + 1;
-      focusables[next]?.focus();
-    }
+    const current = focusables.indexOf(
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : focusables[0],
+    );
+    const next = event.shiftKey
+      ? current <= 0
+        ? focusables.length - 1
+        : current - 1
+      : current === -1 || current === focusables.length - 1
+        ? 0
+        : current + 1;
+    focusables[next]?.focus();
   };
 
   let resultsContent: ReactNode;
@@ -386,21 +391,21 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
             onClear={clearRecent}
           />
         )}
-        <TrendingSection onSelect={go} />
+        <TrendingSection typeFilter={typeFilter} onSelect={go} />
       </div>
     );
   } else if (trimmed.length < 2) {
     resultsContent = (
       <div className="flex items-center gap-3 px-4 py-6 text-sm text-ink-dim">
         <Search size={16} aria-hidden="true" />
-        Type to search movies and series
+        Type at least 2 characters to search movies and series
       </div>
     );
   } else if (isLoading) {
     resultsContent = (
-      <div>
+      <div className="space-y-1 py-2" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex items-center gap-3 px-4">
+          <div key={i} className="flex items-center gap-3 px-4 py-2">
             <div className="shimmer h-14 w-9 rounded-ctl" />
             <div className="flex-1 space-y-2">
               <div className="shimmer h-4 w-2/5 rounded" />
@@ -413,79 +418,72 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
   } else if (error) {
     resultsContent = (
       <div className="px-4 py-6">
-        <p className="text-sm text-ink">Search failed.</p>
+        <p className="text-sm font-medium text-ink">Search failed.</p>
         <p className="mt-1 text-sm text-ink-dim">
           {error instanceof Error
             ? error.message
             : "Something went wrong while searching TMDB."}
         </p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="mt-3 rounded-ctl bg-accent px-3.5 py-1.5 text-xs font-semibold text-canvas transition-colors duration-[250ms] ease-smooth hover:bg-white/80 max-lg:min-h-11"
+        >
+          Try again
+        </button>
       </div>
     );
-  } else if (items.length === 0) {
+  } else if (filteredResults.length === 0) {
+    const typeText =
+      typeFilter === "movie"
+        ? "movies"
+        : typeFilter === "tv"
+          ? "TV shows"
+          : "results";
     resultsContent = (
       <div className="px-4 py-6 text-sm text-ink-dim">
-        <p className="text-ink">No results for {query}.</p>
-        <p className="mt-1">Try another title.</p>
+        <p className="text-ink">
+          No {typeText} found for &ldquo;{trimmed}&rdquo;.
+        </p>
+        <p className="mt-1">
+          {typeFilter !== "all"
+            ? "Try switching the filter to All or search another title."
+            : "Try another title."}
+        </p>
       </div>
     );
   } else {
     resultsContent = (
-      <motion.div
-        key={trimmed}
-        variants={rowList}
-        initial="hidden"
-        animate="show"
-      >
-        <div className="flex gap-2 px-4 pt-3" role="group" aria-label="Filter results">
-          {(["all", "movie", "tv"] as TypeFilter[]).map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={typeFilter === option}
-              onClick={() => {
-                setTypeFilter(option);
-                setActiveIndex(0);
-              }}
-              className={`min-h-11 rounded-full px-3.5 text-xs transition-colors duration-[250ms] ease-in-out ${
-                typeFilter === option
-                  ? "bg-white/[0.11] text-ink"
-                  : "text-ink-dim hover:bg-white/[0.06] hover:text-ink"
-              }`}
-            >
-              {option === "all"
-                ? `All ${counts.all}`
-                : option === "movie"
-                  ? `Movies ${counts.movie}`
-                  : `Series ${counts.tv}`}
-            </button>
-          ))}
-        </div>
-        {filtered.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-ink-dim">
-            No {typeFilter === "movie" ? "movies" : "series"} in these results.
-          </p>
-        ) : (
-          filtered.map((item, index) => (
-            <ResultRow
-              key={`${item.mediaType}-${item.id}`}
-              item={item}
-              index={index}
-              active={index === activeIndex}
-              onSelect={go}
-            />
-          ))
-        )}
-      </motion.div>
+      <>
+        {groups.map((group) => (
+          <Command.Group
+            key={group.label}
+            heading={
+              <span className="block px-4 pb-1 pt-3 text-xs font-medium text-ink-dim">
+                {group.label} · {group.items.length}
+              </span>
+            }
+          >
+            {group.items.map((item) => (
+              <ResultRow
+                key={`${item.mediaType}-${item.id}`}
+                item={item}
+                onSelect={go}
+              />
+            ))}
+          </Command.Group>
+        ))}
+      </>
     );
   }
 
   return (
     <motion.div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-md lg:items-start lg:pt-[18vh]"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3, ease: EASE }}
+      variants={BACKDROP_FADE}
+      initial="initial"
+      animate="animate"
+      exit="exit"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -498,51 +496,82 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-label="Command palette"
         className="material-modal w-full overflow-hidden rounded-t-[24px] pb-[env(safe-area-inset-bottom,0px)] lg:w-[640px] lg:max-w-[calc(100vw-3rem)] lg:rounded-[24px] lg:pb-0"
-        // below lg the sheet rises from the bottom edge; desktop keeps its scale-settle
-        initial={{ opacity: 0, ...(isDesktop ? { scale: 0.96 } : { y: 56 }) }}
-        animate={{
-          opacity: 1,
-          ...(isDesktop
-            ? {
-                // 2% overshoot on settle, one gentle keyframe pass, no bounce
-                scale: [0.96, 1.008, 1],
-                transition: { duration: 0.55, ease: EASE, times: [0, 0.7, 1] },
-              }
-            : {
-                y: 0,
-                transition: { duration: 0.55, ease: EASE },
-              }),
-        }}
-        exit={{
-          opacity: 0,
-          ...(isDesktop ? { scale: 0.96 } : { y: 56 }),
-          transition: { duration: 0.3, ease: EASE },
-        }}
+        variants={dialogVariants(isDesktop)}
+        initial="initial"
+        animate="animate"
+        exit="exit"
         onKeyDown={onPanelKeyDown}
       >
-        <div className="flex items-center gap-3 border-b border-hairline px-4">
-          <Search size={16} aria-hidden="true" className="text-ink-dim" />
-          <label htmlFor="command-search" className="sr-only">
-            Search movies and series
-          </label>
-          <input
-            id="command-search"
-            ref={inputRef}
-            type="text"
-            autoFocus
-            value={raw}
-            onChange={(event) => setRaw(event.target.value)}
-            placeholder="Search movies and series"
-            // iOS zooms any focused input under 16px, so touch keeps 16px text in a 44px field
-            className="w-full bg-transparent py-3.5 text-sm text-ink placeholder:text-ink-dim max-lg:min-h-11 max-lg:text-base"
-          />
-        </div>
-        <div
-          ref={listRef}
-          className="max-h-[50vh] overflow-y-auto overscroll-contain"
+        <Command
+          shouldFilter={false}
+          loop
+          label="Search movies and series"
+          className="flex flex-col overflow-hidden"
         >
-          {resultsContent}
-        </div>
+          <div className="flex items-center gap-3 border-b border-hairline px-4 focus-within:ring-2 focus-within:ring-inset focus-within:ring-white/60">
+            <Search size={16} aria-hidden="true" className="shrink-0 text-ink-dim" />
+            <label htmlFor="command-search" className="sr-only">
+              Search movies and series
+            </label>
+            <Command.Input
+              id="command-search"
+              ref={inputRef}
+              autoFocus
+              value={raw}
+              onValueChange={setRaw}
+              placeholder="Search movies and series"
+              // iOS zooms any focused input under 16px, so touch keeps 16px text in a 44px field
+              className="w-full bg-transparent py-3.5 text-sm text-ink placeholder:text-ink-dim focus:outline-none max-lg:min-h-11 max-lg:text-base"
+            />
+            {raw.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRaw("");
+                  inputRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="grid size-7 shrink-0 place-items-center rounded-full text-ink-dim transition-colors duration-[250ms] ease-smooth hover:bg-white/[0.08] hover:text-ink max-lg:size-11"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <div
+            role="radiogroup"
+            aria-label="Filter results by type"
+            className="flex items-center gap-1.5 border-b border-hairline px-4 py-2"
+          >
+            {FILTER_OPTIONS.map((option) => {
+              const selected = typeFilter === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setTypeFilter(option.id);
+                    inputRef.current?.focus();
+                  }}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-[250ms] ease-smooth max-lg:min-h-11 max-lg:px-4 ${
+                    selected
+                      ? "border-white/25 bg-white/[0.14] text-ink"
+                      : "border-hairline bg-white/[0.03] text-ink-dim hover:border-white/15 hover:bg-white/[0.08] hover:text-ink"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <Command.List className="max-h-[50vh] overflow-y-auto overscroll-contain">
+            {resultsContent}
+          </Command.List>
+        </Command>
+
         {/* key caps are a desktop legend; touch has no keyboard to advertise */}
         <div className="hidden items-center justify-end gap-4 border-t border-hairline px-4 py-2.5 text-xs text-ink-dim lg:flex">
           <span className="flex items-center gap-1">

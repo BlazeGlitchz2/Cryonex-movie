@@ -13,11 +13,13 @@ import Toaster from "./components/shared/Toaster";
 import { useAppStore } from "./store/useAppStore";
 import { useAppearanceStore } from "./store/useAppearanceStore";
 import { syncEmbedHosts } from "./services/embedHosts";
+import { ROUTE_TRANSITION } from "./services/motion";
 import { TmdbError } from "./services/tmdb";
 
-// Route-level code splitting: each page becomes its own chunk, the shell stays eager for first paint identity.
+import HomePage from "./pages/HomePage";
+
+// Route-level code splitting: secondary pages stay split, Home stays eager for instant boot paint.
 const ContinueWatchingPage = lazy(() => import("./pages/ContinueWatchingPage"));
-const HomePage = lazy(() => import("./pages/HomePage"));
 const MoviesPage = lazy(() => import("./pages/MoviesPage"));
 const MyListPage = lazy(() => import("./pages/MyListPage"));
 const NewAndPopularPage = lazy(() => import("./pages/NewAndPopularPage"));
@@ -42,26 +44,19 @@ const queryClient = new QueryClient({
   },
 });
 
-// Motion v2 token from DESIGN.md
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
+// pure web has no native vibrancy layer behind the window, so the glass
+// tokens must never go translucent there
+const IS_TAURI =
+  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 // Honest cold-chunk fallback: one shimmer block sized like a content row, screen-reader text says Loading
 function RouteFallback() {
   return (
-    <div className="px-8 pt-6">
+    <div className="px-4 pt-6 sm:px-6 lg:px-8">
       <div className="shimmer h-56 w-full rounded-card" aria-hidden="true" />
       <span className="sr-only">Loading</span>
     </div>
   );
-}
-
-function ScrollToTop() {
-  const { pathname } = useLocation();
-  useEffect(() => {
-    // the shell owns scrolling, so reset its canvas instead of the window
-    document.getElementById("canvas-scroll")?.scrollTo(0, 0);
-  }, [pathname]);
-  return null;
 }
 
 // cryonex://watch/... links from the Nova assistant land here and become router navigations.
@@ -107,7 +102,8 @@ function RoutedApp() {
   );
 
   useEffect(() => {
-    if (windowGlass) {
+    // native vibrancy exists only inside Tauri; web keeps the solid canvas
+    if (windowGlass && IS_TAURI) {
       document.documentElement.dataset.windowGlass = "true";
     } else {
       delete document.documentElement.dataset.windowGlass;
@@ -140,25 +136,22 @@ function RoutedApp() {
   return (
     <>
       <AmbientBackdrop />
-      <ScrollToTop />
       <DeepLinkHandler />
       <AppShell>
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence
+          mode="wait"
+          initial={false}
+          onExitComplete={() => {
+            // blank moment between routes: reset here so the entering page
+            // starts at the top instead of snapping mid-exit
+            document.getElementById("canvas-scroll")?.scrollTo(0, 0);
+          }}
+        >
           <motion.div
             key={location.pathname}
-            initial={{ opacity: 0, y: 16, filter: "blur(6px)" }}
-            animate={{
-              opacity: 1,
-              y: 0,
-              filter: "blur(0px)",
-              transition: { duration: 0.65, ease: EASE },
-            }}
-            exit={{
-              opacity: 0,
-              y: -16,
-              filter: "blur(6px)",
-              transition: { duration: 0.3, ease: EASE },
-            }}
+            initial={ROUTE_TRANSITION.initial}
+            animate={ROUTE_TRANSITION.animate}
+            exit={ROUTE_TRANSITION.exit}
           >
             {/* keyed per route so a crashed page mounts a fresh boundary on the next navigation */}
             <ErrorBoundary key={location.pathname}>

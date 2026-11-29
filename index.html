@@ -8,18 +8,86 @@
     <link rel="preconnect" href="https://api.themoviedb.org" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#121312" />
-    <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
-    <link rel="dns-prefetch" href="https://image.tmdb.org" />
-    <title>Cryonex</title>
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Cryonex is a personal cinema hub: trending movies and series, a private watchlist, and a watch-anything theater in one dark room."
+    />
+    <meta property="og:title" content="Cryonex · Personal Cinema Hub" />
+    <meta
+      property="og:description"
+      content="Trending movies and series, a private watchlist, and a watch-anything theater in one dark room."
+    />
+    <meta property="og:type" content="website" />
+    <title>Cryonex · Personal Cinema Hub</title>
     <!--
       Anti-flash fill in the SAME cascade layer as index.css base rules so
       index.css wins by source order; unlayered rules would beat the layer and
       keep the window opaque over the native vibrancy.
     -->
     <style>@layer base{html{background:#121312}}</style>
+    <!--
+      Boot splash before React mounts: the room lights up instead of a blank
+      frame. React replaces #root children on mount, so this markup is the
+      only place it can live.
+    -->
+    <style>
+      .boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+        background: #121312;
+        color: #f5f5f7;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text",
+          system-ui, sans-serif;
+      }
+      .boot-word {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.42em;
+        text-indent: 0.42em;
+        opacity: 0.85;
+      }
+      .boot-bar {
+        width: 148px;
+        height: 2px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .boot-bar span {
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: inherit;
+        background: rgba(245, 245, 247, 0.9);
+        animation: boot-slide 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      @keyframes boot-slide {
+        from {
+          transform: translateX(-110%);
+        }
+        to {
+          transform: translateX(360%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-bar span {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" aria-hidden="true">
+        <p class="boot-word">CRYONEX</p>
+        <div class="boot-bar"><span></span></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

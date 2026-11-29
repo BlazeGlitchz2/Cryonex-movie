@@ -45,6 +45,9 @@ interface AppearanceState {
   // for sources that refuse to play any other way
   compatibilityMode: boolean;
   setCompatibilityMode: (v: boolean) => void;
+  sidebarCollapsed: boolean;
+  setSidebarCollapsed: (v: boolean) => void;
+  toggleSidebarCollapsed: () => void;
 }
 
 export const useAppearanceStore = create<AppearanceState>()(
@@ -64,10 +67,14 @@ export const useAppearanceStore = create<AppearanceState>()(
       setAmbientIntensity: (v) => set({ ambientIntensity: v }),
       compatibilityMode: false,
       setCompatibilityMode: (v) => set({ compatibilityMode: v }),
+      sidebarCollapsed: false,
+      setSidebarCollapsed: (v) => set({ sidebarCollapsed: v }),
+      toggleSidebarCollapsed: () =>
+        set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
     }),
     {
       name: "cryonex-appearance",
-      version: 3,
+      version: 4,
       migrate: (persisted, version) => {
         const state = (persisted ?? {}) as Partial<AppearanceState> & {
           ambientBackdrop?: boolean | AmbientPreset;
@@ -76,6 +83,7 @@ export const useAppearanceStore = create<AppearanceState>()(
           // v2 stored a boolean; true becomes the projector preset
           return {
             ...state,
+            sidebarCollapsed: state.sidebarCollapsed ?? false,
             ambientBackdrop:
               typeof state.ambientBackdrop === "string"
                 ? state.ambientBackdrop
@@ -84,7 +92,10 @@ export const useAppearanceStore = create<AppearanceState>()(
                   : "projector",
           } as AppearanceState;
         }
-        return state as AppearanceState;
+        return {
+          ...state,
+          sidebarCollapsed: state.sidebarCollapsed ?? false,
+        } as AppearanceState;
       },
     },
   ),

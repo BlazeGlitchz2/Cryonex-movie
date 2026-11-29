@@ -1,15 +1,28 @@
-import { motion } from "framer-motion";
-import { Flame, Home, Plus, Search, Users } from "lucide-react";
-import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
-import { useProfileStore } from "../../store/useProfileStore";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Check,
+  Clock,
+  Film,
+  Flame,
+  History,
+  Home,
+  Menu,
+  Monitor,
+  Plus,
+  Search,
+  Settings2,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { EXPO_IN, SPRING_SNAPPY } from "../../services/motion";
 import { useUIStore } from "../../store/useUIStore";
 
 // same slide object as the sidebar pill: one continuous active surface below lg
-const ACTIVE_SPRING = { type: "spring", stiffness: 180, damping: 24 } as const;
+const ACTIVE_SPRING = SPRING_SNAPPY;
 
+// active:scale gives the press a haptic feel; transform+colors share the 250ms micro tier
 const TAB_CLASS =
-  "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 outline-offset-0 transition-colors duration-250 ease-in-out";
+  "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 outline-offset-0 transition-[color,background-color,transform] duration-250 ease-in-out active:scale-[0.96]";
 
 function TabIcon({ active, children }: { active: boolean; children: ReactNode }) {
   return (
@@ -24,14 +37,103 @@ function TabIcon({ active, children }: { active: boolean; children: ReactNode })
   );
 }
 
+interface SheetItem {
+  to: string;
+  label: string;
+  icon: ComponentType<{ size?: number | string; className?: string }>;
+}
+
+// routes the sidebar owns on desktop; below lg this sheet is their only entry
+const SHEET_BROWSE: SheetItem[] = [
+  { to: "/series", label: "TV Shows", icon: Monitor },
+  { to: "/movies", label: "Movies", icon: Film },
+];
+
+const SHEET_LIBRARY: SheetItem[] = [
+  { to: "/continue", label: "Continue Watching", icon: History },
+  { to: "/my-list?sort=recent", label: "Recently Added", icon: Clock },
+];
+
+function SheetGroupLabel({ children }: { children: string }) {
+  return (
+    <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-dim">
+      {children}
+    </p>
+  );
+}
+
+function SheetRow({
+  item,
+  active,
+  onSelect,
+}: {
+  item: SheetItem;
+  active: boolean;
+  onSelect: (to: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={active}
+      onClick={() => onSelect(item.to)}
+      className={`flex min-h-11 w-full items-center gap-2.5 rounded-ctl px-3 text-sm transition-colors duration-250 ease-in-out ${
+        active
+          ? "bg-white/[0.08] text-ink"
+          : "text-ink-dim hover:bg-white/[0.05] hover:text-ink"
+      }`}
+    >
+      <item.icon size={18} aria-hidden="true" className="shrink-0" />
+      <span className="flex-1 text-left">{item.label}</span>
+      {active && <Check size={14} aria-hidden="true" className="text-ink" />}
+    </button>
+  );
+}
+
 export function BottomNav() {
   const setCommandOpen = useUIStore((state) => state.setCommandOpen);
-  const setPickerOpen = useProfileStore((state) => state.setPickerOpen);
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const browseTriggerRef = useRef<HTMLButtonElement>(null);
+
+  // NavLink ignores query strings, so Recently Added splits on search like the sidebar rows
+  const recentMode = pathname === "/my-list" && search === "?sort=recent";
+  const browseActive =
+    pathname === "/series" ||
+    pathname === "/movies" ||
+    pathname === "/continue" ||
+    pathname === "/settings" ||
+    recentMode;
+
+  useEffect(() => {
+    if (!browseOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setBrowseOpen(false);
+        browseTriggerRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [browseOpen]);
+
+  const sheetItemActive = (to: string) =>
+    to === "/my-list?sort=recent" ? recentMode : pathname === to;
+
+  const goFromSheet = (to: string) => {
+    setBrowseOpen(false);
+    navigate(to);
+  };
 
   return (
+    // mx-auto centering, not translate: transform here would make the fixed scrim
+    // a child-sized box instead of a viewport cover
     <nav
       aria-label="Primary"
-      className="material-dock dock-bottom fixed left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 items-stretch gap-1 rounded-[24px] p-1.5"
+      className={`material-dock dock-bottom fixed inset-x-0 mx-auto flex w-[calc(100%-2rem)] max-w-lg items-stretch gap-1 rounded-[24px] p-1.5 ${
+        browseOpen ? "z-[45]" : "z-40"
+      }`}
     >
       <NavLink
         to="/"
@@ -88,12 +190,12 @@ export function BottomNav() {
         to="/my-list"
         aria-label="My list"
         className={({ isActive }) =>
-          `${TAB_CLASS} ${isActive ? "text-ink" : "text-ink-dim"}`
+          `${TAB_CLASS} ${isActive && !recentMode ? "text-ink" : "text-ink-dim"}`
         }
       >
         {({ isActive }) => (
           <>
-            {isActive && (
+            {isActive && !recentMode && (
               <motion.span
                 layoutId="side-active"
                 transition={ACTIVE_SPRING}
@@ -101,7 +203,7 @@ export function BottomNav() {
                 aria-hidden="true"
               />
             )}
-            <TabIcon active={isActive}>
+            <TabIcon active={isActive && !recentMode}>
               <Plus size={20} />
               <span className="text-[10px] font-medium">My List</span>
             </TabIcon>
@@ -122,16 +224,84 @@ export function BottomNav() {
       </button>
 
       <button
+        ref={browseTriggerRef}
         type="button"
-        onClick={() => setPickerOpen(true)}
-        aria-label="Switch profile"
-        className={`${TAB_CLASS} text-ink-dim hover:text-ink`}
+        aria-label="Browse"
+        aria-haspopup="menu"
+        aria-expanded={browseOpen}
+        onClick={() => setBrowseOpen((open) => !open)}
+        className={`${TAB_CLASS} ${
+          browseActive ? "text-ink" : "text-ink-dim hover:text-ink"
+        }`}
       >
-        <TabIcon active={false}>
-          <Users size={20} />
-          <span className="text-[10px] font-medium">Profile</span>
+        {browseActive && (
+          <motion.span
+            layoutId="side-active"
+            transition={ACTIVE_SPRING}
+            className="absolute inset-0 rounded-2xl bg-white/[0.11]"
+            aria-hidden="true"
+          />
+        )}
+        <TabIcon active={browseActive}>
+          <Menu size={20} />
+          <span className="text-[10px] font-medium">Browse</span>
         </TabIcon>
       </button>
+
+      <AnimatePresence>
+        {browseOpen && (
+          <>
+            <motion.button
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => setBrowseOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: 0.16 } }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              className="fixed inset-0 z-40 cursor-default"
+            />
+            <motion.div
+              role="menu"
+              aria-label="Browse and library"
+              initial={{ opacity: 0, y: 8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1, transition: SPRING_SNAPPY }}
+              exit={{
+                opacity: 0,
+                y: 6,
+                scale: 0.97,
+                transition: { duration: 0.14, ease: EXPO_IN },
+              }}
+              className="material-modal absolute bottom-[calc(100%+10px)] right-0 z-50 w-64 origin-bottom-right rounded-hero p-1.5"
+            >
+              <SheetGroupLabel>Browse</SheetGroupLabel>
+              {SHEET_BROWSE.map((item) => (
+                <SheetRow
+                  key={item.to}
+                  item={item}
+                  active={sheetItemActive(item.to)}
+                  onSelect={goFromSheet}
+                />
+              ))}
+              <SheetGroupLabel>Library</SheetGroupLabel>
+              {SHEET_LIBRARY.map((item) => (
+                <SheetRow
+                  key={item.to}
+                  item={item}
+                  active={sheetItemActive(item.to)}
+                  onSelect={goFromSheet}
+                />
+              ))}
+              <div className="my-1 h-px bg-hairline" aria-hidden="true" />
+              <SheetRow
+                item={{ to: "/settings", label: "Settings", icon: Settings2 }}
+                active={sheetItemActive("/settings")}
+                onSelect={goFromSheet}
+              />
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </nav>
   );
 }

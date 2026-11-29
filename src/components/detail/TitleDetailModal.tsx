@@ -8,7 +8,6 @@ import {
   Play,
   Plus,
   RotateCcw,
-  Server,
   Star,
   Volume2,
   VolumeX,
@@ -24,6 +23,14 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  BACKDROP_FADE,
+  EXPO_IN,
+  EXPO_OUT,
+  SPRING_CARD,
+  SPRING_SNAPPY,
+  dialogVariants,
+} from "../../services/motion";
+import {
   fetchMediaDetails,
   fetchSeasonEpisodes,
   tmdbImageUrl,
@@ -36,7 +43,6 @@ import type {
   MediaItem,
   MediaType,
   Season,
-  StreamProvider,
   Video,
 } from "../../types/media";
 import { buildWatchPath } from "../shared/MediaCard";
@@ -44,9 +50,9 @@ import {
   queryErrorMessage,
   standardQueryOptions,
 } from "../shared/MediaRow";
+import { ServerDropdown } from "../shared/ServerDropdown";
 import TmdbImage from "../shared/TmdbImage";
 
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
 const TRAILER_DELAY_MS = 1200;
 const FLOATING_CONTROL =
   "grid size-10 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-black/60 text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white hover:bg-black/80 max-lg:size-11";
@@ -55,12 +61,23 @@ const fac = new FastAverageColor();
 
 const sectionStagger: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.08 } },
+  show: { transition: { staggerChildren: 0.055 } },
 };
 
 const sectionRise: Variants = {
+  hidden: { opacity: 0, y: 10 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.34, ease: EXPO_OUT } },
+};
+
+// hero-area controls cascade in behind the panel rise
+const controlsStagger: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.045, delayChildren: 0.06 } },
+};
+
+const controlsRise: Variants = {
   hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.34, ease: EXPO_OUT } },
 };
 
 interface DetailTarget {
@@ -105,114 +122,6 @@ function useAmbientColor(imageUrl: string | null): string | null {
   return color;
 }
 
-function ServerPill({
-  providers,
-  activeProviderId,
-  menuOpen,
-  onMenuOpenChange,
-  onSelect,
-}: {
-  providers: StreamProvider[];
-  activeProviderId: string;
-  menuOpen: boolean;
-  onMenuOpenChange: (open: boolean) => void;
-  onSelect: (id: string) => void;
-}) {
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const enabled = providers.filter((provider) => provider.enabled);
-  const active = enabled.find((provider) => provider.id === activeProviderId);
-
-  const closeMenu = (focusTrigger: boolean) => {
-    onMenuOpenChange(false);
-    if (focusTrigger) {
-      triggerRef.current?.focus();
-    }
-  };
-
-  return (
-    <div className="relative">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-expanded={menuOpen}
-        aria-haspopup="menu"
-        aria-label={`Server: ${active ? active.name : "No server"}`}
-        onClick={() => onMenuOpenChange(!menuOpen)}
-        className="flex items-center gap-2 rounded-full border border-white/15 bg-black/60 py-2 pl-3 pr-3.5 text-xs font-semibold text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white/30 max-lg:min-h-11"
-      >
-        <Server size={14} aria-hidden="true" />
-        {active ? active.name : "No server"}
-        {active?.badge && (
-          <span className="font-medium text-ink-dim">{active.badge}</span>
-        )}
-        <ChevronDown
-          size={14}
-          aria-hidden="true"
-          className={`text-ink-dim transition-transform duration-250 ease-in-out ${
-            menuOpen ? "rotate-180" : ""
-          }`}
-        />
-      </button>
-      <AnimatePresence>
-        {menuOpen && (
-          <>
-            {/* catcher closes the menu on any outside click without hitting the scrim */}
-            <div
-              aria-hidden="true"
-              className="fixed inset-0 z-20"
-              onClick={() => closeMenu(false)}
-            />
-            <motion.div
-              role="menu"
-              aria-label="Choose server"
-              initial={{ opacity: 0, y: 6, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 6, scale: 0.98 }}
-              transition={{ duration: 0.25, ease: EASE }}
-              className="material-modal absolute bottom-full left-0 z-30 mb-2 max-h-72 w-56 overflow-y-auto overscroll-contain rounded-hero p-1.5 shadow-2xl"
-            >
-              {enabled.length === 0 ? (
-                <p className="px-3 py-2 text-xs leading-relaxed text-ink-dim">
-                  No servers enabled. Turn one on in Streaming sources.
-                </p>
-              ) : (
-                enabled.map((provider) => (
-                  <button
-                    key={provider.id}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      onSelect(provider.id);
-                      closeMenu(true);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-ctl px-3 py-2 text-left text-xs text-ink transition-colors duration-250 ease-in-out hover:bg-white/10"
-                  >
-                    {provider.id === activeProviderId && (
-                      // emerald marks the real active server, not decoration
-                      <span
-                        aria-hidden="true"
-                        className="size-1.5 shrink-0 rounded-full bg-emerald"
-                      />
-                    )}
-                    <span className="flex-1 truncate font-semibold">
-                      {provider.name}
-                    </span>
-                    {provider.badge && (
-                      <span className="shrink-0 text-ink-dim">
-                        {provider.badge}
-                      </span>
-                    )}
-                  </button>
-                ))
-              )}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
 function EpisodeRow({
   episode,
   onPlay,
@@ -229,7 +138,7 @@ function EpisodeRow({
       type="button"
       onClick={() => onPlay(episode.episodeNumber)}
       aria-label={`Play ${episode.name || `episode ${episode.episodeNumber}`}`}
-      whileHover={{ y: -3, transition: { duration: 0.35, ease: EASE } }}
+      whileHover={{ y: -3, transition: SPRING_CARD }}
       className="material-card group flex w-full gap-3 rounded-card p-2.5 text-left transition-colors duration-250 ease-in-out hover:border-white/15"
     >
       <div className="relative aspect-video w-[140px] shrink-0 overflow-hidden rounded-ctl bg-surface-2">
@@ -393,7 +302,10 @@ function SimilarCard({
   const toggleWatchlist = useAppStore((state) => state.toggleWatchlist);
 
   return (
-    <div className="material-card group relative overflow-hidden rounded-card text-left transition-colors duration-250 ease-in-out hover:border-white/15">
+    <motion.div
+      whileHover={{ y: -3, transition: SPRING_CARD }}
+      className="material-card group relative overflow-hidden rounded-card text-left transition-colors duration-250 ease-in-out hover:border-white/15"
+    >
       <button
         type="button"
         onClick={() => onOpen(tile)}
@@ -436,7 +348,7 @@ function SimilarCard({
       </button>
       <motion.button
         type="button"
-        whileTap={{ scale: 0.94, transition: { duration: 0.25, ease: EASE } }}
+        whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
         onClick={() =>
           toggleWatchlist({
             id: tile.id,
@@ -464,7 +376,7 @@ function SimilarCard({
           <Plus size={18} aria-hidden="true" />
         )}
       </motion.button>
-    </div>
+    </motion.div>
   );
 }
 
@@ -667,35 +579,41 @@ function DetailOverlay({
     state.isInWatchlist(item.id, item.mediaType),
   );
   const toggleWatchlist = useAppStore((state) => state.toggleWatchlist);
-  const providers = useAppStore((state) => state.providers);
-  const activeProviderId = useAppStore((state) => state.activeProviderId);
-  const setActiveProvider = useAppStore((state) => state.setActiveProvider);
 
   const backdropUrl = details?.backdropPath
     ? tmdbImageUrl(details.backdropPath, "w1280")
     : null;
-  // the previous tint stays until the new backdrop is sampled, so swaps never flash empty
-  const ambientColor = useAmbientColor(backdropUrl);
+  // ?fac=1 separates the CORS color sample request from TmdbImage's non-CORS cache entry
+  const ambientColor = useAmbientColor(
+    backdropUrl ? `${backdropUrl}?fac=1` : null,
+  );
 
   const trailerKey = details ? pickTrailer(details.videos) : null;
-  const [trailerLive, setTrailerLive] = useState(false);
-  const [muted, setMuted] = useState(true);
+  const [trailerLiveKey, setTrailerLiveKey] = useState<string | null>(null);
+  const [mutedState, setMutedState] = useState<{
+    key: string;
+    muted: boolean;
+  }>({ key: itemKey, muted: true });
   // key bump remounts the iframe, the only reliable way to restart an embed
-  const [trailerFrameKey, setTrailerFrameKey] = useState(0);
+  const [frameState, setFrameState] = useState<{
+    key: string;
+    count: number;
+  }>({ key: itemKey, count: 0 });
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
 
+  const trailerLive = trailerLiveKey === `${itemKey}:${trailerKey ?? ""}`;
+  const muted = mutedState.key === itemKey ? mutedState.muted : true;
+  const trailerFrameKey = frameState.key === itemKey ? frameState.count : 0;
+
   useEffect(() => {
-    // each title gets its own delayed trailer takeover, muted from scratch
-    setTrailerLive(false);
-    setMuted(true);
-    setServerMenuOpen(false);
     if (!trailerKey) return;
+    const activeTrailerKey = `${itemKey}:${trailerKey}`;
     const timer = window.setTimeout(
-      () => setTrailerLive(true),
+      () => setTrailerLiveKey(activeTrailerKey),
       TRAILER_DELAY_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [trailerKey, item.id, item.mediaType]);
+  }, [trailerKey, itemKey]);
 
   const trailerSrc = trailerKey
     ? `https://www.youtube-nocookie.com/embed/${trailerKey}?autoplay=1&mute=${
@@ -727,12 +645,11 @@ function DetailOverlay({
       if (event.key !== "Escape") {
         return;
       }
-      event.preventDefault();
       // the open server menu owns the first Escape, the modal the second
-      if (serverMenuOpen) {
-        setServerMenuOpen(false);
+      if (event.defaultPrevented || serverMenuOpen) {
         return;
       }
+      event.preventDefault();
       onClose();
     };
     window.addEventListener("keydown", onKey);
@@ -799,17 +716,17 @@ function DetailOverlay({
   return (
     <motion.div
       className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/75 backdrop-blur-md"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3, ease: EASE }}
+      variants={BACKDROP_FADE}
+      initial="initial"
+      animate="animate"
+      exit="exit"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
         }
       }}
     >
-      <div className="relative mx-auto my-[4vh] w-full max-w-4xl px-4 max-lg:px-2">
+      <div className="relative mx-auto my-[4vh] w-full max-w-[850px] px-4 max-lg:px-2">
         <AnimatePresence initial={false}>
           {ambientColor && (
             <motion.div
@@ -823,8 +740,8 @@ function DetailOverlay({
               initial={{ opacity: 0 }}
               // the live trailer owns the color, so the still-artwork spill dims slightly
               animate={{ opacity: trailerLive ? 0.12 : 0.16 }}
-              exit={{ opacity: 0, transition: { duration: 0.3, ease: EASE } }}
-              transition={{ duration: 0.9, ease: EASE }}
+              exit={{ opacity: 0, transition: { duration: 0.2, ease: EXPO_IN } }}
+              transition={{ duration: 0.75, ease: EXPO_OUT }}
             />
           )}
         </AnimatePresence>
@@ -835,20 +752,10 @@ function DetailOverlay({
           aria-modal="true"
           aria-label={details ? details.title : "Title details"}
           className="material-modal relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[24px] shadow-2xl max-lg:max-h-[92dvh]"
-          initial={{ opacity: 0, y: 24, scale: 0.96 }}
-          animate={{
-            opacity: 1,
-            y: 0,
-            // 2% overshoot on settle, one gentle keyframe pass, no bounce
-            scale: [0.96, 1.008, 1],
-            transition: { duration: 0.55, ease: EASE, times: [0, 0.7, 1] },
-          }}
-          exit={{
-            opacity: 0,
-            y: 24,
-            scale: 0.96,
-            transition: { duration: 0.3, ease: EASE },
-          }}
+          variants={dialogVariants(true)}
+          initial="initial"
+          animate="animate"
+          exit="exit"
           onKeyDown={onPanelKeyDown}
         >
           <button
@@ -862,10 +769,7 @@ function DetailOverlay({
           </button>
 
           <div className="relative aspect-video max-h-[440px] min-h-[240px] shrink-0 overflow-hidden">
-            <motion.div
-              layout
-              layoutId={`title-${item.mediaType}-${item.id}`}
-              transition={{ duration: 0.65, ease: EASE }}
+            <div
               className={`absolute inset-0 ${
                 detailsQuery.isPending ? "shimmer" : "bg-surface-2"
               }`}
@@ -878,7 +782,7 @@ function DetailOverlay({
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.45, ease: EASE }}
+                    transition={{ duration: 0.38, ease: EXPO_OUT }}
                   >
                     <TmdbImage
                       src={backdropUrl}
@@ -886,7 +790,6 @@ function DetailOverlay({
                       width={1280}
                       height={720}
                       fetchPriority="high"
-                      eager
                       className="h-full w-full object-cover"
                     />
                   </motion.div>
@@ -899,7 +802,7 @@ function DetailOverlay({
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.8, ease: EASE }}
+                    transition={{ duration: 0.65, ease: EXPO_OUT }}
                   >
                     {/* scale crops the YouTube letterbox chrome away at the
                         edges; no sandbox here on purpose: WKWebView throws
@@ -916,7 +819,7 @@ function DetailOverlay({
                   </motion.div>
                 )}
               </AnimatePresence>
-            </motion.div>
+            </div>
 
             <div
               aria-hidden="true"
@@ -927,7 +830,7 @@ function DetailOverlay({
               <motion.div
                 key={itemKey}
                 className="absolute inset-0 z-10"
-                exit={{ opacity: 0, transition: { duration: 0.3, ease: EASE } }}
+                exit={{ opacity: 0, transition: { duration: 0.18, ease: EXPO_IN } }}
               >
                 {detailsQuery.isPending ? (
                   <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 p-6 max-lg:p-4">
@@ -954,21 +857,21 @@ function DetailOverlay({
                   <div className="absolute inset-x-0 bottom-0 flex flex-col gap-4 p-6 max-lg:p-4">
                     <motion.div
                       className="flex min-h-14 items-end"
-                      initial={{
-                        clipPath: "inset(0 100% 0 0)",
-                        filter: "blur(8px)",
-                      }}
-                      animate={{
-                        clipPath: "inset(0 0% 0 0)",
-                        filter: "blur(0px)",
-                      }}
-                      transition={{ duration: 0.7, ease: EASE }}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.36, ease: EXPO_OUT }}
                     >
                       {details.titleLogos[0] ? (
                         <TmdbImage
                           path={details.titleLogos[0].filePath}
                           size="w500"
                           alt={details.title}
+                          transparent
+                          fallback={
+                            <h2 className="max-w-[300px] font-display text-3xl font-extrabold leading-tight text-ink drop-shadow-[0_4px_24px_rgba(7,8,10,0.7)] max-lg:text-2xl">
+                              {details.title}
+                            </h2>
+                          }
                           className="max-h-14 max-w-[300px] w-auto object-contain drop-shadow-[0_4px_24px_rgba(7,8,10,0.7)]"
                         />
                       ) : (
@@ -977,79 +880,102 @@ function DetailOverlay({
                         </h2>
                       )}
                     </motion.div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                        transition={{ duration: 0.25, ease: EASE }}
-                        onClick={playNow}
-                        className="flex items-center gap-2 rounded-xl bg-white px-5 py-2 text-base font-bold text-black transition-colors duration-250 ease-in-out hover:bg-white/80 max-lg:min-h-11"
-                      >
-                        <Play size={18} aria-hidden="true" />
-                        Play
-                      </motion.button>
-                      <ServerPill
-                        providers={providers}
-                        activeProviderId={activeProviderId}
-                        menuOpen={serverMenuOpen}
-                        onMenuOpenChange={setServerMenuOpen}
-                        onSelect={setActiveProvider}
-                      />
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.94 }}
-                        transition={{ duration: 0.25, ease: EASE }}
-                        onClick={() =>
-                          toggleWatchlist({
-                            id: details.id,
-                            mediaType: details.mediaType,
-                            title: details.title,
-                            overview: details.overview,
-                            posterPath: details.posterPath,
-                            backdropPath: details.backdropPath,
-                            voteAverage: details.voteAverage,
-                            releaseYear: details.releaseYear,
-                          })
-                        }
-                        aria-pressed={inWatchlist}
-                        aria-label={
-                          inWatchlist
-                            ? `Remove ${details.title} from watchlist`
-                            : `Add ${details.title} to watchlist`
-                        }
-                        className="grid size-10 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-in-out hover:border-white max-lg:size-11"
-                      >
-                        {inWatchlist ? (
-                          <Check size={20} aria-hidden="true" />
-                        ) : (
-                          <Plus size={20} aria-hidden="true" />
-                        )}
-                      </motion.button>
-                      {trailerKey && (
+                    <motion.div
+                      variants={controlsStagger}
+                      initial="hidden"
+                      animate="show"
+                      className="flex flex-wrap items-center gap-3"
+                    >
+                      <motion.div variants={controlsRise}>
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.96 }}
+                          transition={SPRING_SNAPPY}
+                          onClick={playNow}
+                          className="flex items-center gap-2 rounded-xl bg-white px-5 py-2 text-base font-bold text-black transition-colors duration-250 ease-in-out hover:bg-white/80 max-lg:min-h-11"
+                        >
+                          <Play size={18} aria-hidden="true" />
+                          Play
+                        </motion.button>
+                      </motion.div>
+                      <motion.div variants={controlsRise}>
+                        <ServerDropdown
+                          side="top"
+                          align="start"
+                          triggerVariant="overlay"
+                          onOpenChange={setServerMenuOpen}
+                        />
+                      </motion.div>
+                      <motion.div variants={controlsRise}>
                         <motion.button
                           type="button"
                           whileTap={{ scale: 0.94 }}
-                          transition={{ duration: 0.25, ease: EASE }}
-                          onClick={() => {
-                            setTrailerLive(true);
-                            setTrailerFrameKey((key) => key + 1);
-                          }}
-                          aria-label="Replay trailer"
-                          className="flex items-center gap-2 rounded-xl border border-white/15 bg-black/60 px-4 py-2 text-sm font-semibold text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white/30 hover:bg-black/80 max-lg:min-h-11"
+                          transition={SPRING_SNAPPY}
+                          onClick={() =>
+                            toggleWatchlist({
+                              id: details.id,
+                              mediaType: details.mediaType,
+                              title: details.title,
+                              overview: details.overview,
+                              posterPath: details.posterPath,
+                              backdropPath: details.backdropPath,
+                              voteAverage: details.voteAverage,
+                              releaseYear: details.releaseYear,
+                            })
+                          }
+                          aria-pressed={inWatchlist}
+                          aria-label={
+                            inWatchlist
+                              ? `Remove ${details.title} from watchlist`
+                              : `Add ${details.title} to watchlist`
+                          }
+                          className="grid size-10 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-in-out hover:border-white max-lg:size-11"
                         >
-                          <RotateCcw size={16} aria-hidden="true" />
-                          Replay trailer
+                          {inWatchlist ? (
+                            <Check size={20} aria-hidden="true" />
+                          ) : (
+                            <Plus size={20} aria-hidden="true" />
+                          )}
                         </motion.button>
+                      </motion.div>
+                      {trailerKey && (
+                        <motion.div variants={controlsRise}>
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.94 }}
+                            transition={SPRING_SNAPPY}
+                            onClick={() => {
+                              if (trailerKey) {
+                                setTrailerLiveKey(`${itemKey}:${trailerKey}`);
+                              }
+                              setFrameState((prev) => ({
+                                key: itemKey,
+                                count:
+                                  prev.key === itemKey ? prev.count + 1 : 1,
+                              }));
+                            }}
+                            aria-label="Replay trailer"
+                            className="flex items-center gap-2 rounded-xl border border-white/15 bg-black/60 px-4 py-2 text-sm font-semibold text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white/30 hover:bg-black/80 max-lg:min-h-11"
+                          >
+                            <RotateCcw size={16} aria-hidden="true" />
+                            Replay trailer
+                          </motion.button>
+                        </motion.div>
                       )}
-                    </div>
+                    </motion.div>
                   </div>
                 ) : null}
                 {trailerLive && (
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.94 }}
-                    transition={{ duration: 0.25, ease: EASE }}
-                    onClick={() => setMuted((value) => !value)}
+                    transition={SPRING_SNAPPY}
+                    onClick={() =>
+                      setMutedState((prev) => ({
+                        key: itemKey,
+                        muted: prev.key === itemKey ? !prev.muted : false,
+                      }))
+                    }
                     aria-pressed={!muted}
                     aria-label={muted ? "Unmute trailer" : "Mute trailer"}
                     className={`${FLOATING_CONTROL} absolute bottom-6 right-6 z-20`}
@@ -1070,7 +996,7 @@ function DetailOverlay({
               <motion.div
                 key={itemKey}
                 className="px-8 py-5 max-lg:px-4 max-lg:py-4"
-                exit={{ opacity: 0, transition: { duration: 0.3, ease: EASE } }}
+                exit={{ opacity: 0, transition: { duration: 0.18, ease: EXPO_IN } }}
               >
                 {detailsQuery.isPending && <DetailBodySkeleton />}
                 {detailsQuery.isError && (

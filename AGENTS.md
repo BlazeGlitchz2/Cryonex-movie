@@ -27,7 +27,8 @@ under-window vibrancy. Layout files: `src/components/shell/AppShell.tsx`
 (row: Sidebar + canvas column), `src/components/shell/Sidebar.tsx`,
 `src/components/shell/TopBar.tsx`, `src/components/dock/MiniPlayerDock.tsx`.
 The scroll container of the whole app is the `<main id="canvas-scroll">`
-inside AppShell; route changes reset it (App.tsx ScrollToTop). Never mount
+inside AppShell; route changes reset it via `AnimatePresence` `onExitComplete` in
+App.tsx (no ScrollToTop component). Never mount
 a second page-level scroll, never scroll the window.
 
 ## Material class contracts (defined in `src/index.css`, use verbatim)
@@ -293,11 +294,15 @@ Navigate with `react-router-dom`. Never hardcode URLs outside these.
 
 - `src/components/shared/MediaCard.tsx`: `MediaCard({ item: MediaItem })`,
   links to the watch route, poster aspect 2:3, hover lift with rating,
-  year, play and watchlist affordances.
+  year, play and watchlist affordances. Inside `MediaRow` the card gains a
+  750ms dwell expand (1.4x, neighbors glide away) through the exported
+  `DwellSlot` context; grid pages keep lift plus panel. Reduced motion
+  disables the expand.
 - `src/components/shared/MediaRow.tsx`: `MediaRow({ title: string, items:
-  MediaItem[], loading?: boolean, error?: string | null, hideWhenEmpty?:
-  boolean })`, horizontal scroller with visible scroll buttons, skeleton
-  shimmer while loading, honest error text on failure.
+  MediaItem[], loading?: boolean, error?: string | null, hideWhenEmpty?,
+  entranceDelay?: number })`, horizontal scroller with visible scroll
+  buttons, skeleton shimmer while loading, honest error text on failure,
+  capped stagger entrance (80ms step, 400ms ceiling).
 - `src/components/shared/TmdbImage.tsx`: `TmdbImage({ path | src, size,
   alt, className, width, height, eager?, fetchPriority? })`. Every TMDB
   artwork goes through it. Images load EAGERLY, no observer and no

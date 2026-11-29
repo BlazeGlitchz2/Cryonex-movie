@@ -9,18 +9,24 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import type { Variants } from "framer-motion";
-import { SkipForward } from "lucide-react";
-import { fetchMediaDetails, fetchSeasonEpisodes, tmdbImageUrl } from "../services/tmdb";
+import { Check, Plus, SkipForward, Star } from "lucide-react";
+import {
+  fetchMediaDetails,
+  fetchSeasonEpisodes,
+  tmdbImageUrl,
+} from "../services/tmdb";
 import { buildProviderUrl } from "../types/media";
 import type { MediaType } from "../types/media";
 import { useAppStore } from "../store/useAppStore";
 import { useAppearanceStore } from "../store/useAppearanceStore";
 import { useUIStore } from "../store/useUIStore";
+import TmdbImage from "../components/shared/TmdbImage";
 import MediaRow from "../components/shared/MediaRow";
 import ServerBar from "../components/watch/ServerBar";
 import TheaterPlayer from "../components/watch/TheaterPlayer";
 import EpisodeList from "../components/watch/EpisodeList";
 import CastScroller from "../components/watch/CastScroller";
+import { EXPO_OUT, SPRING_SNAPPY } from "../services/motion";
 import { useAverageColor } from "../components/watch/useAverageColor";
 
 const QUERY_OPTIONS = {
@@ -28,16 +34,14 @@ const QUERY_OPTIONS = {
   refetchOnWindowFocus: false,
 } as const;
 
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
-
 const stagger: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.08 } },
+  show: { transition: { staggerChildren: 0.055, delayChildren: 0.08 } },
 };
 
 const rise: Variants = {
   hidden: { opacity: 0, y: 10 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.34, ease: EXPO_OUT } },
 };
 
 type TabKey = "episodes" | "cast" | "similar";
@@ -69,10 +73,16 @@ export default function WatchPage() {
   const setActiveProvider = useAppStore((state) => state.setActiveProvider);
   const cinemaDim = useAppStore((state) => state.cinemaDim);
   const toggleCinemaDim = useAppStore((state) => state.toggleCinemaDim);
+  const isInWatchlist = useAppStore((state) =>
+    state.isInWatchlist(id, mediaType),
+  );
+  const toggleWatchlist = useAppStore((state) => state.toggleWatchlist);
   const compatibilityMode = useAppearanceStore(
     (state) => state.compatibilityMode,
   );
   const setSourcesOpen = useUIStore((state) => state.setSourcesOpen);
+
+  const [wideTheater, setWideTheater] = useState(false);
 
   const resumeEntry = useMemo(
     () =>
@@ -134,9 +144,20 @@ export default function WatchPage() {
     ? buildProviderUrl(activeProvider, mediaType, id, season, episode)
     : "";
 
+  const cycleNextServer = () => {
+    if (enabledProviders.length < 2 || !activeProvider) {
+      return;
+    }
+    const index = enabledProviders.findIndex(
+      (provider) => provider.id === activeProvider.id,
+    );
+    const next = enabledProviders[(index + 1) % enabledProviders.length];
+    setActiveProvider(next.id);
+  };
+
   const ambientSource = details?.backdropPath ?? details?.posterPath ?? null;
   const ambientColor = useAverageColor(
-    ambientSource ? tmdbImageUrl(ambientSource, "w500") : null,
+    ambientSource ? `${tmdbImageUrl(ambientSource, "w500")}?fac=1` : null,
   );
 
   const nextTarget = useMemo(() => {
@@ -164,9 +185,18 @@ export default function WatchPage() {
 
   const tabs: TabKey[] =
     mediaType === "tv" ? ["episodes", "cast", "similar"] : ["cast", "similar"];
-  const [activeTab, setActiveTab] = useState<TabKey>(
-    mediaType === "tv" ? "episodes" : "cast",
-  );
+  const defaultTab: TabKey = mediaType === "tv" ? "episodes" : "cast";
+  const mediaKey = `${mediaType}-${id}`;
+  const [tabSelection, setTabSelection] = useState<{
+    key: string;
+    tab: TabKey;
+  }>({ key: mediaKey, tab: defaultTab });
+  const activeTab: TabKey =
+    tabSelection.key === mediaKey && tabs.includes(tabSelection.tab)
+      ? tabSelection.tab
+      : defaultTab;
+  const setActiveTab = (tab: TabKey) =>
+    setTabSelection({ key: mediaKey, tab });
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const onTabKeyDown = (
@@ -209,50 +239,86 @@ export default function WatchPage() {
       : (details && details.numberOfSeasons > 0
           ? `${details.numberOfSeasons} season${details.numberOfSeasons === 1 ? "" : "s"}`
           : null),
-    details ? details.genres.slice(0, 3).map((genre) => genre.name).join(", ") || null : null,
+    details
+      ? details.genres
+          .slice(0, 3)
+          .map((genre) => genre.name)
+          .join(", ") || null
+      : null,
   ].filter((part): part is string => part !== null);
 
   const frameTitle = `Watching ${details?.title || "this title"}`;
+  const backdropPath = details?.backdropPath ?? null;
 
   return (
-    <motion.div
-      variants={stagger}
-      initial="hidden"
-      animate="show"
-      className="mx-auto max-w-7xl px-8 pb-16 max-lg:px-4"
+    <div
+      className={`relative mx-auto px-8 pb-16 transition-[max-width] duration-350 ease-smooth max-lg:px-4 ${
+        wideTheater ? "max-w-[1600px]" : "max-w-7xl"
+      }`}
     >
-      <motion.div variants={rise}>
+      {backdropPath && (
+        <motion.div
+          aria-hidden="true"
+          initial={{ opacity: 0, scale: 1.04 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.65, ease: EXPO_OUT }}
+          className="pointer-events-none absolute -inset-x-8 top-0 -z-10 h-[420px] overflow-hidden max-lg:-inset-x-4"
+        >
+          <TmdbImage
+            path={backdropPath}
+            size="w1280"
+            alt=""
+            width={1280}
+            height={720}
+            className="h-full w-full object-cover opacity-[0.14] [mask-image:linear-gradient(to_bottom,black_35%,transparent)]"
+          />
+        </motion.div>
+      )}
+
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.38, ease: EXPO_OUT, delay: 0.03 }}
+      >
         <ServerBar
           title={details?.title || null}
           episodeLabel={mediaType === "tv" ? `S${season} E${episode}` : null}
-          providers={enabledProviders}
-          activeId={activeProvider?.id ?? ""}
-          onSelect={setActiveProvider}
           cinemaDim={cinemaDim}
           onToggleCinemaDim={toggleCinemaDim}
+          wideTheater={wideTheater}
+          onToggleWideTheater={() => setWideTheater((wide) => !wide)}
           extra={
             nextTarget ? (
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.95, transition: { duration: 0.25, ease: EASE } }}
+                whileTap={{ scale: 0.95, transition: SPRING_SNAPPY }}
                 onClick={() =>
                   navigateEpisode(nextTarget.season, nextTarget.episode)
                 }
-                className="flex h-11 items-center gap-2 rounded-lg bg-white/10 px-6 text-sm font-bold text-ink transition-colors duration-[250ms] ease-in-out hover:bg-white/20"
+                className="flex min-h-9 items-center gap-1.5 rounded-full border border-hairline bg-white/10 px-4 text-xs font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:bg-white/20 max-lg:min-h-11"
               >
-                <SkipForward size={18} aria-hidden="true" />
-                Next episode
+                <SkipForward size={15} aria-hidden="true" />
+                Next Episode
               </motion.button>
             ) : null
           }
         />
       </motion.div>
 
-      <motion.div variants={rise} className="mt-3">
+      <div className="mt-3">
         {activeProvider ? (
           <TheaterPlayer
             src={playerSrc}
             frameTitle={frameTitle}
+            providerName={activeProvider.name}
+            alternates={enabledProviders
+              .filter((provider) => provider.id !== activeProvider.id)
+              .slice(0, 4)
+              .map((provider) => ({ id: provider.id, name: provider.name }))}
+            onSelectAlternate={setActiveProvider}
+            onNextServer={
+              enabledProviders.length > 1 ? cycleNextServer : undefined
+            }
             ambientColor={ambientColor}
             dimmed={cinemaDim}
             sandboxed={
@@ -276,14 +342,27 @@ export default function WatchPage() {
             </button>
           </div>
         )}
-      </motion.div>
+      </div>
 
-      <motion.div variants={rise}>
+      <motion.div
+        animate={{ opacity: cinemaDim ? 0.25 : 1 }}
+        transition={{ duration: 0.35, ease: EXPO_OUT }}
+        className="relative mt-8"
+      >
+        {ambientColor && (
           <motion.div
-            animate={{ opacity: cinemaDim ? 0.25 : 1 }}
-            transition={{ duration: 0.45, ease: EASE }}
-            className="mt-8"
-          >
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 0.1 }}
+            transition={{ duration: 0.75, ease: EXPO_OUT }}
+            className="pointer-events-none absolute -inset-x-16 -top-24 bottom-0 -z-10"
+            style={{
+              background: `radial-gradient(60% 60% at 20% 0%, ${ambientColor} 0%, transparent 70%)`,
+              filter: "blur(110px)",
+            }}
+          />
+        )}
+
         {detailsQuery.isPending && (
           <div className="space-y-4" aria-hidden="true">
             <div className="shimmer h-8 w-64 rounded-ctl" />
@@ -312,20 +391,64 @@ export default function WatchPage() {
 
         {details && (
           <motion.div variants={stagger} initial="hidden" animate="show">
-            <motion.div variants={rise}>
-              <h1 className="font-display text-2xl font-bold text-ink md:text-3xl">
-                {details.title || "Unknown title"}
-              </h1>
-              {metaParts.length > 0 && (
-                <p className="mt-2 text-sm text-ink-dim">
-                  {metaParts.join(" · ")}
-                </p>
-              )}
-              {details.tagline && (
-                <p className="mt-2 text-sm italic text-ink-dim">
-                  {details.tagline}
-                </p>
-              )}
+            <motion.div
+              variants={rise}
+              className="flex flex-wrap items-start justify-between gap-4"
+            >
+              <div className="min-w-0 flex-1">
+                <h1 className="font-display text-2xl font-bold text-ink md:text-3xl">
+                  {details.title || "Unknown title"}
+                </h1>
+                <div className="mt-2 flex flex-wrap items-center gap-2.5 text-sm text-ink-dim">
+                  {details.voteAverage > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-white/5 px-2.5 py-0.5 text-xs font-semibold text-emerald">
+                      <Star
+                        size={12}
+                        aria-hidden="true"
+                        className="fill-current"
+                      />
+                      {details.voteAverage.toFixed(1)}
+                    </span>
+                  )}
+                  {metaParts.length > 0 && <span>{metaParts.join(" · ")}</span>}
+                </div>
+                {details.tagline && (
+                  <p className="mt-2 text-sm italic text-ink-dim">
+                    {details.tagline}
+                  </p>
+                )}
+              </div>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
+                aria-pressed={isInWatchlist}
+                aria-label={
+                  isInWatchlist
+                    ? `Remove ${details.title} from My List`
+                    : `Add ${details.title} to My List`
+                }
+                onClick={() =>
+                  toggleWatchlist({
+                    id: details.id,
+                    mediaType: details.mediaType,
+                    title: details.title,
+                    overview: details.overview,
+                    posterPath: details.posterPath,
+                    backdropPath: details.backdropPath,
+                    voteAverage: details.voteAverage,
+                    releaseYear: details.releaseYear,
+                  })
+                }
+                className="flex h-11 shrink-0 items-center gap-2 rounded-lg border-2 border-white/50 bg-white/5 px-4 text-sm font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white hover:bg-white/10"
+              >
+                {isInWatchlist ? (
+                  <Check size={18} aria-hidden="true" />
+                ) : (
+                  <Plus size={18} aria-hidden="true" />
+                )}
+                <span>{isInWatchlist ? "In My List" : "My List"}</span>
+              </motion.button>
             </motion.div>
 
             <motion.div
@@ -356,7 +479,7 @@ export default function WatchPage() {
                       <motion.span
                         layoutId="watch-tab-active"
                         aria-hidden="true"
-                        transition={{ type: "spring", stiffness: 180, damping: 24 }}
+                        transition={SPRING_SNAPPY}
                         className="absolute inset-0 rounded-ctl bg-surface-2"
                       />
                     )}
@@ -423,8 +546,7 @@ export default function WatchPage() {
             </motion.div>
           </motion.div>
         )}
-        </motion.div>
       </motion.div>
-    </motion.div>
+    </div>
   );
 }

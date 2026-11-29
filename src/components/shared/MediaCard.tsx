@@ -1,20 +1,54 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Play, Plus, Star } from "lucide-react";
-import { motion } from "framer-motion";
-import { useState, useSyncExternalStore } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import type { Variants } from "framer-motion";
+import { Check, Info, Play, Plus, Star } from "lucide-react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  EXPO_IN,
+  EXPO_OUT,
+  SPRING_CARD,
+  SPRING_SNAPPY,
+} from "../../services/motion";
 import { fetchMediaDetails } from "../../services/tmdb";
 import { useAppStore } from "../../store/useAppStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem, MediaType } from "../../types/media";
 import TmdbImage from "./TmdbImage";
 
-// Motion v2 token from DESIGN.md
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
+const DWELL_MS = 750;
+const EXPAND_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 const HOVER_QUERY = window.matchMedia("(hover: hover)");
 
-// touch devices fire hover on tap; gate hover-only affordances so the modal owns taps
+// Rows feed each card its slot so a dwell expansion can push neighbors aside;
+// grid pages render MediaCard bare, so the expand stays row-only there
+interface DwellSlotValue {
+  index: number;
+  onDwell: (index: number, active: boolean) => void;
+}
+const DwellSlotContext = createContext<DwellSlotValue | null>(null);
+
+export function DwellSlot({
+  index,
+  onDwell,
+  children,
+}: DwellSlotValue & { children: ReactNode }) {
+  return (
+    <DwellSlotContext.Provider value={{ index, onDwell }}>
+      {children}
+    </DwellSlotContext.Provider>
+  );
+}
+
 function useHoverPointer(): boolean {
   return useSyncExternalStore(
     (onChange) => {
@@ -24,6 +58,30 @@ function useHoverPointer(): boolean {
     () => HOVER_QUERY.matches,
   );
 }
+
+const panelStagger: Variants = {
+  rest: { transition: { staggerChildren: 0.03 } },
+  open: { transition: { staggerChildren: 0.04, delayChildren: 0.03 } },
+};
+
+const panelChild: Variants = {
+  rest: { opacity: 0, y: 8 },
+  open: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.24, ease: EXPO_OUT },
+  },
+};
+
+const watchlistPop: Variants = {
+  initial: { scale: 0.5, opacity: 0 },
+  animate: {
+    scale: 1,
+    opacity: 1,
+    transition: SPRING_SNAPPY,
+  },
+  exit: { scale: 0.5, opacity: 0, transition: { duration: 0.12, ease: EXPO_IN } },
+};
 
 export function buildWatchPath(
   mediaType: MediaType,
@@ -39,7 +97,6 @@ export function buildWatchPath(
 
 interface MediaCardProps {
   item: MediaItem;
-  // rows keep the fixed width, grids pass w-full
   className?: string;
 }
 
@@ -52,7 +109,6 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
   );
   const toggleWatchlist = useAppStore((state) => state.toggleWatchlist);
   const watchPath = buildWatchPath(item.mediaType, item.id);
-  // cache-only subscription: fills in once the detail modal fetched this title
   const detailsQuery = useQuery({
     queryKey: ["details", item.mediaType, item.id],
     queryFn: () => fetchMediaDetails(item.mediaType, item.id),
@@ -68,12 +124,16 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
       ? details.genres.slice(0, 2).map((genre) => genre.name).join(" · ")
       : null,
   ].filter((part): part is string => part !== null);
-  // info panel follows hover or keyboard focus inside the card
+
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const hoverPointer = useHoverPointer();
+  const reduceMotion = useReducedMotion();
+  const dwellSlot = useContext(DwellSlotContext);
+  const dwellTimer = useRef<number | null>(null);
   const panelOpen = hovered || focused;
-  // hover or focus warms the detail cache so the modal opens with no skeleton pass
+
   const preloadDetails = () => {
     void queryClient.prefetchQuery({
       queryKey: ["details", item.mediaType, item.id],
@@ -82,42 +142,90 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
     });
   };
 
+  const clearDwellTimer = () => {
+    if (dwellTimer.current !== null) {
+      window.clearTimeout(dwellTimer.current);
+      dwellTimer.current = null;
+    }
+  };
+
+  useEffect(() => clearDwellTimer, []);
+
+  const startDwell = () => {
+    if (!dwellSlot || reduceMotion) {
+      return;
+    }
+    clearDwellTimer();
+    dwellTimer.current = window.setTimeout(() => {
+      dwellTimer.current = null;
+      setExpanded(true);
+      dwellSlot.onDwell(dwellSlot.index, true);
+    }, DWELL_MS);
+  };
+
+  const collapse = () => {
+    clearDwellTimer();
+    if (dwellSlot) {
+      dwellSlot.onDwell(dwellSlot.index, false);
+    }
+    setExpanded(false);
+  };
+
+  const titleFallback = (
+    <p className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink">
+      {item.title}
+    </p>
+  );
+
   return (
     <motion.article
       className={`group relative ${className}`}
+      style={{ zIndex: expanded ? 40 : hovered || focused ? 20 : 1 }}
       onHoverStart={() => {
         if (!hoverPointer) return;
         setHovered(true);
         preloadDetails();
+        startDwell();
       }}
-      onHoverEnd={() => setHovered(false)}
+      onHoverEnd={() => {
+        setHovered(false);
+        collapse();
+      }}
       onFocus={() => {
         setFocused(true);
         preloadDetails();
       }}
       onBlur={(event) => {
-        // focus moving between controls inside the card must not blink the panel
         if (!event.currentTarget.contains(event.relatedTarget)) {
           setFocused(false);
         }
       }}
       whileHover={
         hoverPointer
-          ? {
-              y: -4,
-              scale: 1.03,
-              transition: { type: "spring", stiffness: 260, damping: 26 },
-            }
+          ? expanded
+            ? {
+                y: -6,
+                scale: 1.24,
+                transition: { duration: 0.42, ease: EXPAND_EASE },
+              }
+            : {
+                y: -4,
+                scale: 1.03,
+                transition: SPRING_CARD,
+              }
           : undefined
       }
-      whileTap={{ scale: 0.97, transition: { duration: 0.25, ease: EASE } }}
+      whileTap={{
+        scale: expanded ? 1.2 : 0.97,
+        transition: SPRING_SNAPPY,
+      }}
+      transition={{ duration: 0.28, ease: EXPO_OUT }}
     >
-      <motion.button
+      <button
         type="button"
-        layoutId={`title-${item.mediaType}-${item.id}`}
         onClick={() => openDetail({ id: item.id, mediaType: item.mediaType })}
         aria-label={`Open details for ${item.title}`}
-        className="material-card relative block overflow-hidden rounded-card"
+        className="material-card hairline-hover relative block w-full overflow-hidden rounded-card"
       >
         {item.posterPath ? (
           <TmdbImage
@@ -126,94 +234,150 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
             alt=""
             width={500}
             height={750}
-            className="touch-no-hover aspect-[2/3] w-full object-cover transition-transform duration-[450ms] ease-[cubic-bezier(0.4,0,0.2,1)] group-hover:scale-[1.03]"
+            className="touch-no-hover aspect-[2/3] w-full object-cover"
           />
         ) : (
-          <div className="grid aspect-[2/3] w-full place-items-center p-3 text-center">
+          <div className="grid aspect-[2/3] w-full place-items-center bg-surface-2 p-3 text-center">
             <span className="font-display text-sm leading-snug text-ink-dim">
               {item.title}
             </span>
           </div>
         )}
-      </motion.button>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-card ring-1 ring-inset ring-white/[0.06]"
+        />
+      </button>
+
       <motion.div
         variants={{
-          rest: { opacity: 0, y: 3 },
+          rest: { opacity: 0, y: 4 },
           open: {
             opacity: 1,
             y: 0,
             transition: {
-              y: { duration: 0.35, ease: EASE },
-              opacity: { type: "spring", stiffness: 260, damping: 26 },
+              y: { duration: 0.24, ease: EXPO_OUT },
+              opacity: { duration: 0.2, ease: EXPO_OUT },
             },
           },
         }}
         initial="rest"
         animate={panelOpen ? "open" : "rest"}
-        className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end rounded-card bg-gradient-to-t from-canvas/95 via-canvas/45 to-transparent p-3"
+        className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between rounded-card bg-gradient-to-t from-[#0d0d0c]/95 via-[#0d0d0c]/55 to-black/20 p-3"
       >
-        {logo ? (
-          <TmdbImage
-            path={logo.filePath}
-            size="w500"
-            alt={item.title}
-            className="max-h-10 w-auto max-w-[160px] object-contain drop-shadow-[0_2px_12px_rgba(7,8,10,0.6)]"
-          />
-        ) : (
-          <p className="font-display text-sm font-semibold leading-snug text-ink">
-            {item.title}
-          </p>
-        )}
-        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs">
-          <span className="flex items-center gap-1 font-semibold text-emerald">
-            <Star size={12} aria-hidden="true" />
-            {item.voteAverage.toFixed(1)}
-          </span>
-          {metaParts.length > 0 && (
-            <span className="text-ink-dim">{metaParts.join(" · ")}</span>
-          )}
-        </p>
-        <div className="pointer-events-none mt-2 flex items-center gap-2 group-hover:pointer-events-auto group-focus-within:pointer-events-auto">
+        <div className="flex justify-end">
           <motion.button
             type="button"
             whileTap={{ scale: 0.94 }}
-            transition={{ duration: 0.25, ease: EASE }}
-            onClick={() => navigate(watchPath)}
-            className="grid size-10 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-in-out hover:border-white"
-            aria-label={`Play ${item.title}`}
+            transition={SPRING_SNAPPY}
+            onClick={() => openDetail({ id: item.id, mediaType: item.mediaType })}
+            aria-label={`Details for ${item.title}`}
+            className="pointer-events-none grid size-8 max-lg:size-11 place-items-center rounded-full border border-white/25 bg-black/55 text-white/85 backdrop-blur-sm transition-colors duration-250 hover:border-white hover:text-white group-hover:pointer-events-auto group-focus-within:pointer-events-auto"
           >
-            <Play size={20} aria-hidden="true" />
-          </motion.button>
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.94 }}
-            transition={{ duration: 0.25, ease: EASE }}
-            onClick={() =>
-              toggleWatchlist({
-                id: item.id,
-                mediaType: item.mediaType,
-                title: item.title,
-                overview: item.overview,
-                posterPath: item.posterPath,
-                backdropPath: item.backdropPath,
-                voteAverage: item.voteAverage,
-                releaseYear: item.releaseYear,
-              })
-            }
-            className="grid size-10 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-in-out hover:border-white"
-            aria-label={
-              inWatchlist
-                ? `Remove ${item.title} from watchlist`
-                : `Add ${item.title} to watchlist`
-            }
-          >
-            {inWatchlist ? (
-              <Check size={20} aria-hidden="true" />
-            ) : (
-              <Plus size={20} aria-hidden="true" />
-            )}
+            <Info size={14} aria-hidden="true" />
           </motion.button>
         </div>
+
+        <motion.div
+          variants={panelStagger}
+          initial="rest"
+          animate={panelOpen ? "open" : "rest"}
+          className="flex min-h-0 flex-col"
+        >
+          <motion.div variants={panelChild}>
+            {logo ? (
+              <TmdbImage
+                path={logo.filePath}
+                size="w500"
+                alt={item.title}
+                transparent
+                fallback={titleFallback}
+                className="max-h-9 w-auto max-w-[140px] object-contain drop-shadow-[0_2px_10px_rgba(7,8,10,0.7)]"
+              />
+            ) : (
+              titleFallback
+            )}
+          </motion.div>
+          <motion.p
+            variants={panelChild}
+            className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs"
+          >
+            <span className="flex items-center gap-1 font-semibold text-emerald">
+              <Star size={11} className="fill-current" aria-hidden="true" />
+              {item.voteAverage.toFixed(1)}
+            </span>
+            {metaParts.length > 0 && (
+              <span className="line-clamp-1 text-ink-dim">
+                {metaParts.join(" · ")}
+              </span>
+            )}
+          </motion.p>
+          {expanded && item.overview && (
+            <motion.p
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, ease: EXPO_OUT }}
+              className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-white/80"
+            >
+              {item.overview}
+            </motion.p>
+          )}
+          <motion.div
+            variants={panelChild}
+            className="pointer-events-none mt-2.5 flex items-center gap-2 group-hover:pointer-events-auto group-focus-within:pointer-events-auto"
+          >
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_SNAPPY}
+              onClick={() => navigate(watchPath)}
+              className="grid size-9 max-lg:size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80"
+              aria-label={`Play ${item.title}`}
+            >
+              <Play size={16} className="translate-x-[1px] fill-current" aria-hidden="true" />
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_SNAPPY}
+              onClick={() =>
+                toggleWatchlist({
+                  id: item.id,
+                  mediaType: item.mediaType,
+                  title: item.title,
+                  overview: item.overview,
+                  posterPath: item.posterPath,
+                  backdropPath: item.backdropPath,
+                  voteAverage: item.voteAverage,
+                  releaseYear: item.releaseYear,
+                })
+              }
+              className="grid size-9 max-lg:size-11 place-items-center rounded-full border-2 border-white/50 bg-white/10 text-ink transition-colors duration-250 ease-in-out hover:border-white"
+              aria-label={
+                inWatchlist
+                  ? `Remove ${item.title} from watchlist`
+                  : `Add ${item.title} to watchlist`
+              }
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={inWatchlist ? "in" : "out"}
+                  variants={watchlistPop}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className="grid place-items-center"
+                >
+                  {inWatchlist ? (
+                    <Check size={16} aria-hidden="true" />
+                  ) : (
+                    <Plus size={16} aria-hidden="true" />
+                  )}
+                </motion.span>
+              </AnimatePresence>
+            </motion.button>
+          </motion.div>
+        </motion.div>
       </motion.div>
     </motion.article>
   );

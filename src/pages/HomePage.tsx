@@ -20,11 +20,11 @@ import {
 } from "../services/tmdb";
 import { useAppStore } from "../store/useAppStore";
 
-// the bento owns the first five trending titles; the row skips them so no duplicate layoutId collides
 const HERO_TRENDING_COUNT = 5;
-
-// Top 10 ranks are the trending list order itself, never an invented rank
 const TOP10_COUNT = 10;
+
+const LAUNCH_ROW_BASE = 0.08;
+const LAUNCH_ROW_STEP = 0.05;
 
 export function HomePage() {
   const trending = useQuery({
@@ -57,7 +57,6 @@ export function HomePage() {
   const becauseQuery = useQuery({
     queryKey: ["details", newestWatched?.mediaType, newestWatched?.id],
     queryFn: () => {
-      // guard only satisfies the type, the query is disabled without an entry
       if (!newestWatched) {
         return Promise.reject(
           new Error("No continue watching entry to base recommendations on."),
@@ -69,7 +68,6 @@ export function HomePage() {
     ...standardQueryOptions,
   });
 
-  // warm the cache for the first screenful so art is already decoded on reveal
   useEffect(() => {
     const items = trending.data;
     if (!items) {
@@ -82,6 +80,11 @@ export function HomePage() {
           item.backdropPath ? tmdbImageUrl(item.backdropPath, "w1280") : null,
         ),
       ...items
+        .slice(3, 5)
+        .map((item) =>
+          item.backdropPath ? tmdbImageUrl(item.backdropPath, "w780") : null,
+        ),
+      ...items
         .slice(0, HERO_TRENDING_COUNT + 7)
         .map((item) =>
           item.posterPath ? tmdbImageUrl(item.posterPath, "w500") : null,
@@ -90,62 +93,68 @@ export function HomePage() {
   }, [trending.data]);
 
   return (
-    <div>
-      <div className="space-y-8 px-8 pb-10 pt-6">
-        <BentoHero
-          items={trending.data ?? []}
-          loading={trending.isLoading}
-          error={queryErrorMessage(trending.error)}
-        />
-        <ContinueWatchingRow />
-        <Top10Row
-          title="Top 10 Movies Today"
-          items={(trending.data ?? [])
-            .filter((item) => item.mediaType === "movie")
-            .slice(0, TOP10_COUNT)}
-          loading={trending.isLoading}
-          error={queryErrorMessage(trending.error)}
-        />
-        {newestWatched && (
-          <MediaRow
-            title={`Because you watched ${newestWatched.title}`}
-            items={becauseQuery.data?.similar ?? []}
-            loading={becauseQuery.isLoading}
-            error={queryErrorMessage(becauseQuery.error)}
-            hideWhenEmpty
-          />
-        )}
+    <div className="space-y-8 px-4 pb-10 pt-6 sm:px-6 lg:px-8">
+      <BentoHero
+        items={trending.data ?? []}
+        loading={trending.isLoading}
+        error={queryErrorMessage(trending.error)}
+      />
+      <ContinueWatchingRow />
+      <Top10Row
+        title="Top 10 Movies Today"
+        items={(trending.data ?? [])
+          .filter((item) => item.mediaType === "movie")
+          .slice(0, TOP10_COUNT)}
+        loading={trending.isLoading}
+        error={queryErrorMessage(trending.error)}
+        entranceDelay={LAUNCH_ROW_BASE}
+      />
+      {newestWatched && (
         <MediaRow
-          title="Trending Now"
-          items={(trending.data ?? []).slice(HERO_TRENDING_COUNT)}
-          loading={trending.isLoading}
-          error={queryErrorMessage(trending.error)}
+          title={`Because you watched ${newestWatched.title}`}
+          items={becauseQuery.data?.similar ?? []}
+          loading={becauseQuery.isLoading}
+          error={queryErrorMessage(becauseQuery.error)}
+          hideWhenEmpty
+          entranceDelay={LAUNCH_ROW_BASE + LAUNCH_ROW_STEP}
         />
-        <MediaRow
-          title="Popular Movies"
-          items={popularMovies.data ?? []}
-          loading={popularMovies.isLoading}
-          error={queryErrorMessage(popularMovies.error)}
-        />
-        <MediaRow
-          title="Popular Series"
-          items={popularSeries.data ?? []}
-          loading={popularSeries.isLoading}
-          error={queryErrorMessage(popularSeries.error)}
-        />
-        <MediaRow
-          title="Top Rated Movies"
-          items={topRatedMovies.data ?? []}
-          loading={topRatedMovies.isLoading}
-          error={queryErrorMessage(topRatedMovies.error)}
-        />
-        <MediaRow
-          title="Top Rated Series"
-          items={topRatedSeries.data ?? []}
-          loading={topRatedSeries.isLoading}
-          error={queryErrorMessage(topRatedSeries.error)}
-        />
-      </div>
+      )}
+      <MediaRow
+        title="Trending Now"
+        items={(trending.data ?? []).slice(HERO_TRENDING_COUNT)}
+        loading={trending.isLoading}
+        error={queryErrorMessage(trending.error)}
+        entranceDelay={LAUNCH_ROW_BASE + LAUNCH_ROW_STEP * 2}
+        actionTo="/new"
+      />
+      <MediaRow
+        title="Popular Movies"
+        items={popularMovies.data ?? []}
+        loading={popularMovies.isLoading}
+        error={queryErrorMessage(popularMovies.error)}
+        actionTo="/movies"
+      />
+      <MediaRow
+        title="Popular Series"
+        items={popularSeries.data ?? []}
+        loading={popularSeries.isLoading}
+        error={queryErrorMessage(popularSeries.error)}
+        actionTo="/series"
+      />
+      <MediaRow
+        title="Top Rated Movies"
+        items={topRatedMovies.data ?? []}
+        loading={topRatedMovies.isLoading}
+        error={queryErrorMessage(topRatedMovies.error)}
+        actionTo="/movies"
+      />
+      <MediaRow
+        title="Top Rated Series"
+        items={topRatedSeries.data ?? []}
+        loading={topRatedSeries.isLoading}
+        error={queryErrorMessage(topRatedSeries.error)}
+        actionTo="/series"
+      />
     </div>
   );
 }

@@ -38,11 +38,29 @@ fn base_embed_hosts() -> HashSet<String> {
     "2embed.cc",
     "www.2embed.cc",
     "vidsrc.me",
+    "vidsrc.sh",
     "vidsrc.pm",
+    "vidprime.top",
     "vixsrc.to",
     "vidrock.net",
     "multiembed.mov",
+    "streamingnow.mov",
     "streamsrcs.2embed.cc",
+    "vidjoy.pro",
+    "vidsrc.app",
+    "vidsrc.buzz",
+    "vidhub.icu",
+    "vidsrc.su",
+    "spencerdevs.xyz",
+    "cinemaos.tech",
+    "mapple.fun",
+    "vidnest.fun",
+    "autoembed.me",
+    "moviesapi.to",
+    "nontongo.win",
+    "www.nontongo.win",
+    "www.viduki.net",
+    "viduki.net",
     "youtube.com",
     "www.youtube.com",
     "youtube-nocookie.com",
@@ -122,6 +140,41 @@ fn vibrancy_state(window: &tauri::WebviewWindow) -> String {
       }
     }
     format!("isOpaque={is_opaque} contentSubviews={count} blurViews={blur_views}")
+  }
+}
+
+// WKWebView occlusion detection misreports the transparent vibrancy window as
+// hidden: visibilityState freezes entrance animations at opacity 0 and posters
+// stay blank until an interaction jogs the window. Private SPI, guarded by
+// respondsToSelector so a future macOS that drops it degrades gracefully.
+#[cfg(target_os = "macos")]
+fn disable_occlusion_detection(wk_webview: *mut std::ffi::c_void) {
+  use objc2::msg_send;
+  use objc2::runtime::AnyObject;
+  unsafe {
+    let view = wk_webview as *mut AnyObject;
+    if view.is_null() {
+      return;
+    }
+    // the private setter is underscore-prefixed; the plain selector never
+    // responds, which silently skipped the fix in 0.1.2
+    let responds: bool =
+      msg_send![view, respondsToSelector: objc2::sel!(_setWindowOcclusionDetectionEnabled:)];
+    let marker = if responds {
+      let _: () = msg_send![view, _setWindowOcclusionDetectionEnabled: false];
+      "occlusion disabled"
+    } else {
+      "occlusion SPI unavailable"
+    };
+    // release builds have no log plugin; leave a file trail for verification
+    if let Ok(home) = std::env::var("HOME") {
+      use std::io::Write;
+      let _ = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(format!("{home}/.nova/cryonex-occlusion.log"))
+        .and_then(|mut f| writeln!(f, "{marker}"));
+    }
   }
 }
 
@@ -205,7 +258,10 @@ pub fn run() {
 
       // native content blocker rules reach the cross-origin player iframes, no frontend filter can
       #[cfg(target_os = "macos")]
-      if let Err(e) = window.with_webview(|webview| adblock::install(webview.controller())) {
+      if let Err(e) = window.with_webview(|webview| {
+        adblock::install(webview.controller());
+        disable_occlusion_detection(webview.inner());
+      }) {
         log::warn!("adblock: could not reach platform webview: {e}");
       }
       #[cfg(not(target_os = "macos"))]

@@ -1,8 +1,9 @@
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import ManageProfilesModal from "../profile/ManageProfilesModal";
 import { WhoIsWatchingGate } from "../profile/WhoIsWatchingGate";
+import { EXPO_OUT } from "../../services/motion";
 import { useProfileStore } from "../../store/useProfileStore";
 import { BottomNav } from "./BottomNav";
 import { Sidebar } from "./Sidebar";
@@ -25,14 +26,22 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="relative flex h-screen overflow-hidden [@supports(height:100dvh)]:h-dvh">
       {isDesktop && <Sidebar />}
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* TopBar owns its own launch entrance (motion.header) */}
         <TopBar />
-        <main
+        <motion.main
           id="canvas-scroll"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          // settles directly behind TopBar without sluggish drag
+          transition={{ duration: 0.38, ease: EXPO_OUT, delay: 0.04 }}
           // bottom clearance keeps the floating dock off the last row; mobile clears the nav too
-          className="min-h-0 flex-1 overflow-y-auto pb-24 max-lg:pb-canvas-safe"
+          // will-change promotes the scroll layer so WKWebView paints rows under
+          // the glass docks without a hover jog; motion owns the inline transform
+          // here, so a translateZ(0) class would be overwritten
+          className="min-h-0 flex-1 overflow-y-auto pb-24 max-lg:pb-canvas-safe [will-change:transform]"
         >
           {children}
-        </main>
+        </motion.main>
       </div>
       {!isDesktop && <BottomNav />}
       <AnimatePresence>

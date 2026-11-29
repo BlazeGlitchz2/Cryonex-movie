@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import {
+  EXPO_IN,
+  EXPO_OUT,
+  SPRING_CARD,
+  SPRING_SNAPPY,
+} from "../../services/motion";
 import type { MediaItem } from "../../types/media";
-import { MediaCard } from "./MediaCard";
+import { DwellSlot, MediaCard } from "./MediaCard";
 
 export const standardQueryOptions = {
   staleTime: 5 * 60_000,
@@ -12,8 +19,9 @@ export const standardQueryOptions = {
 export const queryErrorMessage = (error: unknown): string | null =>
   error instanceof Error ? error.message : null;
 
-// Motion v2 token from DESIGN.md
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
+const STAGGER_STEP = 0.032;
+const STAGGER_CAP = 6;
+const LAUNCH_WINDOW_MS = 1200;
 
 interface MediaRowProps {
   title: string;
@@ -21,13 +29,38 @@ interface MediaRowProps {
   loading?: boolean;
   error?: string | null;
   hideWhenEmpty?: boolean;
+  entranceDelay?: number;
+  actionTo?: string;
 }
 
-function RowHeader({ title }: { title: string }) {
+function RowHeader({ title, actionTo }: { title: string; actionTo?: string }) {
+  const inner = (
+    <>
+      <span>{title}</span>
+      <ChevronRight
+        size={16}
+        aria-hidden="true"
+        className="text-ink-dim transition-transform duration-250 ease-in-out group-hover/hdr:translate-x-0.5 group-hover/hdr:text-ink"
+      />
+    </>
+  );
+
+  if (actionTo) {
+    return (
+      <h2>
+        <Link
+          to={actionTo}
+          className="group/hdr inline-flex items-center gap-1 font-display text-lg font-semibold text-ink transition-colors duration-250 hover:text-white"
+        >
+          {inner}
+        </Link>
+      </h2>
+    );
+  }
+
   return (
     <h2 className="flex items-center gap-1 font-display text-lg font-semibold text-ink">
-      {title}
-      <ChevronRight size={16} aria-hidden="true" className="text-ink-dim" />
+      {inner}
     </h2>
   );
 }
@@ -38,10 +71,28 @@ export function MediaRow({
   loading = false,
   error = null,
   hideWhenEmpty = true,
+  entranceDelay = 0,
+  actionTo,
 }: MediaRowProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(false);
+  const [dwellIndex, setDwellIndex] = useState<number | null>(null);
+  const [launchDelay, setLaunchDelay] = useState(entranceDelay);
+
+  useEffect(() => {
+    if (entranceDelay === 0) {
+      return;
+    }
+    const timer = window.setTimeout(() => setLaunchDelay(0), LAUNCH_WINDOW_MS);
+    return () => window.clearTimeout(timer);
+  }, [entranceDelay]);
+
+  const onDwell = useCallback((index: number, active: boolean) => {
+    setDwellIndex((current) =>
+      active ? index : current === index ? null : current,
+    );
+  }, []);
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -52,7 +103,6 @@ export function MediaRow({
       setCanLeft(el.scrollLeft > 4);
       setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
     };
-    // one state pass per frame at most, however fast the scroll fires
     const scheduleUpdate = () => {
       if (raf === 0) {
         raf = requestAnimationFrame(update);
@@ -71,7 +121,6 @@ export function MediaRow({
   const scrollToCard = (direction: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
-    // land on an exact card edge so snap never yanks the viewport back
     const cards = Array.from(el.children).filter(
       (child): child is HTMLElement => child instanceof HTMLElement,
     );
@@ -96,7 +145,7 @@ export function MediaRow({
   if (error) {
     return (
       <section>
-        <RowHeader title={title} />
+        <RowHeader title={title} actionTo={actionTo} />
         <p className="mt-3 text-sm text-ink-dim">
           Could not load {title.toLowerCase()}. {error} Check your connection
           and reload the page.
@@ -108,12 +157,12 @@ export function MediaRow({
   if (loading) {
     return (
       <section>
-        <RowHeader title={title} />
-        <div className="mt-4 flex gap-4" aria-hidden="true">
+        <RowHeader title={title} actionTo={actionTo} />
+        <div className="mt-4 flex gap-4 overflow-hidden" aria-hidden="true">
           {Array.from({ length: 6 }, (_, i) => (
             <div
               key={i}
-              className="shimmer h-60 max-lg:h-[210px] w-[140px] shrink-0 rounded-card border border-hairline lg:w-40"
+              className="shimmer aspect-[2/3] w-[140px] shrink-0 rounded-card border border-hairline lg:w-40"
             />
           ))}
         </div>
@@ -125,7 +174,7 @@ export function MediaRow({
     if (hideWhenEmpty) return null;
     return (
       <section>
-        <RowHeader title={title} />
+        <RowHeader title={title} actionTo={actionTo} />
         <p className="mt-3 text-sm text-ink-dim">
           Nothing here yet. Titles will appear when TMDB has results for this
           list.
@@ -136,43 +185,46 @@ export function MediaRow({
 
   return (
     <section>
-      <RowHeader title={title} />
+      <RowHeader title={title} actionTo={actionTo} />
       <div className="relative mt-4">
-        <motion.div
+        <div
           ref={scrollerRef}
-          variants={{
-            hidden: {},
-            show: { transition: { staggerChildren: 0.08 } },
-          }}
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, margin: "-40px" }}
-          // py-6 -my-6: lift room inside the scroll box, outer rhythm kept;
-          // trackpad vertical scroll keeps chaining (overscroll-y auto)
-          className="flex snap-x gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain py-6 -my-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          // py-10 -my-10: dwell expansions need vertical breathing room inside
+          // the scroll box while the outer rhythm stays net zero
+          className="flex snap-x gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain py-10 -my-10 [transform:translateZ(0)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {items.map((item) => (
-            <motion.div
-              key={`${item.mediaType}-${item.id}`}
-              variants={{
-                hidden: { opacity: 0, y: 24, filter: "blur(4px)" },
-                show: {
-                  opacity: 1,
-                  y: 0,
-                  filter: "blur(0px)",
-                  transition: { duration: 0.55, ease: EASE },
-                },
-              }}
-              className="snap-start"
-            >
-              <MediaCard
-                item={item}
-                // phone swipe comfort: 140px cards, desktop keeps the 160px stride
-                className="w-[140px] shrink-0 lg:w-40"
-              />
-            </motion.div>
+          {items.map((item, index) => (
+            <DwellSlot key={`${item.mediaType}-${item.id}`} index={index} onDwell={onDwell}>
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  delay: launchDelay + Math.min(index, STAGGER_CAP) * STAGGER_STEP,
+                  duration: 0.32,
+                  ease: EXPO_OUT,
+                }}
+                className="snap-start"
+              >
+                <motion.div
+                  animate={{
+                    x:
+                      dwellIndex === null || index === dwellIndex
+                        ? 0
+                        : index < dwellIndex
+                          ? -22
+                          : 22,
+                  }}
+                  transition={SPRING_CARD}
+                >
+                  <MediaCard
+                    item={item}
+                    className="w-[140px] shrink-0 lg:w-40"
+                  />
+                </motion.div>
+              </motion.div>
+            </DwellSlot>
           ))}
-        </motion.div>
+        </div>
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-canvas to-transparent transition-opacity duration-250 ease-in-out ${
@@ -191,18 +243,18 @@ export function MediaRow({
               type="button"
               initial={{ opacity: 0, x: -4, y: "-50%" }}
               animate={{ opacity: 1, x: 0, y: "-50%" }}
-              exit={{ opacity: 0, x: -4, y: "-50%" }}
-              transition={{ duration: 0.25, ease: EASE }}
+              exit={{ opacity: 0, x: -4, y: "-50%", transition: { duration: 0.14, ease: EXPO_IN } }}
+              transition={{ duration: 0.2, ease: EXPO_OUT }}
               whileHover={{
-                scale: 1.08,
-                transition: { type: "spring", stiffness: 260, damping: 26 },
+                scale: 1.06,
+                transition: SPRING_SNAPPY,
               }}
               whileTap={{
                 scale: 0.92,
-                transition: { duration: 0.25, ease: EASE },
+                transition: SPRING_SNAPPY,
               }}
               onClick={() => scrollToCard(-1)}
-              className="touch-hide absolute -left-3 top-1/2 z-10 grid h-10 w-10 place-items-center rounded-full border border-hairline bg-surface text-ink transition-colors duration-250 ease-in-out hover:bg-surface-2"
+              className="touch-hide material-dock absolute -left-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15"
               aria-label={`Scroll ${title} backward`}
             >
               <ChevronLeft size={18} aria-hidden="true" />
@@ -215,18 +267,18 @@ export function MediaRow({
               type="button"
               initial={{ opacity: 0, x: 4, y: "-50%" }}
               animate={{ opacity: 1, x: 0, y: "-50%" }}
-              exit={{ opacity: 0, x: 4, y: "-50%" }}
-              transition={{ duration: 0.25, ease: EASE }}
+              exit={{ opacity: 0, x: 4, y: "-50%", transition: { duration: 0.14, ease: EXPO_IN } }}
+              transition={{ duration: 0.2, ease: EXPO_OUT }}
               whileHover={{
-                scale: 1.08,
-                transition: { type: "spring", stiffness: 260, damping: 26 },
+                scale: 1.06,
+                transition: SPRING_SNAPPY,
               }}
               whileTap={{
                 scale: 0.92,
-                transition: { duration: 0.25, ease: EASE },
+                transition: SPRING_SNAPPY,
               }}
               onClick={() => scrollToCard(1)}
-              className="touch-hide absolute -right-3 top-1/2 z-10 grid h-10 w-10 place-items-center rounded-full border border-hairline bg-surface text-ink transition-colors duration-250 ease-in-out hover:bg-surface-2"
+              className="touch-hide material-dock absolute -right-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15"
               aria-label={`Scroll ${title} forward`}
             >
               <ChevronRight size={18} aria-hidden="true" />

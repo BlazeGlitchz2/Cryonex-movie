@@ -31,6 +31,7 @@ export function preloadImages(
     }
     seen.add(url);
     const image = new Image();
+    // async decode keeps background cache warming off the main animation thread
     image.decoding = "async";
     image.src = url;
   }

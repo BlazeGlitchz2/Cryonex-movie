@@ -1,34 +1,118 @@
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import type { Variants } from "framer-motion";
 import { ChevronRight } from "lucide-react";
+import { useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { MediaCard } from "../components/shared/MediaCard";
 import {
   queryErrorMessage,
   standardQueryOptions,
 } from "../components/shared/MediaRow";
 import { fetchTrendingAll, fetchUpcomingMovies } from "../services/tmdb";
+import { EXPO_OUT, SPRING_SNAPPY } from "../services/motion";
 import type { MediaItem } from "../types/media";
 
-// Motion v2 token from DESIGN.md
-const EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
+const STAGGER_STEP = 0.032;
+const STAGGER_CAP = 6;
 
-const stagger: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.08 } },
-};
+const POSTER_GRID =
+  "mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6";
 
-const rise: Variants = {
-  hidden: { opacity: 0, y: 16 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE } },
-};
+type FeedTab = "all" | "trending" | "upcoming";
 
-function SectionHeader({ title }: { title: string }) {
+const TABS: { id: FeedTab; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "trending", label: "Trending Now" },
+  { id: "upcoming", label: "Coming Soon" },
+];
+
+function TabControl({
+  value,
+  onChange,
+}: {
+  value: FeedTab;
+  onChange: (next: FeedTab) => void;
+}) {
+  const buttonsRef = useRef(new Map<FeedTab, HTMLButtonElement>());
+
+  const move = (direction: 1 | -1) => {
+    const index = TABS.findIndex((tab) => tab.id === value);
+    const next = TABS[(index + direction + TABS.length) % TABS.length];
+    onChange(next.id);
+    buttonsRef.current.get(next.id)?.focus();
+  };
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      move(1);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      move(-1);
+    }
+  };
+
   return (
-    <h2 className="flex items-center gap-1 font-display text-lg font-semibold text-ink">
-      {title}
-      <ChevronRight size={16} aria-hidden="true" className="text-ink-dim" />
-    </h2>
+    <div
+      role="radiogroup"
+      aria-label="Filter New and Popular"
+      onKeyDown={onKeyDown}
+      className="material-card inline-flex max-w-full rounded-ctl p-0.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden"
+    >
+      {TABS.map((tab) => {
+        const active = tab.id === value;
+        return (
+          <motion.button
+            key={tab.id}
+            ref={(el) => {
+              if (el) {
+                buttonsRef.current.set(tab.id, el);
+              } else {
+                buttonsRef.current.delete(tab.id);
+              }
+            }}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            tabIndex={active ? 0 : -1}
+            whileTap={{ scale: 0.96 }}
+            transition={SPRING_SNAPPY}
+            onClick={() => onChange(tab.id)}
+            className="relative rounded-ctl px-3.5 py-1.5 text-xs transition-colors duration-250 ease-in-out max-lg:min-h-11 max-lg:px-4 max-lg:text-sm max-sm:shrink-0"
+          >
+            {active && (
+              <motion.span
+                layoutId="new-popular-tab"
+                aria-hidden="true"
+                transition={SPRING_SNAPPY}
+                className="absolute inset-0 rounded-ctl border border-white/10 bg-surface-2"
+              />
+            )}
+            <span
+              className={`relative font-medium ${active ? "text-ink" : "text-ink-dim"}`}
+            >
+              {tab.label}
+            </span>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SectionHeader({ title, count }: { title: string; count?: number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 className="flex items-center gap-1 font-display text-lg font-semibold text-ink">
+        {title}
+        <ChevronRight size={16} aria-hidden="true" className="text-ink-dim" />
+      </h2>
+      {count !== undefined && (
+        <span className="text-xs text-ink-dim">
+          {count} title{count === 1 ? "" : "s"}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -62,7 +146,7 @@ function PosterGrid({
 
   if (pending) {
     return (
-      <div className="mt-4 grid grid-cols-6 gap-4" aria-hidden="true">
+      <div className={POSTER_GRID} aria-hidden="true">
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="shimmer aspect-[2/3] rounded-card" />
         ))}
@@ -75,23 +159,27 @@ function PosterGrid({
   }
 
   return (
-    <motion.div
-      variants={stagger}
-      initial="hidden"
-      whileInView="show"
-      viewport={{ once: true, margin: "-40px" }}
-      className="mt-4 grid grid-cols-6 gap-4"
-    >
-      {items.map((item) => (
-        <motion.div key={`${item.mediaType}-${item.id}`} variants={rise}>
+    <div className={POSTER_GRID}>
+      {items.map((item, i) => (
+        <motion.div
+          key={`${item.mediaType}-${item.id}`}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            delay: Math.min(i, STAGGER_CAP) * STAGGER_STEP,
+            duration: 0.3,
+            ease: EXPO_OUT,
+          }}
+        >
           <MediaCard item={item} className="w-full" />
         </motion.div>
       ))}
-    </motion.div>
+    </div>
   );
 }
 
 export function NewAndPopularPage() {
+  const [tab, setTab] = useState<FeedTab>("all");
   const trending = useQuery({
     queryKey: ["trending"],
     queryFn: fetchTrendingAll,
@@ -104,30 +192,45 @@ export function NewAndPopularPage() {
   });
 
   return (
-    <div className="space-y-8 px-8 pb-10 pt-6">
-      <h1 className="font-display text-2xl font-extrabold text-ink">
-        New & Popular
-      </h1>
-      <section>
-        <SectionHeader title="Trending Now" />
-        <PosterGrid
-          items={trending.data ?? []}
-          pending={trending.isPending}
-          error={queryErrorMessage(trending.error)}
-          emptyText="TMDB has no trending titles right now. Check back later."
-          onRetry={() => trending.refetch()}
-        />
-      </section>
-      <section>
-        <SectionHeader title="Coming Soon" />
-        <PosterGrid
-          items={upcoming.data ?? []}
-          pending={upcoming.isPending}
-          error={queryErrorMessage(upcoming.error)}
-          emptyText="TMDB lists no upcoming movies right now. Check back later."
-          onRetry={() => upcoming.refetch()}
-        />
-      </section>
+    <div className="space-y-8 px-4 pb-10 pt-6 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <h1 className="font-display text-2xl font-extrabold text-ink">
+          New &amp; Popular
+        </h1>
+        <TabControl value={tab} onChange={setTab} />
+      </div>
+
+      {(tab === "all" || tab === "trending") && (
+        <section>
+          <SectionHeader
+            title="Trending Now"
+            count={trending.data?.length}
+          />
+          <PosterGrid
+            items={trending.data ?? []}
+            pending={trending.isPending}
+            error={queryErrorMessage(trending.error)}
+            emptyText="TMDB has no trending titles right now. Check back later."
+            onRetry={() => trending.refetch()}
+          />
+        </section>
+      )}
+
+      {(tab === "all" || tab === "upcoming") && (
+        <section>
+          <SectionHeader
+            title="Coming Soon"
+            count={upcoming.data?.length}
+          />
+          <PosterGrid
+            items={upcoming.data ?? []}
+            pending={upcoming.isPending}
+            error={queryErrorMessage(upcoming.error)}
+            emptyText="TMDB lists no upcoming movies right now. Check back later."
+            onRetry={() => upcoming.refetch()}
+          />
+        </section>
+      )}
     </div>
   );
 }
