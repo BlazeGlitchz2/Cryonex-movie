@@ -51,9 +51,13 @@ const rowRise: Variants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.28, ease: EXPO_OUT } },
 };
 
-// touch needs 44px targets, so the compact desktop icon buttons grow below lg
+// touch needs 44px targets, so the compact desktop icon buttons grow on coarse pointers
 const iconButtonClass =
-  "grid place-items-center rounded-ctl p-1.5 text-ink-dim transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 hover:text-ink disabled:opacity-40 max-lg:min-h-11 max-lg:min-w-11";
+  "grid place-items-center rounded-ctl p-1.5 text-ink-dim transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 hover:text-ink disabled:opacity-40 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11";
+
+// Switch.tsx belongs to the settings owner; coarse sizing is scoped from here
+const SWITCH_TOUCH =
+  "[@media(pointer:coarse)]:[&_[role=switch]]:h-11 [@media(pointer:coarse)]:[&_[role=switch]]:w-16 [@media(pointer:coarse)]:[&_[role=switch]>span]:h-9 [@media(pointer:coarse)]:[&_[role=switch]>span]:w-9 [@media(pointer:coarse)]:[&_[role=switch][aria-checked=true]>span]:translate-x-6";
 
 interface ProviderFormValues {
   name: string;
@@ -132,7 +136,7 @@ function ProviderForm({
 
   // iOS zooms any focused input under 16px, so touch fields run 16px text in 44px fields
   const inputClass =
-    "mt-1 w-full rounded-ctl border border-hairline bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-dim max-lg:min-h-11 max-lg:text-base";
+    "mt-1 w-full rounded-ctl border border-hairline bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-dim [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base";
 
   return (
     <form onSubmit={submit} className="space-y-3" noValidate>
@@ -208,7 +212,7 @@ function ProviderForm({
         )}
       </div>
       <div className="rounded-ctl border border-hairline bg-surface/50 p-3">
-        <div className="flex items-center justify-between gap-3">
+        <div className={`flex items-center justify-between gap-3 ${SWITCH_TOUCH}`}>
           <span className="text-xs text-ink-dim">Run without sandbox</span>
           <Switch
             checked={values.sandboxBypass}
@@ -230,7 +234,7 @@ function ProviderForm({
         <button
           type="submit"
           disabled={!valid}
-          className="flex items-center gap-1.5 rounded-ctl bg-accent px-3 py-2 text-sm font-medium text-canvas transition-colors duration-[250ms] ease-in-out disabled:opacity-40 max-lg:min-h-11"
+          className="flex items-center gap-1.5 rounded-ctl bg-accent px-3 py-2 text-sm font-medium text-canvas transition-colors duration-[250ms] ease-in-out disabled:opacity-40 [@media(pointer:coarse)]:min-h-11"
         >
           <Plus size={14} aria-hidden="true" />
           {submitLabel}
@@ -239,7 +243,7 @@ function ProviderForm({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-ctl border border-hairline px-3 py-2 text-sm text-ink-dim transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 max-lg:min-h-11"
+            className="rounded-ctl border border-hairline px-3 py-2 text-sm text-ink-dim transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 [@media(pointer:coarse)]:min-h-11"
           >
             Cancel
           </button>
@@ -332,7 +336,7 @@ function ProviderRow({
             {provider.tvTemplate}
           </p>
         </div>
-        <div className="flex items-start gap-3 max-lg:w-full max-lg:items-center max-lg:justify-end">
+        <div className={`flex items-start gap-3 max-lg:w-full max-lg:items-center max-lg:justify-end ${SWITCH_TOUCH}`}>
           <input
             type="radio"
             name="default-source"
@@ -340,7 +344,7 @@ function ProviderRow({
             onChange={() => onSetDefault(provider.id)}
             disabled={!provider.enabled}
             aria-label={`Set ${provider.name} as default`}
-            className="accent-accent max-lg:size-11"
+            className="accent-accent [@media(pointer:coarse)]:size-11"
           />
         <Switch
           checked={provider.enabled}
@@ -563,21 +567,21 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Streaming sources"
-        className="material-modal flex max-h-[80vh] w-[560px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-[24px] max-lg:max-h-[85dvh] max-lg:w-full max-lg:max-w-none max-lg:rounded-t-[24px] max-lg:rounded-b-none"
+        className="material-modal flex max-h-[80vh] w-[560px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-[24px] max-lg:h-[92dvh] max-lg:max-h-[92dvh] max-lg:w-full max-lg:max-w-none max-lg:rounded-t-[24px] max-lg:rounded-b-none"
         variants={dialogVariants(isDesktop)}
         initial="initial"
         animate="animate"
         exit="exit"
         onKeyDown={onPanelKeyDown}
       >
-        <div className="border-b border-hairline px-5 pb-4 pt-5">
+        <div className="shrink-0 border-b border-hairline px-5 pb-4 pt-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-sm font-semibold text-ink">
                 Streaming sources
               </h2>
               <div className="mt-1 flex flex-wrap items-center gap-2.5">
-                <p className="text-xs text-ink-dim">
+                <p className="text-xs text-ink-dim [@media(pointer:coarse)]:hidden">
                   {providers.filter((provider) => provider.enabled).length} of{" "}
                   {providers.length} enabled. Order sets the bar sequence.
                 </p>
@@ -597,7 +601,7 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
                       setArmedReset(true);
                     }
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-ctl border px-2.5 py-1 text-xs font-medium transition-colors duration-[250ms] ease-in-out max-lg:min-h-11 ${
+                  className={`inline-flex items-center gap-1.5 rounded-ctl border px-2.5 py-1 text-xs font-medium transition-colors duration-[250ms] ease-in-out [@media(pointer:coarse)]:min-h-11 ${
                     armedReset
                       ? "border-white/30 bg-white/10 text-ink"
                       : "border-hairline text-ink-dim hover:border-white/20 hover:text-ink"
@@ -610,7 +614,7 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
                   <button
                     type="button"
                     onClick={() => setArmedReset(false)}
-                    className="text-xs text-ink-dim underline underline-offset-2 hover:text-ink max-lg:min-h-11"
+                    className="text-xs text-ink-dim underline underline-offset-2 hover:text-ink [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
                   >
                     Cancel
                   </button>
@@ -626,7 +630,7 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
               autoFocus
               aria-label="Close streaming sources"
               onClick={onClose}
-              className="grid place-items-center rounded-ctl p-1.5 text-ink-dim transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 hover:text-ink max-lg:size-11"
+              className="grid place-items-center rounded-ctl p-1.5 text-ink-dim transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 hover:text-ink [@media(pointer:coarse)]:size-11"
             >
               <X size={16} aria-hidden="true" />
             </button>
@@ -646,21 +650,21 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={`Filter ${providers.length} sources by name, badge, or host...`}
-              className="w-full bg-transparent py-2 text-sm text-ink placeholder:text-ink-dim focus:outline-none max-lg:min-h-11 max-lg:text-base"
+              className="w-full bg-transparent py-2 text-sm text-ink placeholder:text-ink-dim focus:outline-none [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label="Clear source filter"
-                className="grid size-7 shrink-0 place-items-center rounded-full text-ink-dim transition-colors duration-[250ms] ease-in-out hover:text-ink max-lg:size-11"
+                className="grid size-7 shrink-0 place-items-center rounded-full text-ink-dim transition-colors duration-[250ms] ease-in-out hover:text-ink [@media(pointer:coarse)]:size-11"
               >
                 <X size={13} aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-4 max-lg:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-4 [@media(pointer:coarse)]:pb-4">
           {providers.length === 0 ? (
             <p className="py-6 text-sm text-ink-dim">
               No sources yet. Add one below.
@@ -673,7 +677,7 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="mt-2 rounded-ctl border border-hairline px-3 py-1.5 text-xs font-medium text-ink transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 max-lg:min-h-11"
+                className="mt-2 rounded-ctl border border-hairline px-3 py-1.5 text-xs font-medium text-ink transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 [@media(pointer:coarse)]:min-h-11"
               >
                 Clear filter
               </button>
@@ -716,7 +720,7 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
               ))}
             </motion.div>
           )}
-          <div className="pt-4">
+          <div className="pt-4 [@media(pointer:coarse)]:mt-2 [@media(pointer:coarse)]:border-t [@media(pointer:coarse)]:border-hairline">
             <h3 className="font-display text-sm font-semibold text-ink">
               Add source
             </h3>
@@ -735,6 +739,19 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
               />
             </div>
           </div>
+        </div>
+        <div className="hidden shrink-0 items-center justify-between gap-3 border-t border-hairline px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 [@media(pointer:coarse)]:flex">
+          <p className="text-xs text-ink-dim">
+            {providers.filter((provider) => provider.enabled).length} of{" "}
+            {providers.length} enabled
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(pointer:coarse)]:min-h-11"
+          >
+            Done
+          </button>
         </div>
       </motion.div>
     </motion.div>

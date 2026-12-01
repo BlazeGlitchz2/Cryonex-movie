@@ -178,7 +178,7 @@ export function ContinueWatchingRow() {
                   onClick={() =>
                     removeFromContinueWatching(entry.id, entry.mediaType)
                   }
-                  className="absolute right-2 top-2 z-10 grid size-9 max-lg:size-11 place-items-center rounded-full border border-white/30 bg-black/55 text-ink-dim opacity-0 backdrop-blur-sm transition duration-250 ease-in-out hover:border-white hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100"
+                  className="absolute right-2 top-2 z-10 grid size-9 max-lg:size-11 place-items-center rounded-full border border-white/30 bg-black/55 text-ink-dim opacity-0 backdrop-blur-sm transition duration-250 ease-in-out hover:border-white hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
                   aria-label={`Remove ${entry.title} from continue watching`}
                 >
                   <X size={16} aria-hidden="true" />
@@ -216,7 +216,7 @@ export function ContinueWatchingRow() {
                 transition: SPRING_SNAPPY,
               }}
               onClick={() => scrollToCard(-1)}
-              className="touch-hide material-dock absolute -left-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15"
+              className="touch-hide material-dock absolute -left-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
               aria-label="Scroll Continue Watching backward"
             >
               <ChevronLeft size={18} aria-hidden="true" />
@@ -240,7 +240,7 @@ export function ContinueWatchingRow() {
                 transition: SPRING_SNAPPY,
               }}
               onClick={() => scrollToCard(1)}
-              className="touch-hide material-dock absolute -right-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15"
+              className="touch-hide material-dock absolute -right-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
               aria-label="Scroll Continue Watching forward"
             >
               <ChevronRight size={18} aria-hidden="true" />

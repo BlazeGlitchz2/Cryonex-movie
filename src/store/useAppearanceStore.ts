@@ -126,7 +126,8 @@ export const useAppearanceStore = create<AppearanceState>()(
       setAmbientBackdrop: (v) => set({ ambientBackdrop: v }),
       ambientIntensity: 60,
       setAmbientIntensity: (v) => set({ ambientIntensity: v }),
-      compatibilityMode: false,
+      // owner-requested default on: embeds that refuse the sandbox must play
+      compatibilityMode: true,
       setCompatibilityMode: (v) => set({ compatibilityMode: v }),
       sidebarCollapsed: false,
       setSidebarCollapsed: (v) => set({ sidebarCollapsed: v }),
@@ -141,7 +142,7 @@ export const useAppearanceStore = create<AppearanceState>()(
     }),
     {
       name: "cryonex-appearance",
-      version: 5,
+      version: 6,
       migrate: (persisted, version) => {
         const state = (persisted ?? {}) as Partial<AppearanceState> & {
           ambientBackdrop?: boolean | AmbientPreset;
@@ -155,6 +156,7 @@ export const useAppearanceStore = create<AppearanceState>()(
             ...state,
             sidebarCollapsed: state.sidebarCollapsed ?? false,
             quickSwitchUrl,
+            compatibilityMode: true,
             ambientBackdrop:
               typeof state.ambientBackdrop === "string"
                 ? state.ambientBackdrop
@@ -163,10 +165,12 @@ export const useAppearanceStore = create<AppearanceState>()(
                   : "projector",
           } as AppearanceState;
         }
+        // v6: compatibility mode ships on by default for existing profiles too
         return {
           ...state,
           sidebarCollapsed: state.sidebarCollapsed ?? false,
           quickSwitchUrl,
+          compatibilityMode: true,
         } as AppearanceState;
       },
     },

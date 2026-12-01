@@ -151,6 +151,35 @@ function RoutedApp() {
     );
   }, [providers]);
 
+  useEffect(() => {
+    // warm the route chunks in idle time so Movies, Series and Watch open
+    // without a cold module fetch; Watch first, it is the heaviest tap
+    const prefetchRoutes = () => {
+      void import("./pages/WatchPage");
+      void import("./pages/MoviesPage");
+      void import("./pages/SeriesPage");
+      void import("./pages/NewAndPopularPage");
+      void import("./pages/MyListPage");
+      void import("./pages/ContinueWatchingPage");
+      void import("./pages/SettingsPage");
+    };
+    const idleWindow = window as unknown as {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number },
+      ) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    if (idleWindow.requestIdleCallback && idleWindow.cancelIdleCallback) {
+      const handle = idleWindow.requestIdleCallback(prefetchRoutes, {
+        timeout: 4000,
+      });
+      return () => idleWindow.cancelIdleCallback?.(handle);
+    }
+    const handle = window.setTimeout(prefetchRoutes, 2500);
+    return () => window.clearTimeout(handle);
+  }, []);
+
   return (
     <>
       <AmbientBackdrop />

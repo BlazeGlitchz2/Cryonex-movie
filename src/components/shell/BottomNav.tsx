@@ -22,7 +22,7 @@ const ACTIVE_SPRING = SPRING_SNAPPY;
 
 // active:scale gives the press a haptic feel; transform+colors share the 250ms micro tier
 const TAB_CLASS =
-  "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 outline-offset-0 transition-[color,background-color,transform] duration-250 ease-in-out active:scale-[0.96]";
+  "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 outline-offset-0 transition-[color,background-color,transform] duration-250 ease-in-out active:scale-[0.96] md:min-h-[52px]";
 
 function TabIcon({ active, children }: { active: boolean; children: ReactNode }) {
   return (
@@ -77,7 +77,7 @@ function SheetRow({
       role="menuitemradio"
       aria-checked={active}
       onClick={() => onSelect(item.to)}
-      className={`flex min-h-11 w-full items-center gap-2.5 rounded-ctl px-3 text-sm transition-colors duration-250 ease-in-out ${
+      className={`flex min-h-11 w-full items-center gap-2.5 rounded-ctl px-3 text-sm transition-colors duration-250 ease-in-out [@media(pointer:coarse)]:min-h-[52px] [@media(pointer:coarse)]:text-[15px] ${
         active
           ? "bg-white/[0.08] text-ink"
           : "text-ink-dim hover:bg-white/[0.05] hover:text-ink"
@@ -131,7 +131,7 @@ export function BottomNav() {
     // a child-sized box instead of a viewport cover
     <nav
       aria-label="Primary"
-      className={`material-dock dock-bottom fixed inset-x-0 mx-auto flex w-[calc(100%-2rem)] max-w-lg items-stretch gap-1 rounded-[24px] p-1.5 ${
+      className={`material-dock dock-bottom fixed inset-x-0 mx-auto flex w-[calc(100%-2rem)] max-w-lg items-stretch gap-1 rounded-[24px] p-1.5 md:max-w-xl md:gap-1.5 md:p-2 ${
         browseOpen ? "z-[45]" : "z-40"
       }`}
     >
@@ -155,7 +155,7 @@ export function BottomNav() {
             )}
             <TabIcon active={isActive}>
               <Home size={20} />
-              <span className="text-[10px] font-medium">Home</span>
+              <span className="text-[10px] font-medium md:text-[11px]">Home</span>
             </TabIcon>
           </>
         )}
@@ -180,7 +180,7 @@ export function BottomNav() {
             )}
             <TabIcon active={isActive}>
               <Flame size={20} />
-              <span className="text-[10px] font-medium">New</span>
+              <span className="text-[10px] font-medium md:text-[11px]">New</span>
             </TabIcon>
           </>
         )}
@@ -205,7 +205,7 @@ export function BottomNav() {
             )}
             <TabIcon active={isActive && !recentMode}>
               <Plus size={20} />
-              <span className="text-[10px] font-medium">My List</span>
+              <span className="text-[10px] font-medium md:text-[11px]">My List</span>
             </TabIcon>
           </>
         )}
@@ -219,7 +219,7 @@ export function BottomNav() {
       >
         <TabIcon active={false}>
           <Search size={20} />
-          <span className="text-[10px] font-medium">Search</span>
+          <span className="text-[10px] font-medium md:text-[11px]">Search</span>
         </TabIcon>
       </button>
 
@@ -244,7 +244,7 @@ export function BottomNav() {
         )}
         <TabIcon active={browseActive}>
           <Menu size={20} />
-          <span className="text-[10px] font-medium">Browse</span>
+          <span className="text-[10px] font-medium md:text-[11px]">Browse</span>
         </TabIcon>
       </button>
 
@@ -272,7 +272,7 @@ export function BottomNav() {
                 scale: 0.97,
                 transition: { duration: 0.14, ease: EXPO_IN },
               }}
-              className="material-modal absolute bottom-[calc(100%+10px)] right-0 z-50 w-64 origin-bottom-right rounded-hero p-1.5"
+              className="material-modal absolute bottom-[calc(100%+10px)] right-0 z-50 w-64 origin-bottom-right rounded-hero p-1.5 [@media(pointer:coarse)]:w-72"
             >
               <SheetGroupLabel>Browse</SheetGroupLabel>
               {SHEET_BROWSE.map((item) => (

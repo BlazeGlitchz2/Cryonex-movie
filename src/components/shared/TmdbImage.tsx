@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { IMAGE_RETRY_DELAYS } from "../../services/imageRetry";
 import { tmdbImageUrl } from "../../services/tmdb";
 
-type TmdbSize = "w500" | "w780" | "w1280" | "original";
+type TmdbSize = "w342" | "w500" | "w780" | "w1280" | "original";
 
 const STALL_TIMEOUT_MS = 9000;
 
@@ -81,6 +81,7 @@ function TmdbImageInner({
         !downgraded &&
         !src &&
         path &&
+        size !== "w342" &&
         size !== "w500" &&
         size !== "original"
       ) {
@@ -182,6 +183,7 @@ function TmdbImageInner({
           !downgraded &&
           !src &&
           path &&
+          size !== "w342" &&
           size !== "w500" &&
           size !== "original"
         ) {

@@ -131,7 +131,7 @@ export function ContinueWatchingPage() {
                   onClick={() =>
                     removeFromContinueWatching(entry.id, entry.mediaType)
                   }
-                  className="absolute right-2.5 top-2.5 z-10 grid size-9 max-lg:size-11 place-items-center rounded-full border border-white/30 bg-black/55 text-ink-dim opacity-0 backdrop-blur-sm transition duration-250 ease-in-out hover:border-white hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100"
+                  className="absolute right-2.5 top-2.5 z-10 grid size-9 max-lg:size-11 place-items-center rounded-full border border-white/30 bg-black/55 text-ink-dim opacity-0 backdrop-blur-sm transition duration-250 ease-in-out hover:border-white hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
                   aria-label={`Remove ${entry.title} from continue watching`}
                 >
                   <X size={16} aria-hidden="true" />

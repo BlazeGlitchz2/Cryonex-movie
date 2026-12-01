@@ -55,7 +55,7 @@ import TmdbImage from "../shared/TmdbImage";
 
 const TRAILER_DELAY_MS = 1200;
 const FLOATING_CONTROL =
-  "grid size-10 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-black/60 text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white hover:bg-black/80 max-lg:size-11";
+  "grid size-10 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-black/60 text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white hover:bg-black/80 max-lg:size-11 [@media(pointer:coarse)]:size-11";
 
 const fac = new FastAverageColor();
 
@@ -219,7 +219,7 @@ function EpisodesSection({
             onChange={(event) =>
               setSelectedSeason(Number(event.target.value))
             }
-            className="appearance-none rounded-ctl border border-hairline bg-surface py-1.5 pl-3 pr-8 text-sm text-ink transition-colors duration-250 ease-in-out hover:bg-surface-2 max-lg:min-h-11 max-lg:text-base"
+            className="appearance-none rounded-ctl border border-hairline bg-surface py-1.5 pl-3 pr-8 text-sm text-ink transition-colors duration-250 ease-in-out hover:bg-surface-2 max-lg:min-h-11 max-lg:text-base [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base"
           >
             {seasons.map((season) => (
               <option key={season.id} value={season.seasonNumber}>
@@ -367,8 +367,8 @@ function SimilarCard({
             ? `Remove ${tile.title} from watchlist`
             : `Add ${tile.title} to watchlist`
         }
-        // touch has no hover, so the affordance stays visible below lg
-        className="absolute right-2 top-2 z-10 grid size-10 place-items-center rounded-full border-2 border-white/50 bg-black/60 text-ink opacity-0 backdrop-blur-md transition-[opacity,border-color] duration-250 ease-in-out hover:border-white group-focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-100"
+        // touch has no hover, so the affordance stays visible on coarse pointers
+        className="absolute right-2 top-2 z-10 grid size-10 place-items-center rounded-full border-2 border-white/50 bg-black/60 text-ink opacity-0 backdrop-blur-md transition-[opacity,border-color] duration-250 ease-in-out hover:border-white group-focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
       >
         {inWatchlist ? (
           <Check size={18} aria-hidden="true" />
@@ -715,7 +715,7 @@ function DetailOverlay({
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/75 backdrop-blur-md"
+      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/75 backdrop-blur-md max-lg:flex max-lg:flex-col max-lg:justify-end max-lg:overflow-hidden"
       variants={BACKDROP_FADE}
       initial="initial"
       animate="animate"
@@ -726,7 +726,7 @@ function DetailOverlay({
         }
       }}
     >
-      <div className="relative mx-auto my-[4vh] w-full max-w-[850px] px-4 max-lg:px-2">
+      <div className="relative mx-auto my-[4vh] w-full max-w-[850px] px-4 max-lg:my-0 max-lg:max-w-none max-lg:px-0">
         <AnimatePresence initial={false}>
           {ambientColor && (
             <motion.div
@@ -751,7 +751,7 @@ function DetailOverlay({
           role="dialog"
           aria-modal="true"
           aria-label={details ? details.title : "Title details"}
-          className="material-modal relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[24px] shadow-2xl max-lg:max-h-[92dvh]"
+          className="material-modal relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[24px] shadow-2xl max-lg:h-[96dvh] max-lg:max-h-[96dvh] max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:pb-[env(safe-area-inset-bottom,0px)]"
           variants={dialogVariants(true)}
           initial="initial"
           animate="animate"
@@ -892,7 +892,7 @@ function DetailOverlay({
                           whileTap={{ scale: 0.96 }}
                           transition={SPRING_SNAPPY}
                           onClick={playNow}
-                          className="flex items-center gap-2 rounded-xl bg-white px-5 py-2 text-base font-bold text-black transition-colors duration-250 ease-in-out hover:bg-white/80 max-lg:min-h-11"
+                          className="flex items-center gap-2 rounded-xl bg-white px-5 py-2 text-base font-bold text-black transition-colors duration-250 ease-in-out hover:bg-white/80 max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
                         >
                           <Play size={18} aria-hidden="true" />
                           Play
@@ -929,7 +929,7 @@ function DetailOverlay({
                               ? `Remove ${details.title} from watchlist`
                               : `Add ${details.title} to watchlist`
                           }
-                          className="grid size-10 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-in-out hover:border-white max-lg:size-11"
+                          className="grid size-10 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-in-out hover:border-white max-lg:size-11 [@media(pointer:coarse)]:size-11"
                         >
                           {inWatchlist ? (
                             <Check size={20} aria-hidden="true" />
@@ -955,7 +955,7 @@ function DetailOverlay({
                               }));
                             }}
                             aria-label="Replay trailer"
-                            className="flex items-center gap-2 rounded-xl border border-white/15 bg-black/60 px-4 py-2 text-sm font-semibold text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white/30 hover:bg-black/80 max-lg:min-h-11"
+                            className="flex items-center gap-2 rounded-xl border border-white/15 bg-black/60 px-4 py-2 text-sm font-semibold text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white/30 hover:bg-black/80 max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
                           >
                             <RotateCcw size={16} aria-hidden="true" />
                             Replay trailer

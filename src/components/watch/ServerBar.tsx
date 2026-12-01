@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, Maximize2, Minimize2, Moon, Sun } from "lucide-react";
+import {
+  ArrowLeft,
+  Maximize2,
+  Minimize2,
+  Moon,
+  RotateCcw,
+  Sun,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { SPRING_SNAPPY } from "../../services/motion";
 import { ServerDropdown } from "../shared/ServerDropdown";
@@ -12,6 +19,7 @@ interface ServerBarProps {
   onToggleCinemaDim: () => void;
   wideTheater: boolean;
   onToggleWideTheater: () => void;
+  onReloadStream?: () => void;
   extra?: ReactNode;
 }
 
@@ -22,16 +30,17 @@ export default function ServerBar({
   onToggleCinemaDim,
   wideTheater,
   onToggleWideTheater,
+  onReloadStream,
   extra,
 }: ServerBarProps) {
   return (
-    <div className="material-dock relative flex min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-hero px-3 py-2">
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+    <div className="material-dock relative flex min-w-0 max-w-full flex-wrap items-center justify-between gap-x-2.5 gap-y-2 rounded-hero px-3 py-2">
+      <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
         <Link
           to="/"
           aria-label="Back to browse"
           title="Back to browse"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-[250ms] ease-smooth hover:border-white max-lg:size-11"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-[250ms] ease-smooth hover:border-white [@media(pointer:coarse)]:size-11"
         >
           <ArrowLeft size={19} aria-hidden="true" />
         </Link>
@@ -60,7 +69,7 @@ export default function ServerBar({
           aria-label="Cinema dim"
           title={cinemaDim ? "Turn cinema dim off" : "Turn cinema dim on"}
           whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
-          className={`flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-[250ms] ease-smooth max-lg:min-h-11 ${
+          className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-[250ms] ease-smooth [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:px-3.5 ${
             cinemaDim
               ? "border-white/30 bg-white/[0.14] text-ink"
               : "border-hairline bg-white/[0.06] text-ink-dim hover:border-white/20 hover:bg-white/[0.1] hover:text-ink"
@@ -74,6 +83,19 @@ export default function ServerBar({
           <span className="hidden sm:inline">Cinema Dim</span>
         </motion.button>
 
+        {onReloadStream && (
+          <motion.button
+            type="button"
+            onClick={onReloadStream}
+            aria-label="Reload stream"
+            title="Reload stream"
+            whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-hairline bg-white/[0.06] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.1] hover:text-ink [@media(pointer:coarse)]:size-11"
+          >
+            <RotateCcw size={15} aria-hidden="true" />
+          </motion.button>
+        )}
+
         <motion.button
           type="button"
           onClick={onToggleWideTheater}
@@ -83,7 +105,7 @@ export default function ServerBar({
           }
           title={wideTheater ? "Standard theater width" : "Wide theater width"}
           whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
-          className={`hidden size-9 place-items-center rounded-full border transition-colors duration-[250ms] ease-smooth md:grid ${
+          className={`hidden size-9 shrink-0 place-items-center rounded-full border transition-colors duration-[250ms] ease-smooth md:grid [@media(pointer:coarse)]:size-11 ${
             wideTheater
               ? "border-white/30 bg-white/[0.14] text-ink"
               : "border-hairline bg-white/[0.06] text-ink-dim hover:border-white/20 hover:bg-white/[0.1] hover:text-ink"

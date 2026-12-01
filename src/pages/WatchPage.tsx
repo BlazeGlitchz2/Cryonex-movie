@@ -26,6 +26,9 @@ import ServerBar from "../components/watch/ServerBar";
 import TheaterPlayer from "../components/watch/TheaterPlayer";
 import EpisodeList from "../components/watch/EpisodeList";
 import CastScroller from "../components/watch/CastScroller";
+import { recordRecentServer } from "../services/recentServers";
+import { orderByPrimary } from "../services/serverOrder";
+import { useServerPreconnect } from "../hooks/useServerPreconnect";
 import { EXPO_OUT, SPRING_SNAPPY } from "../services/motion";
 import { useAverageColor } from "../components/watch/useAverageColor";
 
@@ -83,6 +86,9 @@ export default function WatchPage() {
   const setSourcesOpen = useUIStore((state) => state.setSourcesOpen);
 
   const [wideTheater, setWideTheater] = useState(false);
+  const [playerReload, setPlayerReload] = useState(0);
+
+  useServerPreconnect(providers);
 
   const resumeEntry = useMemo(
     () =>
@@ -136,6 +142,7 @@ export default function WatchPage() {
   }, [details, id, mediaType, season, episode, recordWatch]);
 
   const enabledProviders = providers.filter((provider) => provider.enabled);
+  const orderedProviders = orderByPrimary(enabledProviders);
   const activeProvider =
     enabledProviders.find((provider) => provider.id === activeProviderId) ??
     enabledProviders[0];
@@ -145,14 +152,15 @@ export default function WatchPage() {
     : "";
 
   const cycleNextServer = () => {
-    if (enabledProviders.length < 2 || !activeProvider) {
+    if (orderedProviders.length < 2 || !activeProvider) {
       return;
     }
-    const index = enabledProviders.findIndex(
+    const index = orderedProviders.findIndex(
       (provider) => provider.id === activeProvider.id,
     );
-    const next = enabledProviders[(index + 1) % enabledProviders.length];
+    const next = orderedProviders[(index + 1) % orderedProviders.length];
     setActiveProvider(next.id);
+    recordRecentServer(next.id);
   };
 
   const ambientSource = details?.backdropPath ?? details?.posterPath ?? null;
@@ -224,7 +232,7 @@ export default function WatchPage() {
         </p>
         <Link
           to="/"
-          className="mt-2 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas"
+          className="mt-2 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(pointer:coarse)]:min-h-11"
         >
           Go home
         </Link>
@@ -252,7 +260,7 @@ export default function WatchPage() {
 
   return (
     <div
-      className={`relative mx-auto px-8 pb-16 transition-[max-width] duration-350 ease-smooth max-lg:px-4 ${
+      className={`relative mx-auto px-8 pb-16 transition-[max-width] duration-350 ease-smooth max-lg:px-5 ${
         wideTheater ? "max-w-[1600px]" : "max-w-7xl"
       }`}
     >
@@ -262,7 +270,7 @@ export default function WatchPage() {
           initial={{ opacity: 0, scale: 1.04 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.65, ease: EXPO_OUT }}
-          className="pointer-events-none absolute -inset-x-8 top-0 -z-10 h-[420px] overflow-hidden max-lg:-inset-x-4"
+          className="pointer-events-none absolute -inset-x-8 top-0 -z-10 h-[420px] overflow-hidden max-lg:-inset-x-5"
         >
           <TmdbImage
             path={backdropPath}
@@ -279,6 +287,7 @@ export default function WatchPage() {
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.38, ease: EXPO_OUT, delay: 0.03 }}
+        className="[@media(pointer:coarse)]:sticky [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:z-30"
       >
         <ServerBar
           title={details?.title || null}
@@ -287,6 +296,7 @@ export default function WatchPage() {
           onToggleCinemaDim={toggleCinemaDim}
           wideTheater={wideTheater}
           onToggleWideTheater={() => setWideTheater((wide) => !wide)}
+          onReloadStream={() => setPlayerReload((value) => value + 1)}
           extra={
             nextTarget ? (
               <motion.button
@@ -295,7 +305,7 @@ export default function WatchPage() {
                 onClick={() =>
                   navigateEpisode(nextTarget.season, nextTarget.episode)
                 }
-                className="flex min-h-9 items-center gap-1.5 rounded-full border border-hairline bg-white/10 px-4 text-xs font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:bg-white/20 max-lg:min-h-11"
+                className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-white/10 px-4 text-xs font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:bg-white/20 [@media(pointer:coarse)]:min-h-11"
               >
                 <SkipForward size={15} aria-hidden="true" />
                 Next Episode
@@ -305,19 +315,65 @@ export default function WatchPage() {
         />
       </motion.div>
 
+      {orderedProviders.length > 1 && (
+        <div className="mt-2 flex items-center gap-2">
+          <span className="shrink-0 pl-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-dim">
+            Servers
+          </span>
+          <div
+            role="group"
+            aria-label="Quick switch server"
+            className="flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {orderedProviders.map((provider) => {
+              const selected = provider.id === activeProvider?.id;
+              return (
+                <button
+                  key={provider.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setActiveProvider(provider.id);
+                    recordRecentServer(provider.id);
+                  }}
+                  className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors duration-[250ms] ease-smooth [@media(pointer:coarse)]:min-h-11 ${
+                    selected
+                      ? "border-emerald/55 bg-emerald/[0.1] text-ink"
+                      : "border-hairline bg-white/[0.04] text-ink-dim hover:border-white/20 hover:text-ink"
+                  }`}
+                >
+                  {selected && (
+                    <Check
+                      size={13}
+                      aria-hidden="true"
+                      className="shrink-0 text-emerald"
+                    />
+                  )}
+                  <span className="max-w-36 truncate">{provider.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="mt-3">
         {activeProvider ? (
           <TheaterPlayer
             src={playerSrc}
             frameTitle={frameTitle}
             providerName={activeProvider.name}
-            alternates={enabledProviders
+            reloadSignal={playerReload}
+            alternates={orderedProviders
               .filter((provider) => provider.id !== activeProvider.id)
               .slice(0, 4)
               .map((provider) => ({ id: provider.id, name: provider.name }))}
-            onSelectAlternate={setActiveProvider}
+            onSelectAlternate={(id) => {
+              setActiveProvider(id);
+              recordRecentServer(id);
+            }}
             onNextServer={
-              enabledProviders.length > 1 ? cycleNextServer : undefined
+              orderedProviders.length > 1 ? cycleNextServer : undefined
             }
             ambientColor={ambientColor}
             dimmed={cinemaDim}
@@ -336,7 +392,7 @@ export default function WatchPage() {
             <button
               type="button"
               onClick={() => setSourcesOpen(true)}
-              className="mt-1 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas"
+              className="mt-1 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(pointer:coarse)]:min-h-11"
             >
               Open sources
             </button>
@@ -382,7 +438,7 @@ export default function WatchPage() {
             <button
               type="button"
               onClick={() => detailsQuery.refetch()}
-              className="mt-4 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas"
+              className="mt-4 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(pointer:coarse)]:min-h-11"
             >
               Try again
             </button>
@@ -473,7 +529,7 @@ export default function WatchPage() {
                     tabIndex={selected ? 0 : -1}
                     onClick={() => setActiveTab(tab)}
                     onKeyDown={(event) => onTabKeyDown(event, index)}
-                    className="relative rounded-ctl px-3.5 py-1.5 text-sm transition-colors duration-[250ms] ease-in-out"
+                    className="relative rounded-ctl px-3.5 py-1.5 text-sm transition-colors duration-[250ms] ease-in-out [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:px-4"
                   >
                     {selected && (
                       <motion.span

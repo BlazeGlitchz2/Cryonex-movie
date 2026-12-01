@@ -158,11 +158,11 @@ export function MediaRow({
     return (
       <section>
         <RowHeader title={title} actionTo={actionTo} />
-        <div className="mt-4 flex gap-4 overflow-hidden" aria-hidden="true">
+        <div className="mt-4 flex gap-4 overflow-hidden md:gap-5 lg:gap-4" aria-hidden="true">
           {Array.from({ length: 6 }, (_, i) => (
             <div
               key={i}
-              className="shimmer aspect-[2/3] w-[140px] shrink-0 rounded-card border border-hairline lg:w-40"
+              className="shimmer aspect-[2/3] w-[140px] shrink-0 rounded-card border border-hairline sm:w-[152px] md:w-[164px] lg:w-40"
             />
           ))}
         </div>
@@ -191,7 +191,7 @@ export function MediaRow({
           ref={scrollerRef}
           // py-10 -my-10: dwell expansions need vertical breathing room inside
           // the scroll box while the outer rhythm stays net zero
-          className="flex snap-x gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain py-10 -my-10 [transform:translateZ(0)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex snap-x gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain py-10 -my-10 [transform:translateZ(0)] [scrollbar-width:none] md:gap-5 lg:gap-4 [&::-webkit-scrollbar]:hidden"
         >
           {items.map((item, index) => (
             <DwellSlot key={`${item.mediaType}-${item.id}`} index={index} onDwell={onDwell}>
@@ -218,7 +218,7 @@ export function MediaRow({
                 >
                   <MediaCard
                     item={item}
-                    className="w-[140px] shrink-0 lg:w-40"
+                    className="w-[140px] shrink-0 sm:w-[152px] md:w-[164px] lg:w-40"
                   />
                 </motion.div>
               </motion.div>
@@ -254,7 +254,7 @@ export function MediaRow({
                 transition: SPRING_SNAPPY,
               }}
               onClick={() => scrollToCard(-1)}
-              className="touch-hide material-dock absolute -left-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15"
+              className="touch-hide material-dock absolute -left-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
               aria-label={`Scroll ${title} backward`}
             >
               <ChevronLeft size={18} aria-hidden="true" />
@@ -278,7 +278,7 @@ export function MediaRow({
                 transition: SPRING_SNAPPY,
               }}
               onClick={() => scrollToCard(1)}
-              className="touch-hide material-dock absolute -right-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15"
+              className="touch-hide material-dock absolute -right-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
               aria-label={`Scroll ${title} forward`}
             >
               <ChevronRight size={18} aria-hidden="true" />

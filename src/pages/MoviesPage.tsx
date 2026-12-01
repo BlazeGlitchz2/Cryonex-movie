@@ -17,7 +17,7 @@ import {
 import type { Genre } from "../types/media";
 
 const chipClass = (active: boolean) =>
-  `shrink-0 rounded-ctl border px-3.5 py-1.5 text-sm transition-[color,background-color,border-color,transform] duration-250 ease-in-out active:scale-[0.96] max-lg:min-h-11 ${
+  `shrink-0 rounded-ctl border px-3.5 py-1.5 text-sm transition-[color,background-color,border-color,transform] duration-250 ease-in-out active:scale-[0.96] max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11 ${
     active
       ? "border-transparent bg-accent font-medium text-canvas"
       : "border-hairline bg-surface text-ink-dim hover:border-white/15 hover:text-ink"
@@ -118,7 +118,7 @@ function GenreChips({
           type="button"
           onClick={() => scrollChips(-1)}
           aria-label="Scroll genres backward"
-          className="touch-hide material-dock absolute -left-2 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink transition-colors duration-250 hover:bg-white/15"
+          className="touch-hide material-dock absolute -left-2 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink transition-colors duration-250 hover:bg-white/15 [@media(pointer:coarse)]:size-11"
         >
           <ChevronLeft size={16} aria-hidden="true" />
         </button>
@@ -128,7 +128,7 @@ function GenreChips({
           type="button"
           onClick={() => scrollChips(1)}
           aria-label="Scroll genres forward"
-          className="touch-hide material-dock absolute -right-2 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink transition-colors duration-250 hover:bg-white/15"
+          className="touch-hide material-dock absolute -right-2 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink transition-colors duration-250 hover:bg-white/15 [@media(pointer:coarse)]:size-11"
         >
           <ChevronRight size={16} aria-hidden="true" />
         </button>
@@ -185,7 +185,7 @@ export function MoviesPage() {
             <button
               type="button"
               onClick={() => setGenreId(null)}
-              className="inline-flex items-center gap-1.5 rounded-ctl border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-dim transition-colors duration-250 hover:border-white/20 hover:text-ink max-lg:min-h-11"
+              className="inline-flex items-center gap-1.5 rounded-ctl border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-dim transition-colors duration-250 hover:border-white/20 hover:text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
             >
               <X size={13} aria-hidden="true" />
               Clear
@@ -196,7 +196,7 @@ export function MoviesPage() {
       {genres.isPending && (
         <div className="mt-4 flex gap-2 overflow-hidden pb-1" aria-hidden="true">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="shimmer h-9 w-20 shrink-0 rounded-ctl max-lg:h-11" />
+            <div key={i} className="shimmer h-9 w-20 shrink-0 rounded-ctl max-lg:h-11 [@media(pointer:coarse)]:h-11" />
           ))}
         </div>
       )}

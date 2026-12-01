@@ -26,6 +26,7 @@ interface TheaterPlayerProps {
   // default true: sandbox keeps popups, top-level redirects and modal ad
   // traps blocked. Per-provider opt-out for sources that refuse to play.
   sandboxed: boolean;
+  reloadSignal?: number;
 }
 
 const SANDBOX_FLAGS =
@@ -46,9 +47,10 @@ export default function TheaterPlayer({
   ambientColor,
   dimmed,
   sandboxed,
+  reloadSignal = 0,
 }: TheaterPlayerProps) {
   const [reloadNonce, setReloadNonce] = useState(0);
-  const frameKey = `${src}::${reloadNonce}`;
+  const frameKey = `${src}::${reloadNonce}::${reloadSignal}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [slowKey, setSlowKey] = useState<string | null>(null);
 
@@ -102,6 +104,7 @@ export default function TheaterPlayer({
               title={frameTitle}
               referrerPolicy="no-referrer"
               allowFullScreen
+              loading="eager"
               sandbox={sandboxed ? SANDBOX_FLAGS : undefined}
               allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
               onLoad={() => setLoadedKey(frameKey)}
@@ -117,7 +120,7 @@ export default function TheaterPlayer({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: { duration: 0.22, ease: EXPO_OUT } }}
               exit={{ opacity: 0, transition: { duration: 0.16, ease: EXPO_IN } }}
-              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-canvas/90 px-6 text-center"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-canvas px-6 text-center"
             >
               <div className="shimmer absolute inset-0" aria-hidden="true" />
               <Film
@@ -144,7 +147,7 @@ export default function TheaterPlayer({
                     type="button"
                     whileTap={{ scale: 0.95, transition: SPRING_SNAPPY }}
                     onClick={onNextServer}
-                    className="flex min-h-10 items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:bg-white/20 max-lg:min-h-11"
+                    className="flex min-h-10 items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:bg-white/20 [@media(pointer:coarse)]:min-h-11"
                   >
                     <RefreshCw size={14} aria-hidden="true" />
                     Try next server
@@ -154,7 +157,7 @@ export default function TheaterPlayer({
                   type="button"
                   whileTap={{ scale: 0.95, transition: SPRING_SNAPPY }}
                   onClick={() => setReloadNonce((n) => n + 1)}
-                  className="flex min-h-10 items-center gap-2 rounded-full border border-hairline bg-white/5 px-4 py-2 text-sm font-medium text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/15 hover:text-ink max-lg:min-h-11"
+                  className="flex min-h-10 items-center gap-2 rounded-full border border-hairline bg-white/5 px-4 py-2 text-sm font-medium text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/15 hover:text-ink [@media(pointer:coarse)]:min-h-11"
                 >
                   <RotateCcw size={14} aria-hidden="true" />
                   Reload frame
@@ -175,7 +178,7 @@ export default function TheaterPlayer({
                           type="button"
                           whileTap={{ scale: 0.95, transition: SPRING_SNAPPY }}
                           onClick={() => onSelectAlternate(alternate.id)}
-                          className="min-h-10 rounded-full border border-hairline bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:bg-white/15 max-lg:min-h-11"
+                          className="min-h-10 rounded-full border border-hairline bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:bg-white/15 [@media(pointer:coarse)]:min-h-11"
                         >
                           {alternate.name}
                         </motion.button>

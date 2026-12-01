@@ -64,7 +64,7 @@ export default function CastScroller({ cast }: { cast: CastMember[] }) {
             transition={{ duration: 0.22, ease: EXPO_OUT }}
             onClick={() => scrollByPage(-1)}
             aria-label="Scroll cast left"
-            className="absolute left-0 top-8 z-10 hidden size-9 place-items-center rounded-full border border-white/25 bg-surface/90 text-ink backdrop-blur-md transition-colors duration-[250ms] ease-smooth hover:border-white/60 lg:grid"
+            className="absolute left-0 top-8 z-10 hidden size-9 place-items-center rounded-full border border-white/25 [@media(pointer:coarse)]:size-11 bg-surface/90 text-ink backdrop-blur-md transition-colors duration-[250ms] ease-smooth hover:border-white/60 lg:grid"
           >
             <ChevronLeft size={16} aria-hidden="true" />
           </motion.button>
@@ -136,7 +136,7 @@ export default function CastScroller({ cast }: { cast: CastMember[] }) {
             transition={{ duration: 0.22, ease: EXPO_OUT }}
             onClick={() => scrollByPage(1)}
             aria-label="Scroll cast right"
-            className="absolute right-0 top-8 z-10 hidden size-9 place-items-center rounded-full border border-white/25 bg-surface/90 text-ink backdrop-blur-md transition-colors duration-[250ms] ease-smooth hover:border-white/60 lg:grid"
+            className="absolute right-0 top-8 z-10 hidden size-9 place-items-center rounded-full border border-white/25 [@media(pointer:coarse)]:size-11 bg-surface/90 text-ink backdrop-blur-md transition-colors duration-[250ms] ease-smooth hover:border-white/60 lg:grid"
           >
             <ChevronRight size={16} aria-hidden="true" />
           </motion.button>

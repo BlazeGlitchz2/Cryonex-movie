@@ -82,7 +82,7 @@ API key: `import.meta.env.VITE_TMDB_API_KEY`. If the key is missing or a
 request fails, throw a typed `TmdbError` with a human message; the UI shows
 error states, never swallows.
 
-- `tmdbImageUrl(path: string, size: "w500" | "w780" | "w1280" | "original"): string`
+- `tmdbImageUrl(path: string, size: "w342" | "w500" | "w780" | "w1280" | "original"): string`
 - `fetchTrendingAll(): Promise<MediaItem[]>`
 - `fetchPopularMovies(): Promise<MediaItem[]>`
 - `fetchTopRatedMovies(): Promise<MediaItem[]>`
@@ -131,26 +131,27 @@ State and actions:
   `recordWatch(entry: Omit<ContinueWatchingEntry, "lastWatchedAt">)`
   (upserts by id + mediaType, tv keeps latest season/episode),
   `removeFromContinueWatching(id: number, mediaType: MediaType)`
-- `providers: StreamProvider[]`, pre-seeded with sixteen enabled entries
-  (Vidzee, Peachify, Vidora, VidRift, YTHD, VidSrc, VidLink, VidSrc.net,
-  2Embed, VidFast, then backups VidSrc.me, VidPrime, VixSrc, VidRock,
-  MultiEmbed, 2Embed VCR), ordered by curl timing. See `DEFAULT_PROVIDERS` in
-  `src/store/useAppStore.ts` for exact templates, which are the source of
-  truth. New hosts flow into the native iframe allowlist automatically via
+- `providers: StreamProvider[]`, pre-seeded with the owner's primary pair
+  first (VidRift, Mapple), then the verified providers ordered by curl
+  timing. `PRIMARY_PROVIDER_IDS` pins the pair in the watch switch strip,
+  the dropdown Primary row and every cycle order. See `DEFAULT_PROVIDERS`
+  in `src/store/useAppStore.ts` for exact templates, which are the source
+  of truth. New hosts flow into the native iframe allowlist automatically via
   `syncEmbedHosts` in `src/services/embedHosts.ts`, no other file changes.
   `addProvider(p: StreamProvider)`,
   `updateProvider(id: string, patch: Partial<StreamProvider>)`,
   `removeProvider(id: string)`,
   `toggleProviderEnabled(id: string)`,
   `moveProvider(id: string, direction: -1 | 1)`
-- `activeProviderId: string` (defaults to first enabled),
-  `setActiveProvider(id: string)`
+- `activeProviderId: string` (defaults to VidRift, falls back to first
+  enabled), `setActiveProvider(id: string)`
 - `cinemaDim: boolean` (not persisted), `toggleCinemaDim()`
 
-  Videasy is dead (DNS) and must not be re-added. The sixteen verified
-  providers above are the complete set (R-17 honesty decision, see
-  DESIGN.md). Bump the store `version` whenever DEFAULT_PROVIDERS grows,
-  so existing persisted records merge the new entries through `migrate`.
+  Videasy is dead (DNS) and must not be re-added. Bump the store
+  `version` whenever DEFAULT_PROVIDERS grows, so existing persisted
+  records merge the new entries through `migrate`. Version 7 pins the
+  primary pair to the front for existing profiles and moves the old
+  Vidzee default to VidRift.
   Store version 5 also backfills `sandboxBypass: boolean` (default
   false) on every stored provider. `sandboxBypass` opts one source out
   of the theater iframe sandbox; WatchPage passes it to TheaterPlayer,
@@ -195,7 +196,8 @@ appearance. "custom" accepts stills (downscaled 1600px data URL) and
 animated art (video/GIF up to 40 MB as an IndexedDB Blob via
 `src/services/wallpaperStore.ts`, metadata JSON in the key; the
 backdrop refreshes on storage events). `compatibilityMode: boolean`
-(default false): App.tsx invokes `set_adblock` with
+(default true, version 6 migrate turns it on once): App.tsx invokes
+`set_adblock` with
 `!compatibilityMode` AND `set_compat_mode` with the flag. In Rust the
 flag relaxes the `on_navigation` host allowlist to any http(s) host,
 because some sources chain their real player through nested iframes

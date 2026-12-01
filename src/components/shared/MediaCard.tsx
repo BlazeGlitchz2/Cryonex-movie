@@ -4,7 +4,9 @@ import type { Variants } from "framer-motion";
 import { Check, Info, Play, Plus, Star } from "lucide-react";
 import {
   createContext,
+  memo,
   useContext,
+  useMemo,
   useEffect,
   useRef,
   useState,
@@ -42,8 +44,10 @@ export function DwellSlot({
   onDwell,
   children,
 }: DwellSlotValue & { children: ReactNode }) {
+  // stable value keeps memoized cards from re-rendering when a sibling dwells
+  const value = useMemo(() => ({ index, onDwell }), [index, onDwell]);
   return (
-    <DwellSlotContext.Provider value={{ index, onDwell }}>
+    <DwellSlotContext.Provider value={value}>
       {children}
     </DwellSlotContext.Provider>
   );
@@ -100,7 +104,7 @@ interface MediaCardProps {
   className?: string;
 }
 
-export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps) {
+function MediaCardComponent({ item, className = "w-40 shrink-0" }: MediaCardProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const openDetail = useUIStore((state) => state.openDetail);
@@ -133,6 +137,8 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
   const dwellSlot = useContext(DwellSlotContext);
   const dwellTimer = useRef<number | null>(null);
   const panelOpen = hovered || focused;
+  // touch stays on the 342px poster; hover devices keep the larger art for the dwell expand
+  const posterSize = hoverPointer ? "w500" : "w342";
 
   const preloadDetails = () => {
     void queryClient.prefetchQuery({
@@ -176,6 +182,17 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
       {item.title}
     </p>
   );
+
+  const watchlistEntry = {
+    id: item.id,
+    mediaType: item.mediaType,
+    title: item.title,
+    overview: item.overview,
+    posterPath: item.posterPath,
+    backdropPath: item.backdropPath,
+    voteAverage: item.voteAverage,
+    releaseYear: item.releaseYear,
+  };
 
   return (
     <motion.article
@@ -224,13 +241,14 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
       <button
         type="button"
         onClick={() => openDetail({ id: item.id, mediaType: item.mediaType })}
+        onPointerDown={preloadDetails}
         aria-label={`Open details for ${item.title}`}
         className="material-card hairline-hover relative block w-full overflow-hidden rounded-card"
       >
         {item.posterPath ? (
           <TmdbImage
             path={item.posterPath}
-            size="w500"
+            size={posterSize}
             alt=""
             width={500}
             height={750}
@@ -249,6 +267,49 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
         />
       </button>
 
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end gap-2 rounded-b-card bg-gradient-to-t from-[#0d0d0c]/95 via-[#0d0d0c]/40 to-transparent p-2 pt-10 [@media(hover:hover)]:hidden">
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          transition={SPRING_SNAPPY}
+          onClick={() => navigate(watchPath)}
+          aria-label={`Play ${item.title}`}
+          className="pointer-events-auto grid size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80"
+        >
+          <Play size={17} className="translate-x-[1px] fill-current" aria-hidden="true" />
+        </motion.button>
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          transition={SPRING_SNAPPY}
+          onClick={() => toggleWatchlist(watchlistEntry)}
+          aria-pressed={inWatchlist}
+          aria-label={
+            inWatchlist
+              ? `Remove ${item.title} from watchlist`
+              : `Add ${item.title} to watchlist`
+          }
+          className="pointer-events-auto grid size-11 place-items-center rounded-full border-2 border-white/50 bg-white/10 text-ink transition-colors duration-250 ease-in-out hover:border-white"
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={inWatchlist ? "in" : "out"}
+              variants={watchlistPop}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="grid place-items-center"
+            >
+              {inWatchlist ? (
+                <Check size={18} aria-hidden="true" />
+              ) : (
+                <Plus size={18} aria-hidden="true" />
+              )}
+            </motion.span>
+          </AnimatePresence>
+        </motion.button>
+      </div>
+
       <motion.div
         variants={{
           rest: { opacity: 0, y: 4 },
@@ -263,7 +324,7 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
         }}
         initial="rest"
         animate={panelOpen ? "open" : "rest"}
-        className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between rounded-card bg-gradient-to-t from-[#0d0d0c]/95 via-[#0d0d0c]/55 to-black/20 p-3"
+        className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between rounded-card bg-gradient-to-t from-[#0d0d0c]/95 via-[#0d0d0c]/55 to-black/20 p-3 [@media(hover:none)]:hidden"
       >
         <div className="flex justify-end">
           <motion.button
@@ -272,7 +333,7 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
             transition={SPRING_SNAPPY}
             onClick={() => openDetail({ id: item.id, mediaType: item.mediaType })}
             aria-label={`Details for ${item.title}`}
-            className="pointer-events-none grid size-8 max-lg:size-11 place-items-center rounded-full border border-white/25 bg-black/55 text-white/85 backdrop-blur-sm transition-colors duration-250 hover:border-white hover:text-white group-hover:pointer-events-auto group-focus-within:pointer-events-auto"
+            className="pointer-events-none grid size-8 max-lg:size-11 place-items-center rounded-full border border-white/25 bg-black/55 text-white/85 backdrop-blur-sm transition-colors duration-250 hover:border-white hover:text-white group-hover:pointer-events-auto group-focus-within:pointer-events-auto [@media(pointer:coarse)]:size-11"
           >
             <Info size={14} aria-hidden="true" />
           </motion.button>
@@ -331,7 +392,7 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
               whileTap={{ scale: 0.94 }}
               transition={SPRING_SNAPPY}
               onClick={() => navigate(watchPath)}
-              className="grid size-9 max-lg:size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80"
+              className="grid size-9 max-lg:size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80 [@media(pointer:coarse)]:size-11"
               aria-label={`Play ${item.title}`}
             >
               <Play size={16} className="translate-x-[1px] fill-current" aria-hidden="true" />
@@ -340,19 +401,9 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
               type="button"
               whileTap={{ scale: 0.94 }}
               transition={SPRING_SNAPPY}
-              onClick={() =>
-                toggleWatchlist({
-                  id: item.id,
-                  mediaType: item.mediaType,
-                  title: item.title,
-                  overview: item.overview,
-                  posterPath: item.posterPath,
-                  backdropPath: item.backdropPath,
-                  voteAverage: item.voteAverage,
-                  releaseYear: item.releaseYear,
-                })
-              }
-              className="grid size-9 max-lg:size-11 place-items-center rounded-full border-2 border-white/50 bg-white/10 text-ink transition-colors duration-250 ease-in-out hover:border-white"
+              onClick={() => toggleWatchlist(watchlistEntry)}
+              aria-pressed={inWatchlist}
+              className="grid size-9 max-lg:size-11 place-items-center rounded-full border-2 border-white/50 bg-white/10 text-ink transition-colors duration-250 ease-in-out hover:border-white [@media(pointer:coarse)]:size-11"
               aria-label={
                 inWatchlist
                   ? `Remove ${item.title} from watchlist`
@@ -382,5 +433,7 @@ export function MediaCard({ item, className = "w-40 shrink-0" }: MediaCardProps)
     </motion.article>
   );
 }
+
+export const MediaCard = memo(MediaCardComponent);
 
 export default MediaCard;

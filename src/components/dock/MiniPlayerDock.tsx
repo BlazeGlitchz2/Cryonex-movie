@@ -20,14 +20,16 @@ import {
   fetchMediaDetails,
   fetchSeasonEpisodes,
 } from "../../services/tmdb";
+import { recordRecentServer } from "../../services/recentServers";
+import { orderByPrimary } from "../../services/serverOrder";
 import { useAppStore } from "../../store/useAppStore";
 import { buildWatchPath } from "../shared/MediaCard";
 import { standardQueryOptions } from "../shared/MediaRow";
 import TmdbImage from "../shared/TmdbImage";
 
-// dock transport keeps 44px touch targets below lg; desktop sizes unchanged
+// dock transport keeps 44px touch targets on coarse pointers; desktop sizes unchanged
 const CIRCLE_BTN =
-  "grid size-10 max-lg:size-11 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-smooth hover:border-white disabled:cursor-not-allowed disabled:border-white/20 disabled:opacity-40";
+  "grid size-10 [@media(pointer:coarse)]:size-11 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-smooth hover:border-white disabled:cursor-not-allowed disabled:border-white/20 disabled:opacity-40";
 
 // secondary transport (episode steps, server cycle, theater) collapses at
 // rest and opens on hover or keyboard focus; touch keeps it open
@@ -96,17 +98,19 @@ export function MiniPlayerDock() {
   })();
 
   const enabledProviders = providers.filter((provider) => provider.enabled);
+  const orderedProviders = orderByPrimary(enabledProviders);
   const activeProvider =
     enabledProviders.find((provider) => provider.id === activeProviderId) ??
     enabledProviders[0];
 
   const cycleServer = () => {
-    if (enabledProviders.length === 0) return;
-    const index = enabledProviders.findIndex(
+    if (orderedProviders.length === 0) return;
+    const index = orderedProviders.findIndex(
       (provider) => provider.id === activeProviderId,
     );
-    const next = enabledProviders[(index + 1) % enabledProviders.length];
+    const next = orderedProviders[(index + 1) % orderedProviders.length];
     setActiveProvider(next.id);
+    recordRecentServer(next.id);
   };
 
   // the theater page is the full experience, the dock never floats over it
@@ -137,7 +141,7 @@ export function MiniPlayerDock() {
             y: -3,
             transition: SPRING_CARD,
           }}
-          className="material-dock group/dock fixed left-1/2 z-40 flex w-max -translate-x-1/2 items-center gap-3 rounded-hero px-5 py-2.5 dock-bottom max-lg:gap-2 max-lg:px-3 max-lg:max-w-[calc(100vw-2rem)] max-lg:dock-bottom-raised lg:max-w-3xl"
+          className="material-dock group/dock fixed left-1/2 z-40 flex w-max -translate-x-1/2 items-center gap-3 rounded-hero px-5 py-2.5 dock-bottom max-lg:gap-2 max-lg:px-3 max-lg:max-w-[calc(100vw-2rem)] max-lg:dock-bottom-raised md:max-w-2xl lg:max-w-3xl"
         >
           {/* hairline catch-light along the dock rim, not a glow */}
           <span
@@ -178,12 +182,16 @@ export function MiniPlayerDock() {
             <p className="truncate text-sm font-semibold text-ink">
               {entry.title}
             </p>
-            <p className="flex items-baseline gap-1.5 truncate text-xs text-ink-dim">
-              <span>
+            <p className="flex min-w-0 items-baseline gap-1.5 text-xs text-ink-dim">
+              <span className="shrink-0">
                 {isTv && season !== null && episode !== null
                   ? `S${season} E${episode}`
                   : "Movie"}
-                {" · "}
+              </span>
+              <span aria-hidden="true" className="shrink-0">
+                ·
+              </span>
+              <span className="min-w-0 truncate">
                 {activeProvider ? activeProvider.name : "No server"}
               </span>
               {activeProvider && (
@@ -283,7 +291,7 @@ export function MiniPlayerDock() {
             onClick={() => setDismissedAt(lastWatchedAt)}
             aria-label="Hide mini player"
             title="Hide mini player"
-            className={`${CIRCLE_BTN} lg:size-9 border`}
+            className={`${CIRCLE_BTN} lg:[@media(pointer:fine)]:size-9 border`}
           >
             <X size={16} aria-hidden="true" />
           </motion.button>
@@ -309,7 +317,7 @@ export function MiniPlayerDock() {
                   ? `Switch server (current: ${activeProvider?.name ?? "none"})`
                   : "Switch server"
               }
-              className={`${CIRCLE_BTN} lg:size-9 border`}
+              className={`${CIRCLE_BTN} lg:[@media(pointer:fine)]:size-9 border`}
             >
               <RefreshCw size={16} aria-hidden="true" />
             </motion.button>
@@ -330,7 +338,7 @@ export function MiniPlayerDock() {
               }
               aria-label={`Open ${entry.title} in theater`}
               title="Open theater"
-              className={`${CIRCLE_BTN} lg:size-9 max-[419px]:hidden border`}
+              className={`${CIRCLE_BTN} lg:[@media(pointer:fine)]:size-9 max-[419px]:hidden border`}
             >
               <Maximize2 size={16} aria-hidden="true" />
             </motion.button>

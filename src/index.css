@@ -456,3 +456,66 @@ html[data-window-glass="true"] {
   opacity: 0.035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
+
+/*
+  Coarse pointers: 16px form text stops WebKit focus zoom, and the ambient
+  loops freeze so tablets save GPU instead of drifting light behind the shell.
+*/
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  .kenburns,
+  .ambient-blob-a,
+  .ambient-blob-b,
+  .ambient-blob-c,
+  .ambient-ribbon-a,
+  .ambient-ribbon-b,
+  .ambient-beam-a,
+  .ambient-beam-b,
+  .ambient-ember-a,
+  .ambient-ember-b,
+  .ambient-gradient {
+    animation: none;
+  }
+
+  /* iPad Safari pays for large-radius blur on every frame; keep the glass, halve the cost */
+  .material-shell {
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+  }
+
+  .material-dock {
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+  }
+}
+
+/* Solid materials when the OS asks for less transparency (iPadOS 18+) */
+@media (prefers-reduced-transparency: reduce) {
+  .material-shell {
+    background: #161614;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .material-dock {
+    background: #191917;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .material-modal {
+    background: #141413;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

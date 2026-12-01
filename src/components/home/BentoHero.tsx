@@ -310,7 +310,7 @@ function SpotlightCard({
       }}
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}
-      className={`material-card hairline-hover relative ${HERO_HEIGHT} overflow-hidden rounded-hero lg:col-span-8`}
+      className={`material-card hairline-hover relative ${HERO_HEIGHT} overflow-hidden rounded-hero md:col-span-8`}
     >
       <AnimatePresence initial={false}>
         <motion.div
@@ -354,12 +354,16 @@ function SpotlightCard({
         <SpotlightContent key={itemKey} item={active} />
       </AnimatePresence>
       {spots.length > 1 && (
-        <div className="absolute right-4 top-4 z-20 flex items-center gap-1.5 sm:bottom-5 sm:right-5 sm:top-auto">
+        <div
+          className={`absolute right-4 top-4 z-20 flex items-center gap-1.5 ${
+            touchPointer ? "" : "xl:bottom-5 xl:right-5 xl:top-auto"
+          }`}
+        >
           <button
             type="button"
             onClick={() => rotate(-1)}
             aria-label="Previous spotlight title"
-            className="grid size-8 max-lg:size-11 place-items-center rounded-full border border-white/15 bg-black/45 text-white/85 backdrop-blur-md transition-colors duration-250 hover:border-white/35 hover:text-white"
+            className="grid size-8 max-lg:size-11 place-items-center rounded-full border border-white/15 bg-black/45 text-white/85 backdrop-blur-md transition-colors duration-250 hover:border-white/35 hover:text-white [@media(pointer:coarse)]:size-11"
           >
             <ChevronLeft size={16} aria-hidden="true" />
           </button>
@@ -370,7 +374,7 @@ function SpotlightCard({
             aria-label={
               paused ? "Resume spotlight rotation" : "Pause spotlight rotation"
             }
-            className="grid size-8 max-lg:size-11 place-items-center rounded-full border border-white/15 bg-black/45 text-white/85 backdrop-blur-md transition-colors duration-250 hover:border-white/35 hover:text-white"
+            className="grid size-8 max-lg:size-11 place-items-center rounded-full border border-white/15 bg-black/45 text-white/85 backdrop-blur-md transition-colors duration-250 hover:border-white/35 hover:text-white [@media(pointer:coarse)]:size-11"
           >
             {paused ? (
               <Play size={13} className="translate-x-[0.5px] fill-current" aria-hidden="true" />
@@ -388,7 +392,7 @@ function SpotlightCard({
                   onClick={() => onSelect(i)}
                   aria-label={`Show ${spot.title}`}
                   aria-current={activeDot}
-                  className="grid h-8 max-lg:h-11 px-1 place-items-center"
+                  className="grid h-8 max-lg:h-11 px-1 place-items-center [@media(pointer:coarse)]:h-11"
                 >
                   <span
                     aria-hidden="true"
@@ -420,7 +424,7 @@ function SpotlightCard({
             type="button"
             onClick={() => rotate(1)}
             aria-label="Next spotlight title"
-            className="grid size-8 max-lg:size-11 place-items-center rounded-full border border-white/15 bg-black/45 text-white/85 backdrop-blur-md transition-colors duration-250 hover:border-white/35 hover:text-white"
+            className="grid size-8 max-lg:size-11 place-items-center rounded-full border border-white/15 bg-black/45 text-white/85 backdrop-blur-md transition-colors duration-250 hover:border-white/35 hover:text-white [@media(pointer:coarse)]:size-11"
           >
             <ChevronRight size={16} aria-hidden="true" />
           </button>
@@ -444,7 +448,7 @@ function HeroSideCard({ item }: { item: MediaItem }) {
     <motion.article
       variants={sideReveal}
       whileHover={{ y: -3, transition: SPRING_CARD }}
-      className="material-card hairline-hover group relative flex h-[190px] w-[82%] shrink-0 snap-start overflow-hidden rounded-hero sm:w-auto lg:h-full lg:w-auto"
+      className="material-card hairline-hover group relative flex h-[190px] w-[82%] shrink-0 snap-start overflow-hidden rounded-hero sm:w-auto md:h-full"
     >
       {item.backdropPath ? (
         <TmdbImage
@@ -500,7 +504,7 @@ function HeroSideCard({ item }: { item: MediaItem }) {
         transition={SPRING_SNAPPY}
         onClick={() => navigate(buildWatchPath(item.mediaType, item.id))}
         aria-label={`Play ${item.title}`}
-        className="absolute bottom-3.5 right-3.5 z-20 grid size-9 max-lg:size-11 place-items-center rounded-full border border-white/35 bg-black/55 text-white opacity-0 backdrop-blur-sm transition duration-250 hover:border-white hover:bg-white hover:text-black group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100"
+        className="absolute bottom-3.5 right-3.5 z-20 grid size-9 max-lg:size-11 place-items-center rounded-full border border-white/35 bg-black/55 text-white opacity-0 backdrop-blur-sm transition duration-250 hover:border-white hover:bg-white hover:text-black group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
       >
         <Play size={15} className="translate-x-[1px] fill-current" aria-hidden="true" />
       </motion.button>
@@ -510,13 +514,13 @@ function HeroSideCard({ item }: { item: MediaItem }) {
 
 function BentoSkeleton() {
   return (
-    <div className="grid gap-4 lg:grid-cols-12" aria-hidden="true">
-      <div className={`shimmer ${HERO_HEIGHT} rounded-hero lg:col-span-8`} />
-      <div className="flex flex-col gap-3 lg:col-span-4 lg:h-[420px]">
+    <div className="grid gap-4 md:grid-cols-12" aria-hidden="true">
+      <div className={`shimmer ${HERO_HEIGHT} rounded-hero md:col-span-8`} />
+      <div className="flex flex-col gap-3 md:col-span-4 md:h-[440px] lg:h-[420px]">
         <div className="shimmer h-5 w-40 rounded-md" />
-        <div className="grid gap-3 sm:grid-cols-2 lg:flex-1 lg:grid-cols-1 lg:grid-rows-2">
-          <div className="shimmer h-[190px] rounded-hero lg:h-full" />
-          <div className="shimmer h-[190px] rounded-hero lg:h-full" />
+        <div className="grid gap-3 sm:grid-cols-2 md:flex-1 md:grid-cols-1 md:grid-rows-2">
+          <div className="shimmer h-[190px] rounded-hero md:h-full" />
+          <div className="shimmer h-[190px] rounded-hero md:h-full" />
         </div>
       </div>
     </div>
@@ -599,7 +603,7 @@ export function BentoHero({ items, loading, error }: BentoHeroProps) {
         initial="hidden"
         animate="show"
         transition={SPRING_STAGE}
-        className="relative grid gap-4 lg:grid-cols-12"
+        className="relative grid gap-4 md:grid-cols-12"
       >
         <SpotlightCard
           spots={spots}
@@ -611,11 +615,11 @@ export function BentoHero({ items, loading, error }: BentoHeroProps) {
           onSelect={setIndex}
         />
         {sides.length > 0 && (
-          <div className="flex flex-col gap-3 lg:col-span-4 lg:h-[420px]">
+          <div className="flex flex-col gap-3 md:col-span-4 md:h-[440px] lg:h-[420px]">
             <p className="font-display text-sm font-semibold text-ink-dim">
               Up Next in Spotlight
             </p>
-            <div className="flex snap-x gap-3 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:min-h-0 lg:flex-1 lg:grid-cols-1 lg:grid-rows-2">
+            <div className="flex snap-x gap-3 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 md:min-h-0 md:flex-1 md:grid-cols-1 md:grid-rows-2">
               {sides.map((item) => (
                 <HeroSideCard key={`${item.mediaType}-${item.id}`} item={item} />
               ))}

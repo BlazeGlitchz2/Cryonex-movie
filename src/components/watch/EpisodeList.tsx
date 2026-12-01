@@ -95,7 +95,7 @@ export default function EpisodeList({
           <button
             type="button"
             onClick={() => episodesQuery.refetch()}
-            className="mt-3 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas"
+            className="mt-3 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(pointer:coarse)]:min-h-11"
           >
             Try again
           </button>
@@ -137,9 +137,9 @@ export default function EpisodeList({
                   onClick={() =>
                     onNavigate(selectedSeason, episode.episodeNumber)
                   }
-                  className={`group flex w-full gap-3 rounded-card p-2 text-left transition-colors duration-[350ms] ease-in-out ${
+                  className={`group flex min-h-11 w-full gap-3 rounded-card p-2 text-left transition-colors duration-[350ms] ease-in-out ${
                     isCurrent
-                      ? "material-card ring-1 ring-accent"
+                      ? "material-card ring-1 ring-accent [@media(pointer:coarse)]:ring-2"
                       : "material-card hover:border-white/20"
                   }`}
                 >

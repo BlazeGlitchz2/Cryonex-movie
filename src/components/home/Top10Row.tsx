@@ -254,7 +254,7 @@ export function Top10Row({
                 transition: SPRING_SNAPPY,
               }}
               onClick={() => scrollToCard(-1)}
-              className="touch-hide material-dock absolute -left-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15"
+              className="touch-hide material-dock absolute -left-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
               aria-label={`Scroll ${title} backward`}
             >
               <ChevronLeft size={18} aria-hidden="true" />
@@ -278,7 +278,7 @@ export function Top10Row({
                 transition: SPRING_SNAPPY,
               }}
               onClick={() => scrollToCard(1)}
-              className="touch-hide material-dock absolute -right-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15"
+              className="touch-hide material-dock absolute -right-3 top-1/2 z-20 grid h-10 w-10 place-items-center rounded-full text-ink transition-colors duration-250 ease-in-out hover:bg-white/15 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
               aria-label={`Scroll ${title} forward`}
             >
               <ChevronRight size={18} aria-hidden="true" />

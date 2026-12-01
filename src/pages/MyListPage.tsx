@@ -92,7 +92,7 @@ function SegmentedControl<T extends string>({
             whileTap={{ scale: 0.96 }}
             transition={SPRING_SNAPPY}
             onClick={() => onChange(option.id)}
-            className="relative rounded-ctl px-3 py-1.5 text-xs transition-colors duration-250 ease-in-out max-lg:min-h-11 max-lg:px-4 max-lg:text-sm max-sm:shrink-0"
+            className="relative rounded-ctl px-3 py-1.5 text-xs transition-colors duration-250 ease-in-out max-lg:min-h-11 max-lg:px-4 max-lg:text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 [@media(pointer:coarse)]:text-sm max-sm:shrink-0"
           >
             {active && (
               <motion.span
@@ -219,7 +219,7 @@ export function MyListPage() {
           </button>
         </div>
       ) : (
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-6">
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {filteredAndSorted.map((entry, index) => (
             <motion.div
               key={`${entry.mediaType}-${entry.id}`}

@@ -100,7 +100,7 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
       title={collapsed ? item.label : undefined}
       aria-label={collapsed ? item.label : undefined}
       className={({ isActive }) =>
-        `group relative flex min-h-10 items-center rounded-ctl outline-offset-0 transition-colors duration-200 ease-smooth ${
+        `group relative flex min-h-10 items-center rounded-ctl outline-offset-0 transition-colors duration-200 ease-smooth [@media(pointer:coarse)]:min-h-11 ${
           collapsed ? "justify-center px-0" : "gap-3 px-3"
         } ${
           rowActive(isActive)
@@ -257,7 +257,7 @@ export function Sidebar() {
           aria-expanded={!collapsed}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="grid size-8 shrink-0 place-items-center rounded-ctl border border-transparent text-ink-dim transition-colors duration-200 hover:border-hairline hover:bg-white/[0.06] hover:text-ink"
+          className="grid size-8 shrink-0 place-items-center rounded-ctl border border-transparent text-ink-dim transition-colors duration-200 hover:border-hairline hover:bg-white/[0.06] hover:text-ink [@media(pointer:coarse)]:size-11"
         >
           {collapsed ? (
             <PanelLeftOpen size={16} aria-hidden="true" />
@@ -274,7 +274,7 @@ export function Sidebar() {
           onClick={() => setCommandOpen(true)}
           aria-label="Open search"
           title={collapsed ? "Search (Cmd+K)" : undefined}
-          className={`flex min-h-10 w-full items-center rounded-ctl border border-hairline bg-white/[0.05] text-sm text-ink-dim transition-colors duration-200 ease-smooth hover:border-white/20 hover:bg-white/[0.09] hover:text-ink ${
+          className={`flex min-h-10 w-full items-center rounded-ctl border border-hairline bg-white/[0.05] text-sm text-ink-dim transition-colors duration-200 ease-smooth hover:border-white/20 hover:bg-white/[0.09] hover:text-ink [@media(pointer:coarse)]:min-h-11 ${
             collapsed ? "justify-center px-0" : "gap-2.5 px-3"
           }`}
         >
@@ -318,7 +318,7 @@ export function Sidebar() {
             onClick={() => setSourcesOpen(true)}
             title={collapsed ? "Streaming sources" : undefined}
             aria-label="Manage streaming sources"
-            className={`group relative flex min-h-10 w-full items-center rounded-ctl text-ink-dim transition-colors duration-200 ease-smooth hover:bg-white/[0.05] hover:text-ink ${
+            className={`group relative flex min-h-10 w-full items-center rounded-ctl text-ink-dim transition-colors duration-200 ease-smooth hover:bg-white/[0.05] hover:text-ink [@media(pointer:coarse)]:min-h-11 ${
               collapsed ? "justify-center px-0" : "gap-3 px-3"
             }`}
           >
@@ -377,7 +377,7 @@ export function Sidebar() {
               : undefined
           }
           aria-label={`Switch profile (${activeProfile?.name ?? "Choose profile"})`}
-          className={`group flex w-full items-center rounded-card border border-hairline bg-white/[0.04] transition-colors duration-200 ease-smooth hover:border-white/20 hover:bg-white/[0.08] ${
+          className={`group flex w-full items-center rounded-card border border-hairline bg-white/[0.04] transition-colors duration-200 ease-smooth hover:border-white/20 hover:bg-white/[0.08] [@media(pointer:coarse)]:min-h-11 ${
             collapsed ? "justify-center p-1.5" : "gap-2.5 p-2 text-left"
           }`}
         >

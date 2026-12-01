@@ -93,7 +93,7 @@ function ResultRow({
     <Command.Item
       value={`${item.mediaType}-${item.id}`}
       onSelect={() => onSelect(item)}
-      className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left outline-none transition-colors duration-150 ease-smooth data-[selected=true]:bg-white/[0.08] data-[selected=true]:ring-1 data-[selected=true]:ring-inset data-[selected=true]:ring-white/55"
+      className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left outline-none transition-colors duration-150 ease-smooth data-[selected=true]:bg-white/[0.08] data-[selected=true]:ring-1 data-[selected=true]:ring-inset data-[selected=true]:ring-white/55 [@media(pointer:coarse)]:min-h-[60px]"
     >
       <PosterThumb item={item} />
       <span className="min-w-0 flex-1">
@@ -136,7 +136,7 @@ function RecentSection({
           <button
             type="button"
             onClick={onClear}
-            className="flex min-h-9 items-center px-1 text-xs text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink max-lg:min-h-11"
+            className="flex min-h-9 items-center px-1 text-xs text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
           >
             Clear
           </button>
@@ -151,7 +151,7 @@ function RecentSection({
             <button
               type="button"
               onClick={() => onPick(query)}
-              className="max-w-40 truncate px-2.5 py-1 text-left text-xs text-ink max-lg:min-h-11"
+              className="max-w-40 truncate px-2.5 py-1 text-left text-xs text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
             >
               {query}
             </button>
@@ -159,7 +159,7 @@ function RecentSection({
               type="button"
               aria-label={`Remove ${query} from recent searches`}
               onClick={() => onRemove(query)}
-              className="border-l border-hairline px-1.5 py-1 text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink max-lg:min-h-11 max-lg:min-w-11 max-lg:px-2"
+              className="border-l border-hairline px-1.5 py-1 text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink max-lg:min-h-11 max-lg:min-w-11 max-lg:px-2 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:px-2"
             >
               <X size={11} aria-hidden="true" />
             </button>
@@ -427,7 +427,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={() => refetch()}
-          className="mt-3 rounded-ctl bg-accent px-3.5 py-1.5 text-xs font-semibold text-canvas transition-colors duration-[250ms] ease-smooth hover:bg-white/80 max-lg:min-h-11"
+          className="mt-3 rounded-ctl bg-accent px-3.5 py-1.5 text-xs font-semibold text-canvas transition-colors duration-[250ms] ease-smooth hover:bg-white/80 max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
         >
           Try again
         </button>
@@ -521,7 +521,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
               onValueChange={setRaw}
               placeholder="Search movies and series"
               // iOS zooms any focused input under 16px, so touch keeps 16px text in a 44px field
-              className="w-full bg-transparent py-3.5 text-sm text-ink placeholder:text-ink-dim focus:outline-none max-lg:min-h-11 max-lg:text-base"
+              className="w-full bg-transparent py-3.5 text-sm text-ink placeholder:text-ink-dim focus:outline-none max-lg:min-h-11 max-lg:text-base [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base"
             />
             {raw.length > 0 && (
               <button
@@ -531,7 +531,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
                   inputRef.current?.focus();
                 }}
                 aria-label="Clear search"
-                className="grid size-7 shrink-0 place-items-center rounded-full text-ink-dim transition-colors duration-[250ms] ease-smooth hover:bg-white/[0.08] hover:text-ink max-lg:size-11"
+                className="grid size-7 shrink-0 place-items-center rounded-full text-ink-dim transition-colors duration-[250ms] ease-smooth hover:bg-white/[0.08] hover:text-ink max-lg:size-11 [@media(pointer:coarse)]:size-11"
               >
                 <X size={14} aria-hidden="true" />
               </button>
@@ -555,7 +555,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
                     setTypeFilter(option.id);
                     inputRef.current?.focus();
                   }}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-[250ms] ease-smooth max-lg:min-h-11 max-lg:px-4 ${
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-[250ms] ease-smooth max-lg:min-h-11 max-lg:px-4 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 ${
                     selected
                       ? "border-white/25 bg-white/[0.14] text-ink"
                       : "border-hairline bg-white/[0.03] text-ink-dim hover:border-white/15 hover:bg-white/[0.08] hover:text-ink"
@@ -567,7 +567,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
             })}
           </div>
 
-          <Command.List className="max-h-[50vh] overflow-y-auto overscroll-contain">
+          <Command.List className="max-h-[50vh] overflow-y-auto overscroll-contain [@media(pointer:coarse)]:max-h-[60dvh]">
             {resultsContent}
           </Command.List>
         </Command>

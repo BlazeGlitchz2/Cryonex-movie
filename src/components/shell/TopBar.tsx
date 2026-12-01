@@ -99,7 +99,7 @@ export function TopBar() {
       initial={{ opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.36, ease: EXPO_OUT }}
-      className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-hairline px-4 lg:px-8"
+      className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-hairline px-4 md:h-16 md:px-6 lg:px-8"
     >
       <h1 className="flex min-w-0 items-center text-title font-semibold leading-none text-ink lg:text-display-lg">
         <AnimatePresence mode="wait" initial={false}>
@@ -166,7 +166,7 @@ export function TopBar() {
           <Settings2 size={20} aria-hidden="true" />
         </button>
 
-        <div className="hidden lg:block">
+        <div className="hidden md:block">
           <ServerDropdown align="end" />
         </div>
 
@@ -179,7 +179,7 @@ export function TopBar() {
               aria-expanded={profileMenuOpen}
               aria-label={`Profiles for ${activeProfile.name}`}
               onClick={() => setProfileMenuOpen((open) => !open)}
-              className="grid size-8 place-items-center rounded-[10px] border-2 border-transparent font-display text-sm font-bold shadow-[inset_0_2px_10px_rgba(0,0,0,0.18)] transition-colors duration-250 ease-smooth hover:border-white max-lg:size-11"
+              className="grid size-8 place-items-center rounded-[10px] border-2 border-transparent font-display text-sm font-bold shadow-[inset_0_2px_10px_rgba(0,0,0,0.18)] transition-colors duration-250 ease-smooth hover:border-white max-lg:size-11 [@media(pointer:coarse)]:size-11"
               style={{
                 background: profileTileBackground(activeProfile.color),
                 color: profileInitialInk(activeProfile.color),
@@ -230,7 +230,7 @@ export function TopBar() {
                           setProfileMenuOpen(false);
                           profileTriggerRef.current?.focus();
                         }}
-                        className={`flex min-h-10 w-full items-center gap-2.5 rounded-ctl px-3 text-sm transition-colors duration-250 ease-smooth max-lg:min-h-11 ${
+                        className={`flex min-h-10 w-full items-center gap-2.5 rounded-ctl px-3 text-sm transition-colors duration-250 ease-smooth max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11 ${
                           profile.id === activeProfileId
                             ? "bg-white/[0.08] text-ink"
                             : "text-ink-dim hover:bg-white/[0.05] hover:text-ink"
@@ -260,7 +260,7 @@ export function TopBar() {
                         setProfileMenuOpen(false);
                         setManageOpen(true);
                       }}
-                      className="flex min-h-10 w-full items-center gap-2 rounded-ctl px-3 text-sm text-ink-dim transition-colors duration-250 ease-smooth hover:bg-white/[0.05] hover:text-ink max-lg:min-h-11"
+                      className="flex min-h-10 w-full items-center gap-2 rounded-ctl px-3 text-sm text-ink-dim transition-colors duration-250 ease-smooth hover:bg-white/[0.05] hover:text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
                     >
                       <Pencil size={15} aria-hidden="true" />
                       Manage profiles
@@ -274,7 +274,7 @@ export function TopBar() {
                         setProfileMenuOpen(false);
                         pushToast({ title: "Watching as Guest" });
                       }}
-                      className="flex min-h-10 w-full items-center gap-2 rounded-ctl px-3 text-sm text-ink-dim transition-colors duration-250 ease-smooth hover:bg-white/[0.05] hover:text-ink max-lg:min-h-11"
+                      className="flex min-h-10 w-full items-center gap-2 rounded-ctl px-3 text-sm text-ink-dim transition-colors duration-250 ease-smooth hover:bg-white/[0.05] hover:text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
                     >
                       <UserRound size={15} aria-hidden="true" />
                       Continue as guest

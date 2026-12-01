@@ -33,10 +33,32 @@ interface AppState {
   toggleCinemaDim: () => void;
 }
 
-// order = curl timing (movie 550 + tv 1396/1/1 avg, single run per URL)
-// first ten are the primary set, the rest are verified backups
-// entries after vcr are appended-only (curl-verified 2026-11), never re-ranked
+// owner pin: VidRift and Mapple lead the switch bar, the dropdown pin row and
+// every cycle order. Everything after them keeps the curl timing order.
+export const PRIMARY_PROVIDER_IDS = ["vidrift", "mapple"] as const;
+
+export function isPrimaryProvider(id: string): boolean {
+  return PRIMARY_PROVIDER_IDS.some((primary) => primary === id);
+}
+
 export const DEFAULT_PROVIDERS: StreamProvider[] = [
+  {
+    id: "vidrift",
+    name: "VidRift",
+    badge: "Primary",
+    movieTemplate: "https://embed.vidrift.net/embed/movie/{id}",
+    tvTemplate:
+      "https://embed.vidrift.net/embed/tv/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
+    id: "mapple",
+    name: "Mapple",
+    badge: "Primary",
+    movieTemplate: "https://mapple.fun/watch/movie/{id}",
+    tvTemplate: "https://mapple.fun/watch/tv/{id}-{season}-{episode}",
+    enabled: true,
+  },
   {
     id: "vidzee",
     name: "Vidzee",
@@ -60,15 +82,6 @@ export const DEFAULT_PROVIDERS: StreamProvider[] = [
     movieTemplate: "https://vidora.su/movie/{id}",
     tvTemplate: "https://vidora.su/tv/{id}/{season}/{episode}",
     enabled: false,
-  },
-  {
-    id: "vidrift",
-    name: "VidRift",
-    badge: "Fast",
-    movieTemplate: "https://embed.vidrift.net/embed/movie/{id}",
-    tvTemplate:
-      "https://embed.vidrift.net/embed/tv/{id}/{season}/{episode}",
-    enabled: true,
   },
   {
     id: "ythd",
@@ -224,14 +237,6 @@ export const DEFAULT_PROVIDERS: StreamProvider[] = [
     badge: "4K",
     movieTemplate: "https://cinemaos.tech/player/{id}",
     tvTemplate: "https://cinemaos.tech/player/{id}/{season}/{episode}",
-    enabled: true,
-  },
-  {
-    id: "mapple",
-    name: "Mapple",
-    badge: "Fast",
-    movieTemplate: "https://mapple.fun/watch/movie/{id}",
-    tvTemplate: "https://mapple.fun/watch/tv/{id}-{season}-{episode}",
     enabled: true,
   },
   {
@@ -409,7 +414,7 @@ export const useAppStore = create<AppState>()(
         setItem,
         removeItem,
       })),
-      version: 6,
+      version: 7,
       migrate: (persisted) => {
         const state = persisted as Partial<AppState> | undefined;
         if (!state?.providers) {
@@ -420,7 +425,7 @@ export const useAppStore = create<AppState>()(
         const missing = DEFAULT_PROVIDERS.filter(
           (def) => !state.providers?.some((p) => p.id === def.id),
         );
-        const providers = [...state.providers, ...missing].map((p) => {
+        const merged = [...state.providers, ...missing].map((p) => {
           const upgraded =
             p.id === "vidjoy" &&
             p.movieTemplate === "https://vidjoy.pro/movie/{id}"
@@ -436,9 +441,27 @@ export const useAppStore = create<AppState>()(
             sandboxBypass: upgraded.sandboxBypass ?? false,
           };
         });
+        // v7: pin the owner's primary pair to the front for existing profiles
+        const primaryIds: string[] = [...PRIMARY_PROVIDER_IDS];
+        const pinned = primaryIds
+          .map((id) => merged.find((p) => p.id === id))
+          .filter((p) => p !== undefined)
+          .map((p) => ({ ...p, enabled: true, badge: "Primary" }));
+        const rest = merged.filter((p) => !primaryIds.includes(p.id));
+        const providers = [...pinned, ...rest];
+        const activeLost =
+          !providers.some(
+            (p) => p.id === state.activeProviderId && p.enabled,
+          ) || state.activeProviderId === "vidzee";
+        const activeProviderId = activeLost
+          ? (providers.find((p) => p.id === "vidrift")?.id ??
+            providers.find((p) => p.enabled)?.id ??
+            "")
+          : (state.activeProviderId ?? "");
         return {
           ...state,
           providers,
+          activeProviderId,
         } as AppState;
       },
       partialize: (state) => ({

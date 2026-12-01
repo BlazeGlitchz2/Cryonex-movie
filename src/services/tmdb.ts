@@ -182,7 +182,7 @@ function toTitleLogos(logos: RawLogo[]): TitleLogo[] {
 
 export function tmdbImageUrl(
   path: string,
-  size: "w500" | "w780" | "w1280" | "original",
+  size: "w342" | "w500" | "w780" | "w1280" | "original",
 ): string {
   // TMDB paths arrive with a leading slash already, so strip it to avoid // in the CDN URL
   return `https://image.tmdb.org/t/p/${size}/${path.replace(/^\/+/, "")}`;

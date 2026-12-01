@@ -16,7 +16,7 @@ const STAGGER_STEP = 0.032;
 const STAGGER_CAP = 6;
 
 const POSTER_GRID =
-  "mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6";
+  "mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6";
 
 type FeedTab = "all" | "trending" | "upcoming";
 
@@ -78,7 +78,7 @@ function TabControl({
             whileTap={{ scale: 0.96 }}
             transition={SPRING_SNAPPY}
             onClick={() => onChange(tab.id)}
-            className="relative rounded-ctl px-3.5 py-1.5 text-xs transition-colors duration-250 ease-in-out max-lg:min-h-11 max-lg:px-4 max-lg:text-sm max-sm:shrink-0"
+            className="relative rounded-ctl px-3.5 py-1.5 text-xs transition-colors duration-250 ease-in-out max-lg:min-h-11 max-lg:px-4 max-lg:text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 [@media(pointer:coarse)]:text-sm max-sm:shrink-0"
           >
             {active && (
               <motion.span
