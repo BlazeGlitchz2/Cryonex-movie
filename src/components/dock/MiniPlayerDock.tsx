@@ -27,14 +27,14 @@ import { buildWatchPath } from "../shared/MediaCard";
 import { standardQueryOptions } from "../shared/MediaRow";
 import TmdbImage from "../shared/TmdbImage";
 
-// dock transport keeps 44px touch targets on coarse pointers; desktop sizes unchanged
+// dock transport grows to 44px targets on coarse pointers
 const CIRCLE_BTN =
-  "grid size-10 [@media(pointer:coarse)]:size-11 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-smooth hover:border-white disabled:cursor-not-allowed disabled:border-white/20 disabled:opacity-40";
+  "grid size-10 [@media(any-pointer:coarse)]:size-11 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-smooth hover:border-white disabled:cursor-not-allowed disabled:border-white/20 disabled:opacity-40";
 
 // secondary transport (episode steps, server cycle, theater) collapses at
 // rest and opens on hover or keyboard focus; touch keeps it open
 const EXPAND =
-  "flex items-center gap-2 overflow-hidden opacity-0 max-w-0 transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/dock:max-w-[13rem] group-hover/dock:opacity-100 group-focus-within/dock:max-w-[13rem] group-focus-within/dock:opacity-100 [@media(hover:none)]:max-w-[13rem] [@media(hover:none)]:opacity-100";
+  "flex items-center gap-2 overflow-hidden opacity-0 max-w-0 transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/dock:max-w-[13rem] group-hover/dock:opacity-100 group-focus-within/dock:max-w-[13rem] group-focus-within/dock:opacity-100 [@media(any-pointer:coarse)]:max-w-[13rem] [@media(any-pointer:coarse)]:opacity-100";
 
 export function MiniPlayerDock() {
   const navigate = useNavigate();
@@ -77,21 +77,53 @@ export function MiniPlayerDock() {
 
   const episodes = episodesQuery.data;
   const nextTarget = (() => {
-    if (!isTv || season === null || episode === null || !episodes) return null;
-    const maxInSeason = Math.max(...episodes.map((e) => e.episodeNumber));
-    if (episode < maxInSeason) return { season, episode: episode + 1 };
+    if (
+      !isTv ||
+      season === null ||
+      episode === null ||
+      !episodes ||
+      episodes.length === 0
+    ) {
+      return null;
+    }
+    const nextEpisode = episodes
+      .filter((item) => item.episodeNumber > episode)
+      .sort((a, b) => a.episodeNumber - b.episodeNumber)[0];
+    if (nextEpisode) {
+      return { season, episode: nextEpisode.episodeNumber };
+    }
+    const currentEpisode = episodes.find(
+      (item) => item.episodeNumber === episode,
+    );
+    if (!currentEpisode) {
+      return null;
+    }
     const nextSeason = (detailsQuery.data?.seasons ?? [])
-      .filter((s) => s.seasonNumber > season && s.episodeCount > 0)
+      .filter((item) => item.seasonNumber > season && item.episodeCount > 0)
       .sort((a, b) => a.seasonNumber - b.seasonNumber)[0];
     return nextSeason ? { season: nextSeason.seasonNumber, episode: 1 } : null;
   })();
   const prevTarget = (() => {
     if (!isTv || season === null || episode === null) return null;
-    if (episode > 1) return { season, episode: episode - 1 };
-    if (season > 1 && prevSeasonQuery.data && prevSeasonQuery.data.length > 0) {
+    if (episodes) {
+      const previousEpisode = episodes
+        .filter((item) => item.episodeNumber < episode)
+        .sort((a, b) => b.episodeNumber - a.episodeNumber)[0];
+      if (previousEpisode) {
+        return { season, episode: previousEpisode.episodeNumber };
+      }
+    }
+    if (
+      episode === 1 &&
+      season > 1 &&
+      prevSeasonQuery.data &&
+      prevSeasonQuery.data.length > 0
+    ) {
       return {
         season: season - 1,
-        episode: Math.max(...prevSeasonQuery.data.map((e) => e.episodeNumber)),
+        episode: Math.max(
+          ...prevSeasonQuery.data.map((item) => item.episodeNumber),
+        ),
       };
     }
     return null;
@@ -141,7 +173,7 @@ export function MiniPlayerDock() {
             y: -3,
             transition: SPRING_CARD,
           }}
-          className="material-dock group/dock fixed left-1/2 z-40 flex w-max -translate-x-1/2 items-center gap-3 rounded-hero px-5 py-2.5 dock-bottom max-lg:gap-2 max-lg:px-3 max-lg:max-w-[calc(100vw-2rem)] max-lg:dock-bottom-raised md:max-w-2xl lg:max-w-3xl"
+          className="material-dock group/dock fixed left-1/2 z-40 flex w-max -translate-x-1/2 items-center gap-3 rounded-hero px-5 py-2.5 dock-bottom max-lg:w-[calc(100vw-2rem)] max-lg:gap-2 max-lg:px-3 max-lg:max-w-[calc(100vw-2rem)] max-lg:dock-bottom-raised md:max-w-2xl lg:max-w-3xl"
         >
           {/* hairline catch-light along the dock rim, not a glow */}
           <span
@@ -178,18 +210,15 @@ export function MiniPlayerDock() {
             </div>
           )}
 
-          <div className="min-w-0">
+          <div className="min-w-0 max-lg:flex-1 lg:max-w-72">
             <p className="truncate text-sm font-semibold text-ink">
               {entry.title}
             </p>
-            <p className="flex min-w-0 items-baseline gap-1.5 text-xs text-ink-dim">
-              <span className="shrink-0">
+            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ink-dim">
+              <span className="shrink-0 rounded-full border border-hairline px-2 py-0.5 text-[11px] font-semibold text-ink">
                 {isTv && season !== null && episode !== null
                   ? `S${season} E${episode}`
                   : "Movie"}
-              </span>
-              <span aria-hidden="true" className="shrink-0">
-                ·
               </span>
               <span className="min-w-0 truncate">
                 {activeProvider ? activeProvider.name : "No server"}
@@ -277,11 +306,14 @@ export function MiniPlayerDock() {
                 ),
               )
             }
-            aria-label={`Continue ${entry.title}`}
+            aria-label={`Resume ${entry.title}`}
             title={`Resume ${entry.title}`}
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-canvas transition-colors duration-250 ease-smooth hover:bg-white/80"
+            className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-0 text-canvas transition-colors duration-250 ease-smooth hover:bg-white/80 [@media(any-pointer:coarse)]:rounded-lg [@media(any-pointer:coarse)]:px-4"
           >
             <Play size={20} aria-hidden="true" className="fill-current" />
+            <span className="hidden text-sm font-semibold [@media(any-pointer:coarse)]:inline">
+              Resume
+            </span>
           </motion.button>
 
           <motion.button
@@ -291,7 +323,7 @@ export function MiniPlayerDock() {
             onClick={() => setDismissedAt(lastWatchedAt)}
             aria-label="Hide mini player"
             title="Hide mini player"
-            className={`${CIRCLE_BTN} lg:[@media(pointer:fine)]:size-9 border`}
+            className={`${CIRCLE_BTN} border`}
           >
             <X size={16} aria-hidden="true" />
           </motion.button>
@@ -317,7 +349,7 @@ export function MiniPlayerDock() {
                   ? `Switch server (current: ${activeProvider?.name ?? "none"})`
                   : "Switch server"
               }
-              className={`${CIRCLE_BTN} lg:[@media(pointer:fine)]:size-9 border`}
+              className={`${CIRCLE_BTN} border`}
             >
               <RefreshCw size={16} aria-hidden="true" />
             </motion.button>
@@ -338,7 +370,7 @@ export function MiniPlayerDock() {
               }
               aria-label={`Open ${entry.title} in theater`}
               title="Open theater"
-              className={`${CIRCLE_BTN} lg:[@media(pointer:fine)]:size-9 max-[419px]:hidden border`}
+              className={`${CIRCLE_BTN} max-[419px]:hidden border`}
             >
               <Maximize2 size={16} aria-hidden="true" />
             </motion.button>

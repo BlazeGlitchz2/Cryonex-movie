@@ -85,7 +85,10 @@ export default function WatchPage() {
   );
   const setSourcesOpen = useUIStore((state) => state.setSourcesOpen);
 
-  const [wideTheater, setWideTheater] = useState(false);
+  const isCoarsePointer =
+    typeof window !== "undefined" &&
+    window.matchMedia("(any-pointer: coarse)").matches;
+  const [wideTheater, setWideTheater] = useState(isCoarsePointer);
   const [playerReload, setPlayerReload] = useState(0);
 
   useServerPreconnect(providers);
@@ -140,6 +143,17 @@ export default function WatchPage() {
       episode: mediaType === "tv" ? episode : null,
     });
   }, [details, id, mediaType, season, episode, recordWatch]);
+
+  useEffect(() => {
+    if (!details?.title) {
+      document.title = "Theater · Cryonex";
+      return;
+    }
+    document.title =
+      mediaType === "tv"
+        ? `${details.title} S${season} E${episode} · Cryonex`
+        : `${details.title} · Cryonex`;
+  }, [details, mediaType, season, episode]);
 
   const enabledProviders = providers.filter((provider) => provider.enabled);
   const orderedProviders = orderByPrimary(enabledProviders);
@@ -232,7 +246,7 @@ export default function WatchPage() {
         </p>
         <Link
           to="/"
-          className="mt-2 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(pointer:coarse)]:min-h-11"
+          className="mt-2 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(any-pointer:coarse)]:min-h-11"
         >
           Go home
         </Link>
@@ -258,11 +272,20 @@ export default function WatchPage() {
   const frameTitle = `Watching ${details?.title || "this title"}`;
   const backdropPath = details?.backdropPath ?? null;
 
+  const pageWidth = isCoarsePointer
+    ? wideTheater
+      ? "max-w-none px-3"
+      : "max-w-7xl px-10"
+    : wideTheater
+      ? "max-w-[1600px] px-8 max-lg:px-5"
+      : "max-w-7xl px-8 max-lg:px-5";
+  const pageBottom = isCoarsePointer
+    ? "pb-[calc(4rem_+_env(safe-area-inset-bottom,0px))]"
+    : "pb-16";
+
   return (
     <div
-      className={`relative mx-auto px-8 pb-16 transition-[max-width] duration-350 ease-smooth max-lg:px-5 ${
-        wideTheater ? "max-w-[1600px]" : "max-w-7xl"
-      }`}
+      className={`relative mx-auto transition-[max-width] duration-350 ease-smooth ${pageWidth} ${pageBottom}`}
     >
       {backdropPath && (
         <motion.div
@@ -270,7 +293,9 @@ export default function WatchPage() {
           initial={{ opacity: 0, scale: 1.04 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.65, ease: EXPO_OUT }}
-          className="pointer-events-none absolute -inset-x-8 top-0 -z-10 h-[420px] overflow-hidden max-lg:-inset-x-5"
+          className={`pointer-events-none absolute top-0 -z-10 h-[420px] overflow-hidden ${
+            isCoarsePointer ? "inset-x-0" : "-inset-x-8 max-lg:-inset-x-5"
+          }`}
         >
           <TmdbImage
             path={backdropPath}
@@ -287,7 +312,7 @@ export default function WatchPage() {
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.38, ease: EXPO_OUT, delay: 0.03 }}
-        className="[@media(pointer:coarse)]:sticky [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:z-30"
+        className="[@media(any-pointer:coarse)]:sticky [@media(any-pointer:coarse)]:top-0 [@media(any-pointer:coarse)]:z-30 [@media(any-pointer:coarse)]:bg-canvas/90 [@media(any-pointer:coarse)]:pb-1 [@media(any-pointer:coarse)]:pt-[max(env(safe-area-inset-top,0px),0.5rem)] [@media(any-pointer:coarse)]:backdrop-blur-md"
       >
         <ServerBar
           title={details?.title || null}
@@ -305,7 +330,7 @@ export default function WatchPage() {
                 onClick={() =>
                   navigateEpisode(nextTarget.season, nextTarget.episode)
                 }
-                className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-white/10 px-4 text-xs font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:bg-white/20 [@media(pointer:coarse)]:min-h-11"
+                className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-white/10 px-4 text-xs font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:bg-white/20 [@media(any-pointer:coarse)]:min-h-11"
               >
                 <SkipForward size={15} aria-hidden="true" />
                 Next Episode
@@ -315,95 +340,97 @@ export default function WatchPage() {
         />
       </motion.div>
 
-      {orderedProviders.length > 1 && (
-        <div className="mt-2 flex items-center gap-2">
-          <span className="shrink-0 pl-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-dim">
-            Servers
-          </span>
-          <div
-            role="group"
-            aria-label="Quick switch server"
-            className="flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {orderedProviders.map((provider) => {
-              const selected = provider.id === activeProvider?.id;
-              return (
-                <button
-                  key={provider.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => {
-                    setActiveProvider(provider.id);
-                    recordRecentServer(provider.id);
-                  }}
-                  className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors duration-[250ms] ease-smooth [@media(pointer:coarse)]:min-h-11 ${
-                    selected
-                      ? "border-emerald/55 bg-emerald/[0.1] text-ink"
-                      : "border-hairline bg-white/[0.04] text-ink-dim hover:border-white/20 hover:text-ink"
-                  }`}
-                >
-                  {selected && (
-                    <Check
-                      size={13}
-                      aria-hidden="true"
-                      className="shrink-0 text-emerald"
-                    />
-                  )}
-                  <span className="max-w-36 truncate">{provider.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <div className="mt-3">
-        {activeProvider ? (
-          <TheaterPlayer
-            src={playerSrc}
-            frameTitle={frameTitle}
-            providerName={activeProvider.name}
-            reloadSignal={playerReload}
-            alternates={orderedProviders
-              .filter((provider) => provider.id !== activeProvider.id)
-              .slice(0, 4)
-              .map((provider) => ({ id: provider.id, name: provider.name }))}
-            onSelectAlternate={(id) => {
-              setActiveProvider(id);
-              recordRecentServer(id);
-            }}
-            onNextServer={
-              orderedProviders.length > 1 ? cycleNextServer : undefined
-            }
-            ambientColor={ambientColor}
-            dimmed={cinemaDim}
-            sandboxed={
-              !(compatibilityMode || (activeProvider.sandboxBypass ?? false))
-            }
-          />
-        ) : (
-          <div className="material-card flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-hero text-center">
-            <p className="font-display text-lg font-bold text-ink">
-              No streaming source is enabled.
-            </p>
-            <p className="text-sm text-ink-dim">
-              Enable a provider in Sources to start watching.
-            </p>
-            <button
-              type="button"
-              onClick={() => setSourcesOpen(true)}
-              className="mt-1 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(pointer:coarse)]:min-h-11"
+      <div className="mx-auto w-full">
+        {orderedProviders.length > 1 && (
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="shrink-0 pl-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-dim">
+              Servers
+            </span>
+            <div
+              role="group"
+              aria-label="Quick switch server"
+              className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              Open sources
-            </button>
+              {orderedProviders.map((provider) => {
+                const selected = provider.id === activeProvider?.id;
+                return (
+                  <button
+                    key={provider.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setActiveProvider(provider.id);
+                      recordRecentServer(provider.id);
+                    }}
+                    className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors duration-[250ms] ease-smooth [@media(any-pointer:coarse)]:min-h-11 ${
+                      selected
+                        ? "border-emerald/55 bg-emerald/[0.1] text-ink"
+                        : "border-hairline bg-white/[0.04] text-ink-dim hover:border-white/20 hover:text-ink"
+                    }`}
+                  >
+                    {selected && (
+                      <Check
+                        size={13}
+                        aria-hidden="true"
+                        className="shrink-0 text-emerald"
+                      />
+                    )}
+                    <span className="max-w-36 truncate">{provider.name}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
+
+        <div className="mt-2 [@media(any-pointer:coarse)]:mt-1.5">
+          {activeProvider ? (
+            <TheaterPlayer
+              src={playerSrc}
+              frameTitle={frameTitle}
+              providerName={activeProvider.name}
+              reloadSignal={playerReload}
+              alternates={orderedProviders
+                .filter((provider) => provider.id !== activeProvider.id)
+                .slice(0, 4)
+                .map((provider) => ({ id: provider.id, name: provider.name }))}
+              onSelectAlternate={(id) => {
+                setActiveProvider(id);
+                recordRecentServer(id);
+              }}
+              onNextServer={
+                orderedProviders.length > 1 ? cycleNextServer : undefined
+              }
+              ambientColor={ambientColor}
+              dimmed={cinemaDim}
+              sandboxed={
+                !(compatibilityMode || (activeProvider.sandboxBypass ?? false))
+              }
+            />
+          ) : (
+            <div className="material-card flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-hero text-center">
+              <p className="font-display text-lg font-bold text-ink">
+                No streaming source is enabled.
+              </p>
+              <p className="text-sm text-ink-dim">
+                Enable a provider in Sources to start watching.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSourcesOpen(true)}
+                className="mt-1 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(any-pointer:coarse)]:min-h-11"
+              >
+                Open sources
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <motion.div
         animate={{ opacity: cinemaDim ? 0.25 : 1 }}
         transition={{ duration: 0.35, ease: EXPO_OUT }}
-        className="relative mt-8"
+        className={`relative ${isCoarsePointer ? "mt-3" : "mt-6"}`}
       >
         {ambientColor && (
           <motion.div
@@ -411,7 +438,9 @@ export default function WatchPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.1 }}
             transition={{ duration: 0.75, ease: EXPO_OUT }}
-            className="pointer-events-none absolute -inset-x-16 -top-24 bottom-0 -z-10"
+            className={`pointer-events-none absolute -top-24 bottom-0 -z-10 ${
+              isCoarsePointer ? "inset-x-0" : "-inset-x-16"
+            }`}
             style={{
               background: `radial-gradient(60% 60% at 20% 0%, ${ambientColor} 0%, transparent 70%)`,
               filter: "blur(110px)",
@@ -438,7 +467,7 @@ export default function WatchPage() {
             <button
               type="button"
               onClick={() => detailsQuery.refetch()}
-              className="mt-4 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(pointer:coarse)]:min-h-11"
+              className="mt-4 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(any-pointer:coarse)]:min-h-11"
             >
               Try again
             </button>
@@ -449,13 +478,13 @@ export default function WatchPage() {
           <motion.div variants={stagger} initial="hidden" animate="show">
             <motion.div
               variants={rise}
-              className="flex flex-wrap items-start justify-between gap-4"
+              className="flex flex-wrap items-start justify-between gap-3"
             >
               <div className="min-w-0 flex-1">
-                <h1 className="font-display text-2xl font-bold text-ink md:text-3xl">
+                <h1 className="font-display text-xl font-bold text-ink sm:text-2xl lg:text-3xl">
                   {details.title || "Unknown title"}
                 </h1>
-                <div className="mt-2 flex flex-wrap items-center gap-2.5 text-sm text-ink-dim">
+                <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-sm text-ink-dim">
                   {details.voteAverage > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-white/5 px-2.5 py-0.5 text-xs font-semibold text-emerald">
                       <Star
@@ -469,7 +498,7 @@ export default function WatchPage() {
                   {metaParts.length > 0 && <span>{metaParts.join(" · ")}</span>}
                 </div>
                 {details.tagline && (
-                  <p className="mt-2 text-sm italic text-ink-dim">
+                  <p className="mt-1.5 text-sm italic text-ink-dim">
                     {details.tagline}
                   </p>
                 )}
@@ -511,7 +540,7 @@ export default function WatchPage() {
               variants={rise}
               role="tablist"
               aria-label="About this title"
-              className="material-card mt-6 flex w-max gap-0.5 rounded-ctl p-0.5 max-lg:max-w-full max-lg:overflow-x-auto"
+              className="material-card mt-4 flex w-max gap-0.5 rounded-ctl p-0.5 max-lg:max-w-full max-lg:overflow-x-auto"
             >
               {tabs.map((tab, index) => {
                 const selected = tab === activeTab;
@@ -529,7 +558,7 @@ export default function WatchPage() {
                     tabIndex={selected ? 0 : -1}
                     onClick={() => setActiveTab(tab)}
                     onKeyDown={(event) => onTabKeyDown(event, index)}
-                    className="relative rounded-ctl px-3.5 py-1.5 text-sm transition-colors duration-[250ms] ease-in-out [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:px-4"
+                    className="relative rounded-ctl px-3.5 py-1.5 text-sm transition-colors duration-[250ms] ease-in-out [@media(any-pointer:coarse)]:flex [@media(any-pointer:coarse)]:min-h-11 [@media(any-pointer:coarse)]:items-center [@media(any-pointer:coarse)]:justify-center [@media(any-pointer:coarse)]:px-4"
                   >
                     {selected && (
                       <motion.span
@@ -557,7 +586,7 @@ export default function WatchPage() {
               id={`${tabIdBase}-panel-${activeTab}`}
               aria-labelledby={`${tabIdBase}-tab-${activeTab}`}
               tabIndex={0}
-              className="material-card mt-4 rounded-hero p-4 md:p-6"
+              className="material-card mt-3 rounded-hero p-4 md:p-6"
             >
               {activeTab === "episodes" && mediaType === "tv" && (
                 <EpisodeList

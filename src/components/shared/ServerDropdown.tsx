@@ -10,7 +10,13 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { SPRING_SNAPPY } from "../../services/motion";
 import {
@@ -23,6 +29,14 @@ import { isPrimaryProvider, useAppStore } from "../../store/useAppStore";
 import { useProfileStore } from "../../store/useProfileStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { StreamProvider } from "../../types/media";
+import { ServerSwitchSheet } from "../watch/ServerSwitchSheet";
+
+const COARSE_POINTER_QUERY = window.matchMedia("(any-pointer: coarse)");
+
+function subscribeCoarsePointer(onChange: () => void) {
+  COARSE_POINTER_QUERY.addEventListener("change", onChange);
+  return () => COARSE_POINTER_QUERY.removeEventListener("change", onChange);
+}
 
 interface ServerDropdownProps {
   side?: "top" | "bottom";
@@ -46,6 +60,10 @@ export function ServerDropdown({
   const activeProfileId = useProfileStore((state) => state.activeProfileId);
   const compatibilityMode = useAppearanceStore(
     (state) => state.compatibilityMode,
+  );
+  const isCoarsePointer = useSyncExternalStore(
+    subscribeCoarsePointer,
+    () => COARSE_POINTER_QUERY.matches,
   );
 
   const [open, setOpen] = useState(false);
@@ -156,6 +174,39 @@ export function ServerDropdown({
       ? "border-white/15 bg-black/60 backdrop-blur-md hover:border-white/30 hover:bg-black/75"
       : "border-hairline bg-white/[0.06] hover:border-white/20 hover:bg-white/[0.1]";
 
+  const triggerClass = `flex min-h-9 min-w-0 max-w-full items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors duration-[250ms] ease-smooth [@media(any-pointer:coarse)]:min-h-11 ${triggerBase}`;
+
+  const triggerContent = (
+    <>
+      <span
+        aria-hidden="true"
+        className={`size-1.5 shrink-0 rounded-full ${
+          active ? "bg-emerald" : "bg-white/20"
+        }`}
+      />
+      <span className="max-w-[7rem] truncate font-medium text-ink sm:max-w-[9.5rem]">
+        {active ? active.name : "No server"}
+      </span>
+      {active?.badge && (
+        <span className="shrink-0 rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] text-ink-dim">
+          {active.badge}
+        </span>
+      )}
+      {active && activeSandboxOff && (
+        <span className="shrink-0 rounded-full border border-hairline px-1.5 py-px text-[10px] leading-tight text-ink-dim">
+          no sandbox
+        </span>
+      )}
+      <ChevronDown
+        size={14}
+        aria-hidden="true"
+        className={`shrink-0 text-ink-dim transition-transform duration-[250ms] ease-smooth ${
+          open ? "rotate-180" : ""
+        }`}
+      />
+    </>
+  );
+
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
       {showCycleButtons && enabled.length > 1 && (
@@ -165,7 +216,7 @@ export function ServerDropdown({
             onClick={() => cycleServer(-1)}
             aria-label="Previous server"
             title="Previous server"
-            className="grid size-8 place-items-center rounded-full border border-hairline bg-white/[0.06] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.1] hover:text-ink [@media(pointer:coarse)]:size-11"
+            className="grid size-8 place-items-center rounded-full border border-hairline bg-white/[0.06] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.1] hover:text-ink [@media(any-pointer:coarse)]:size-11"
           >
             <ChevronLeft size={15} aria-hidden="true" />
           </button>
@@ -174,50 +225,43 @@ export function ServerDropdown({
             onClick={() => cycleServer(1)}
             aria-label="Next server"
             title="Next server"
-            className="grid size-8 place-items-center rounded-full border border-hairline bg-white/[0.06] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.1] hover:text-ink [@media(pointer:coarse)]:size-11"
+            className="grid size-8 place-items-center rounded-full border border-hairline bg-white/[0.06] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.1] hover:text-ink [@media(any-pointer:coarse)]:size-11"
           >
             <ChevronRight size={15} aria-hidden="true" />
           </button>
         </div>
       )}
 
-      <DropdownMenu.Root open={open} onOpenChange={handleOpenChange}>
-        <DropdownMenu.Trigger asChild>
+      {isCoarsePointer ? (
+        <>
           <button
             type="button"
+            aria-haspopup="dialog"
+            aria-expanded={open}
             aria-label={`Server: ${active ? active.name : "No server"}`}
-            className={`flex min-h-9 min-w-0 max-w-full items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors duration-[250ms] ease-smooth [@media(pointer:coarse)]:min-h-11 ${triggerBase}`}
+            onClick={() => handleOpenChange(true)}
+            className={triggerClass}
           >
-            <span
-              aria-hidden="true"
-              className={`size-1.5 shrink-0 rounded-full ${
-                active ? "bg-emerald" : "bg-white/20"
-              }`}
-            />
-            <span className="max-w-[7rem] truncate font-medium text-ink sm:max-w-[9.5rem]">
-              {active ? active.name : "No server"}
-            </span>
-            {active?.badge && (
-              <span className="shrink-0 rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] text-ink-dim">
-                {active.badge}
-              </span>
-            )}
-            {active && activeSandboxOff && (
-              <span className="shrink-0 rounded-full border border-hairline px-1.5 py-px text-[10px] leading-tight text-ink-dim">
-                no sandbox
-              </span>
-            )}
-            <ChevronDown
-              size={14}
-              aria-hidden="true"
-              className={`shrink-0 text-ink-dim transition-transform duration-[250ms] ease-smooth ${
-                open ? "rotate-180" : ""
-              }`}
-            />
+            {triggerContent}
           </button>
-        </DropdownMenu.Trigger>
+          <ServerSwitchSheet
+            open={open}
+            onClose={() => handleOpenChange(false)}
+          />
+        </>
+      ) : (
+        <DropdownMenu.Root open={open} onOpenChange={handleOpenChange}>
+          <DropdownMenu.Trigger asChild>
+            <button
+              type="button"
+              aria-label={`Server: ${active ? active.name : "No server"}`}
+              className={triggerClass}
+            >
+              {triggerContent}
+            </button>
+          </DropdownMenu.Trigger>
 
-        <DropdownMenu.Portal>
+          <DropdownMenu.Portal>
           <DropdownMenu.Content
             side={side}
             align={align}
@@ -245,7 +289,7 @@ export function ServerDropdown({
                           key={provider.id}
                           onSelect={() => selectProvider(provider.id)}
                           textValue={provider.name}
-                          className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-ctl border px-3 py-2 text-sm font-semibold outline-none transition-colors duration-[250ms] ease-smooth data-[highlighted]:ring-2 data-[highlighted]:ring-white/60 [@media(pointer:coarse)]:min-h-12 ${
+                          className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-ctl border px-3 py-2 text-sm font-semibold outline-none transition-colors duration-[250ms] ease-smooth data-[highlighted]:ring-2 data-[highlighted]:ring-white/60 [@media(any-pointer:coarse)]:min-h-12 ${
                             isSelected
                               ? "border-emerald/55 bg-emerald/[0.08] text-ink"
                               : "border-white/15 bg-white/[0.05] text-ink data-[highlighted]:border-white/40 data-[highlighted]:bg-white/[0.09]"
@@ -290,7 +334,7 @@ export function ServerDropdown({
                         key={provider.id}
                         onSelect={() => selectProvider(provider.id)}
                         textValue={provider.name}
-                        className={`flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold outline-none transition-colors duration-[250ms] ease-smooth data-[highlighted]:ring-2 data-[highlighted]:ring-white/60 [@media(pointer:coarse)]:min-h-11 ${
+                        className={`flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold outline-none transition-colors duration-[250ms] ease-smooth data-[highlighted]:ring-2 data-[highlighted]:ring-white/60 [@media(any-pointer:coarse)]:min-h-11 ${
                           isSelected
                             ? "border-emerald/55 bg-emerald/[0.08] text-ink"
                             : "border-hairline bg-white/[0.03] text-ink-dim data-[highlighted]:border-white/40 data-[highlighted]:bg-white/[0.08] data-[highlighted]:text-ink"
@@ -313,7 +357,7 @@ export function ServerDropdown({
               {(showSearch || enabled.length > 1) && (
                 <div className="mb-2 flex items-center gap-1.5">
                   {showSearch ? (
-                    <div className="flex min-h-9 flex-1 items-center gap-2 rounded-ctl border border-hairline bg-white/[0.04] px-2.5 focus-within:border-white/60 focus-within:ring-2 focus-within:ring-white/50 [@media(pointer:coarse)]:min-h-11">
+                    <div className="flex min-h-9 flex-1 items-center gap-2 rounded-ctl border border-hairline bg-white/[0.04] px-2.5 focus-within:border-white/60 focus-within:ring-2 focus-within:ring-white/50 [@media(any-pointer:coarse)]:min-h-11">
                       <Search
                         size={14}
                         aria-hidden="true"
@@ -330,7 +374,7 @@ export function ServerDropdown({
                         onChange={(event) => setSearch(event.target.value)}
                         onKeyDown={onSearchKeyDown}
                         placeholder={`Filter ${enabled.length} servers...`}
-                        className="w-full bg-transparent text-xs text-ink placeholder:text-ink-dim focus:outline-none [@media(pointer:coarse)]:text-base"
+                        className="w-full bg-transparent text-xs text-ink placeholder:text-ink-dim focus:outline-none [@media(any-pointer:coarse)]:text-base"
                       />
                       {search && (
                         <button
@@ -340,7 +384,7 @@ export function ServerDropdown({
                             searchRef.current?.focus();
                           }}
                           aria-label="Clear filter"
-                          className="grid size-6 shrink-0 place-items-center rounded-full text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink [@media(pointer:coarse)]:size-11"
+                          className="grid size-6 shrink-0 place-items-center rounded-full text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink [@media(any-pointer:coarse)]:size-11"
                         >
                           <X size={13} aria-hidden="true" />
                         </button>
@@ -359,7 +403,7 @@ export function ServerDropdown({
                         onClick={() => cycleServer(-1)}
                         aria-label="Previous server"
                         title="Previous server"
-                        className="grid size-9 place-items-center rounded-ctl border border-hairline bg-white/[0.04] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.08] hover:text-ink [@media(pointer:coarse)]:size-11"
+                        className="grid size-9 place-items-center rounded-ctl border border-hairline bg-white/[0.04] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.08] hover:text-ink [@media(any-pointer:coarse)]:size-11"
                       >
                         <ChevronLeft size={15} aria-hidden="true" />
                       </button>
@@ -368,7 +412,7 @@ export function ServerDropdown({
                         onClick={() => cycleServer(1)}
                         aria-label="Next server"
                         title="Next server"
-                        className="grid size-9 place-items-center rounded-ctl border border-hairline bg-white/[0.04] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.08] hover:text-ink [@media(pointer:coarse)]:size-11"
+                        className="grid size-9 place-items-center rounded-ctl border border-hairline bg-white/[0.04] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.08] hover:text-ink [@media(any-pointer:coarse)]:size-11"
                       >
                         <ChevronRight size={15} aria-hidden="true" />
                       </button>
@@ -396,7 +440,7 @@ export function ServerDropdown({
                         setSearch("");
                         searchRef.current?.focus();
                       }}
-                      className="mt-2 rounded-ctl border border-hairline px-3 py-1.5 text-xs font-medium text-ink transition-colors duration-[250ms] ease-smooth hover:bg-white/[0.08] [@media(pointer:coarse)]:min-h-11"
+                      className="mt-2 rounded-ctl border border-hairline px-3 py-1.5 text-xs font-medium text-ink transition-colors duration-[250ms] ease-smooth hover:bg-white/[0.08] [@media(any-pointer:coarse)]:min-h-11"
                     >
                       Clear filter
                     </button>
@@ -420,7 +464,7 @@ export function ServerDropdown({
                           key={provider.id}
                           value={provider.id}
                           textValue={provider.name}
-                          className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-ctl border px-3 py-2 text-left text-sm outline-none transition-colors duration-[250ms] ease-smooth data-[highlighted]:ring-2 data-[highlighted]:ring-white/60 [@media(pointer:coarse)]:min-h-12 ${
+                          className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-ctl border px-3 py-2 text-left text-sm outline-none transition-colors duration-[250ms] ease-smooth data-[highlighted]:ring-2 data-[highlighted]:ring-white/60 [@media(any-pointer:coarse)]:min-h-12 ${
                             isSelected
                               ? "border-emerald/55 bg-emerald/[0.08] text-ink data-[highlighted]:border-emerald/75 data-[highlighted]:bg-emerald/[0.12]"
                               : "border-hairline bg-white/[0.03] text-ink-dim data-[highlighted]:border-white/40 data-[highlighted]:bg-white/[0.08] data-[highlighted]:text-ink"
@@ -466,7 +510,7 @@ export function ServerDropdown({
 
               <DropdownMenu.Item
                 onSelect={() => setSourcesOpen(true)}
-                className="flex min-h-10 w-full cursor-pointer items-center justify-end gap-2 rounded-ctl px-3 text-xs font-medium text-ink-dim outline-none transition-colors duration-[250ms] ease-smooth data-[highlighted]:bg-white/[0.08] data-[highlighted]:text-ink data-[highlighted]:ring-2 data-[highlighted]:ring-white/60 [@media(pointer:coarse)]:min-h-11"
+                className="flex min-h-10 w-full cursor-pointer items-center justify-end gap-2 rounded-ctl px-3 text-xs font-medium text-ink-dim outline-none transition-colors duration-[250ms] ease-smooth data-[highlighted]:bg-white/[0.08] data-[highlighted]:text-ink data-[highlighted]:ring-2 data-[highlighted]:ring-white/60 [@media(any-pointer:coarse)]:min-h-11"
               >
                 <span>Manage sources</span>
                 <SlidersHorizontal size={14} aria-hidden="true" />
@@ -474,7 +518,8 @@ export function ServerDropdown({
             </motion.div>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+        </DropdownMenu.Root>
+      )}
     </div>
   );
 }

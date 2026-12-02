@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown } from "lucide-react";
+import { Play, SkipForward } from "lucide-react";
 import { EXPO_IN, EXPO_OUT } from "../../services/motion";
 import { fetchSeasonEpisodes } from "../../services/tmdb";
 import type { Season } from "../../types/media";
@@ -15,6 +15,26 @@ interface EpisodeListProps {
   onNavigate: (season: number, episode: number) => void;
 }
 
+const QUERY_OPTIONS = {
+  staleTime: 5 * 60 * 1000,
+  refetchOnWindowFocus: false,
+} as const;
+
+function formatAirDate(value: string | null): string | null {
+  if (!value) {
+    return null;
+  }
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
 export default function EpisodeList({
   tvId,
   seasons,
@@ -23,79 +43,162 @@ export default function EpisodeList({
   onNavigate,
 }: EpisodeListProps) {
   const [selectedSeason, setSelectedSeason] = useState(activeSeason);
+  const seasonBarRef = useRef<HTMLDivElement>(null);
+  const selectedSeasonRef = useRef<HTMLButtonElement>(null);
 
   const episodesQuery = useQuery({
     queryKey: ["episodes", tvId, selectedSeason],
     queryFn: () => fetchSeasonEpisodes(tvId, selectedSeason),
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    ...QUERY_OPTIONS,
+  });
+
+  // WatchPage already loads the active season; reuse that cache to prove the next step
+  const activeEpisodesQuery = useQuery({
+    queryKey: ["episodes", tvId, activeSeason],
+    queryFn: () => fetchSeasonEpisodes(tvId, activeSeason),
+    enabled: activeSeason !== selectedSeason,
+    ...QUERY_OPTIONS,
   });
 
   const episodes = episodesQuery.data;
+  const activeEpisodes =
+    selectedSeason === activeSeason ? episodes : activeEpisodesQuery.data;
+
+  const seasonLabel = (value: number) =>
+    seasons.find((season) => season.seasonNumber === value)?.name ||
+    `Season ${value}`;
+
   const nextInSeason = episodes?.find(
     (episode) => episode.episodeNumber === activeEpisode + 1,
   );
 
+  const nextTarget = (() => {
+    if (!activeEpisodes || activeEpisodes.length === 0) {
+      return null;
+    }
+    const nextEpisode = activeEpisodes
+      .filter((episode) => episode.episodeNumber > activeEpisode)
+      .sort((a, b) => a.episodeNumber - b.episodeNumber)[0];
+    if (nextEpisode) {
+      return { season: activeSeason, episode: nextEpisode.episodeNumber };
+    }
+    const currentEpisode = activeEpisodes.find(
+      (episode) => episode.episodeNumber === activeEpisode,
+    );
+    if (!currentEpisode) {
+      return null;
+    }
+    const nextSeason = seasons
+      .filter(
+        (season) =>
+          season.seasonNumber > activeSeason && season.episodeCount > 0,
+      )
+      .sort((a, b) => a.seasonNumber - b.seasonNumber)[0];
+    return nextSeason ? { season: nextSeason.seasonNumber, episode: 1 } : null;
+  })();
+
+  useLayoutEffect(() => {
+    const bar = seasonBarRef.current;
+    const pill = selectedSeasonRef.current;
+    if (!bar || !pill) {
+      return;
+    }
+    const barRect = bar.getBoundingClientRect();
+    const pillRect = pill.getBoundingClientRect();
+    if (pillRect.left >= barRect.left && pillRect.right <= barRect.right) {
+      return;
+    }
+    bar.scrollBy({
+      left: pillRect.left - barRect.left - (barRect.width - pillRect.width) / 2,
+    });
+  }, [selectedSeason, seasons]);
+
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <label htmlFor="season-select" className="text-sm text-ink-dim">
-            Season
-          </label>
-          <div className="relative">
-            <select
-              id="season-select"
-              value={selectedSeason}
-              onChange={(event) =>
-                setSelectedSeason(Number(event.target.value))
-              }
-              className="min-h-11 appearance-none rounded-ctl border border-hairline bg-surface py-2 pl-3 pr-8 text-sm text-ink transition-colors duration-[250ms] ease-in-out hover:bg-surface-2"
-            >
-              {seasons.map((season) => (
-                <option key={season.id} value={season.seasonNumber}>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="shrink-0 text-sm text-ink-dim">Season</span>
+          <div
+            ref={seasonBarRef}
+            role="group"
+            aria-label="Choose season"
+            className="flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {seasons.map((season) => {
+              const selected = season.seasonNumber === selectedSeason;
+              return (
+                <button
+                  key={season.id}
+                  ref={selected ? selectedSeasonRef : undefined}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setSelectedSeason(season.seasonNumber)}
+                  className={`min-h-11 shrink-0 rounded-ctl border px-4 text-sm font-semibold transition-colors duration-[250ms] ease-smooth ${
+                    selected
+                      ? "border-white/40 bg-white/[0.12] text-ink"
+                      : "border-hairline bg-white/[0.04] text-ink-dim hover:border-white/20 hover:text-ink"
+                  }`}
+                >
                   {season.name || `Season ${season.seasonNumber}`}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={14}
-              aria-hidden="true"
-              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-dim"
-            />
+                </button>
+              );
+            })}
           </div>
         </div>
-        {episodes && (
-          <span className="text-xs text-ink-dim">
-            {episodes.length} episode{episodes.length === 1 ? "" : "s"}
-          </span>
-        )}
+
+        <div className="flex shrink-0 items-center gap-2">
+          {episodes && (
+            <span className="text-xs text-ink-dim">
+              {episodes.length} episode{episodes.length === 1 ? "" : "s"}
+            </span>
+          )}
+          {nextTarget && (
+            <button
+              type="button"
+              onClick={() => onNavigate(nextTarget.season, nextTarget.episode)}
+              title={`Play S${nextTarget.season} E${nextTarget.episode}`}
+              aria-label={`Play next episode, S${nextTarget.season} E${nextTarget.episode}`}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-ctl border border-hairline bg-white/10 px-4 text-xs font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:bg-white/20"
+            >
+              <SkipForward size={15} aria-hidden="true" />
+              Next episode
+            </button>
+          )}
+        </div>
       </div>
 
       {episodesQuery.isPending && (
-        <div className="mt-4 grid gap-4 md:grid-cols-2" aria-hidden="true">
-          {Array.from({ length: 6 }, (_, index) => (
-            <div key={index} className="flex gap-3 rounded-card p-2">
-              <div className="shimmer aspect-video w-36 shrink-0 rounded-ctl" />
-              <div className="flex-1 space-y-2 py-1">
-                <div className="shimmer h-3.5 w-3/4 rounded-ctl" />
-                <div className="shimmer h-3 w-1/3 rounded-ctl" />
-                <div className="shimmer h-3 w-full rounded-ctl" />
+        <>
+          <p role="status" className="sr-only">
+            Loading episodes for {seasonLabel(selectedSeason)}
+          </p>
+          <div className="mt-4 grid gap-2" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className="flex gap-3 rounded-card p-2">
+                <div className="shimmer aspect-video w-28 shrink-0 rounded-ctl sm:w-36 md:w-44" />
+                <div className="flex-1 space-y-2 py-1">
+                  <div className="shimmer h-3.5 w-3/4 rounded-ctl" />
+                  <div className="shimmer h-3 w-1/3 rounded-ctl" />
+                  <div className="shimmer h-3 w-full rounded-ctl" />
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       )}
 
       {episodesQuery.isError && (
         <div className="mt-4 rounded-card border border-hairline bg-surface p-4">
-          <p className="text-sm text-ink">
-            Episodes could not be loaded. {episodesQuery.error.message}
+          <p className="font-display text-sm font-semibold text-ink">
+            Episodes could not be loaded for {seasonLabel(selectedSeason)}.
+          </p>
+          <p className="mt-1 text-sm text-ink-dim">
+            {episodesQuery.error.message}
           </p>
           <button
             type="button"
             onClick={() => episodesQuery.refetch()}
-            className="mt-3 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(pointer:coarse)]:min-h-11"
+            className="mt-3 min-h-11 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas"
           >
             Try again
           </button>
@@ -104,7 +207,7 @@ export default function EpisodeList({
 
       {episodes && episodes.length === 0 && (
         <p className="mt-4 text-sm text-ink-dim">
-          TMDB lists no episodes for this season yet.
+          TMDB lists no episodes for {seasonLabel(selectedSeason)} yet.
         </p>
       )}
 
@@ -113,9 +216,13 @@ export default function EpisodeList({
           <motion.div
             key={selectedSeason}
             initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0, transition: { duration: 0.28, ease: EXPO_OUT } }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: { duration: 0.28, ease: EXPO_OUT },
+            }}
             exit={{ opacity: 0, transition: { duration: 0.16, ease: EXPO_IN } }}
-            className="mt-4 grid gap-4 md:grid-cols-2"
+            className="mt-4 grid gap-2"
           >
             {episodes.map((episode) => {
               const isCurrent =
@@ -125,9 +232,10 @@ export default function EpisodeList({
                 !isCurrent &&
                 selectedSeason === activeSeason &&
                 nextInSeason?.id === episode.id;
+              const airDate = formatAirDate(episode.airDate);
               const metaParts = [
                 episode.runtime ? `${episode.runtime} min` : null,
-                episode.airDate ? episode.airDate.slice(0, 4) : null,
+                airDate,
               ].filter((part): part is string => part !== null);
               return (
                 <button
@@ -137,13 +245,13 @@ export default function EpisodeList({
                   onClick={() =>
                     onNavigate(selectedSeason, episode.episodeNumber)
                   }
-                  className={`group flex min-h-11 w-full gap-3 rounded-card p-2 text-left transition-colors duration-[350ms] ease-in-out ${
+                  className={`group flex min-h-11 w-full gap-3 rounded-card p-2 text-left transition-colors duration-[350ms] ease-in-out md:gap-4 md:p-2.5 ${
                     isCurrent
-                      ? "material-card ring-1 ring-accent [@media(pointer:coarse)]:ring-2"
+                      ? "material-card ring-1 ring-emerald/70 [@media(any-pointer:coarse)]:ring-2"
                       : "material-card hover:border-white/20"
                   }`}
                 >
-                  <div className="relative aspect-video w-36 shrink-0 overflow-hidden rounded-ctl bg-surface-2 max-sm:w-28">
+                  <div className="relative aspect-video w-28 shrink-0 self-start overflow-hidden rounded-ctl bg-surface-2 sm:w-36 md:w-44">
                     {episode.stillPath ? (
                       <TmdbImage
                         path={episode.stillPath}
@@ -151,7 +259,7 @@ export default function EpisodeList({
                         alt=""
                         width={256}
                         height={144}
-                        className="touch-no-hover h-full w-full object-cover transition-transform duration-[350ms] ease-[cubic-bezier(0.4,0,0.2,1)] group-hover:scale-[1.04]"
+                        className="touch-no-hover h-full w-full object-cover"
                       />
                     ) : (
                       <div
@@ -162,21 +270,16 @@ export default function EpisodeList({
                     {isCurrent && (
                       // a real position marker, not a status claim: this is the row the route points at
                       <span className="absolute inset-0 grid place-items-center bg-canvas/40">
-                        <span className="rounded-ctl bg-accent px-2 py-0.5 text-[11px] font-bold text-canvas">
+                        <span className="rounded-ctl border border-emerald/40 bg-canvas/75 px-2 py-0.5 text-[11px] font-bold text-emerald">
                           Now playing
                         </span>
                       </span>
                     )}
                   </div>
+
                   <div className="min-w-0 flex-1 py-0.5">
                     <div className="flex items-baseline gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-display text-sm font-semibold text-ink">
-                        {isCurrent && (
-                          <span
-                            className="h-1.5 w-1.5 rounded-full bg-accent"
-                            aria-hidden="true"
-                          />
-                        )}
+                      <span className="shrink-0 font-display text-sm font-semibold text-ink">
                         E{episode.episodeNumber}
                       </span>
                       <span className="truncate text-sm text-ink">
@@ -195,11 +298,18 @@ export default function EpisodeList({
                       </span>
                     )}
                     {episode.overview && (
-                      <p className="mt-1 line-clamp-2 text-xs text-ink-dim [@media(hover:hover)]:max-h-0 [@media(hover:hover)]:overflow-hidden [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:transition-all [@media(hover:hover)]:duration-[350ms] [@media(hover:hover)]:ease-in-out [@media(hover:hover)]:group-hover:max-h-28 [@media(hover:hover)]:group-hover:line-clamp-none [@media(hover:hover)]:group-hover:opacity-100">
+                      <p className="mt-1 line-clamp-2 max-w-[72ch] text-xs leading-relaxed text-ink-dim sm:text-[13px]">
                         {episode.overview}
                       </p>
                     )}
                   </div>
+
+                  <span
+                    aria-hidden="true"
+                    className="grid size-11 shrink-0 place-items-center self-center rounded-full border-2 border-white/40 text-ink transition-colors duration-[250ms] ease-smooth group-hover:border-white/80"
+                  >
+                    <Play size={18} className="fill-current" />
+                  </span>
                 </button>
               );
             })}

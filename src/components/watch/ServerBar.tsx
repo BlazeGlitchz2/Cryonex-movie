@@ -34,13 +34,13 @@ export default function ServerBar({
   extra,
 }: ServerBarProps) {
   return (
-    <div className="material-dock relative flex min-w-0 max-w-full flex-wrap items-center justify-between gap-x-2.5 gap-y-2 rounded-hero px-3 py-2">
-      <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
+    <div className="material-dock relative flex min-w-0 max-w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-hero px-3 py-2">
+      <div className="flex min-w-0 flex-1 basis-64 items-center gap-2.5">
         <Link
           to="/"
           aria-label="Back to browse"
           title="Back to browse"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-[250ms] ease-smooth hover:border-white [@media(pointer:coarse)]:size-11"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-[250ms] ease-smooth hover:border-white [@media(any-pointer:coarse)]:size-11"
         >
           <ArrowLeft size={19} aria-hidden="true" />
         </Link>
@@ -61,27 +61,8 @@ export default function ServerBar({
         )}
       </div>
 
-      <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:justify-between">
-        <motion.button
-          type="button"
-          onClick={onToggleCinemaDim}
-          aria-pressed={cinemaDim}
-          aria-label="Cinema dim"
-          title={cinemaDim ? "Turn cinema dim off" : "Turn cinema dim on"}
-          whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
-          className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-[250ms] ease-smooth [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:px-3.5 ${
-            cinemaDim
-              ? "border-white/30 bg-white/[0.14] text-ink"
-              : "border-hairline bg-white/[0.06] text-ink-dim hover:border-white/20 hover:bg-white/[0.1] hover:text-ink"
-          }`}
-        >
-          {cinemaDim ? (
-            <Sun size={15} aria-hidden="true" />
-          ) : (
-            <Moon size={15} aria-hidden="true" />
-          )}
-          <span className="hidden sm:inline">Cinema Dim</span>
-        </motion.button>
+      <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+        <ServerDropdown align="end" showCycleButtons />
 
         {onReloadStream && (
           <motion.button
@@ -90,7 +71,7 @@ export default function ServerBar({
             aria-label="Reload stream"
             title="Reload stream"
             whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-hairline bg-white/[0.06] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.1] hover:text-ink [@media(pointer:coarse)]:size-11"
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-hairline bg-white/[0.06] text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/20 hover:bg-white/[0.1] hover:text-ink [@media(any-pointer:coarse)]:size-11"
           >
             <RotateCcw size={15} aria-hidden="true" />
           </motion.button>
@@ -105,7 +86,7 @@ export default function ServerBar({
           }
           title={wideTheater ? "Standard theater width" : "Wide theater width"}
           whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
-          className={`hidden size-9 shrink-0 place-items-center rounded-full border transition-colors duration-[250ms] ease-smooth md:grid [@media(pointer:coarse)]:size-11 ${
+          className={`hidden size-9 shrink-0 place-items-center rounded-full border transition-colors duration-[250ms] ease-smooth md:grid [@media(any-pointer:coarse)]:size-11 ${
             wideTheater
               ? "border-white/30 bg-white/[0.14] text-ink"
               : "border-hairline bg-white/[0.06] text-ink-dim hover:border-white/20 hover:bg-white/[0.1] hover:text-ink"
@@ -118,9 +99,28 @@ export default function ServerBar({
           )}
         </motion.button>
 
-        {extra}
+        <motion.button
+          type="button"
+          onClick={onToggleCinemaDim}
+          aria-pressed={cinemaDim}
+          aria-label="Cinema dim"
+          title={cinemaDim ? "Turn cinema dim off" : "Turn cinema dim on"}
+          whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
+          className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-[250ms] ease-smooth [@media(any-pointer:coarse)]:min-h-11 [@media(any-pointer:coarse)]:min-w-11 [@media(any-pointer:coarse)]:justify-center [@media(any-pointer:coarse)]:px-3.5 ${
+            cinemaDim
+              ? "border-white/30 bg-white/[0.14] text-ink"
+              : "border-hairline bg-white/[0.06] text-ink-dim hover:border-white/20 hover:bg-white/[0.1] hover:text-ink"
+          }`}
+        >
+          {cinemaDim ? (
+            <Sun size={15} aria-hidden="true" />
+          ) : (
+            <Moon size={15} aria-hidden="true" />
+          )}
+          <span className="hidden xl:inline">Cinema Dim</span>
+        </motion.button>
 
-        <ServerDropdown align="end" showCycleButtons />
+        {extra}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -15,6 +16,12 @@ const rise: Variants = {
   hidden: { opacity: 0, y: 8 },
   show: { opacity: 1, y: 0, transition: { duration: 0.3, ease: EXPO_OUT } },
 };
+
+const AVATAR =
+  "h-24 w-24 rounded-full border border-hairline object-cover object-top md:h-28 md:w-28 lg:h-32 lg:w-32";
+
+const ARROW =
+  "absolute top-7 z-10 hidden size-9 place-items-center rounded-full border border-white/25 bg-surface/90 text-ink backdrop-blur-md transition-colors duration-[250ms] ease-smooth hover:border-white/60 [@media(any-pointer:coarse)]:size-11 lg:grid lg:top-10";
 
 export default function CastScroller({ cast }: { cast: CastMember[] }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -48,8 +55,16 @@ export default function CastScroller({ cast }: { cast: CastMember[] }) {
     if (!scroller) {
       return;
     }
-    const distance = Math.max(240, scroller.clientWidth * 0.75) * direction;
+    const distance = Math.max(280, scroller.clientWidth * 0.8) * direction;
     scroller.scrollBy({ left: distance, behavior: "smooth" });
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+      return;
+    }
+    event.preventDefault();
+    scrollByPage(event.key === "ArrowLeft" ? -1 : 1);
   };
 
   return (
@@ -64,7 +79,7 @@ export default function CastScroller({ cast }: { cast: CastMember[] }) {
             transition={{ duration: 0.22, ease: EXPO_OUT }}
             onClick={() => scrollByPage(-1)}
             aria-label="Scroll cast left"
-            className="absolute left-0 top-8 z-10 hidden size-9 place-items-center rounded-full border border-white/25 [@media(pointer:coarse)]:size-11 bg-surface/90 text-ink backdrop-blur-md transition-colors duration-[250ms] ease-smooth hover:border-white/60 lg:grid"
+            className={`${ARROW} left-0`}
           >
             <ChevronLeft size={16} aria-hidden="true" />
           </motion.button>
@@ -76,13 +91,17 @@ export default function CastScroller({ cast }: { cast: CastMember[] }) {
         variants={stagger}
         initial="hidden"
         animate="show"
-        className="flex gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        tabIndex={0}
+        role="region"
+        aria-label="Cast"
+        onKeyDown={onKeyDown}
+        className="flex snap-x snap-mandatory gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-5"
       >
         {cast.map((member) => (
           <motion.figure
             key={member.id}
             variants={rise}
-            className="group w-24 shrink-0 text-center"
+            className="group w-24 shrink-0 snap-start text-center md:w-28 lg:w-32"
             initial="rest"
             animate="rest"
             whileHover="hover"
@@ -99,21 +118,21 @@ export default function CastScroller({ cast }: { cast: CastMember[] }) {
                   path={member.profilePath}
                   size="w500"
                   alt=""
-                  width={96}
-                  height={96}
-                  className="h-24 w-24 rounded-full border border-hairline object-cover object-top"
+                  width={128}
+                  height={128}
+                  className={AVATAR}
                 />
               ) : (
                 <div
                   aria-hidden="true"
-                  className="flex h-24 w-24 items-center justify-center rounded-full border border-hairline bg-surface-2 font-display text-2xl text-ink-dim"
+                  className={`${AVATAR} flex items-center justify-center bg-surface-2 font-display text-2xl text-ink-dim`}
                 >
                   {member.name.charAt(0).toUpperCase()}
                 </div>
               )}
             </motion.div>
             <figcaption className="mt-2">
-              <p className="line-clamp-2 text-xs font-medium text-ink">
+              <p className="line-clamp-2 text-xs font-medium text-ink md:text-[13px]">
                 {member.name}
               </p>
               {member.character && (
@@ -136,7 +155,7 @@ export default function CastScroller({ cast }: { cast: CastMember[] }) {
             transition={{ duration: 0.22, ease: EXPO_OUT }}
             onClick={() => scrollByPage(1)}
             aria-label="Scroll cast right"
-            className="absolute right-0 top-8 z-10 hidden size-9 place-items-center rounded-full border border-white/25 [@media(pointer:coarse)]:size-11 bg-surface/90 text-ink backdrop-blur-md transition-colors duration-[250ms] ease-smooth hover:border-white/60 lg:grid"
+            className={`${ARROW} right-0`}
           >
             <ChevronRight size={16} aria-hidden="true" />
           </motion.button>
