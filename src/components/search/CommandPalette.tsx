@@ -1,606 +1,255 @@
 import { useQuery } from "@tanstack/react-query";
-import { Command } from "cmdk";
-import { AnimatePresence, motion } from "framer-motion";
-import { Search, X } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
-} from "react";
+import { ArrowUpRight, Check, ChevronDown, Search, Star, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
-import { BACKDROP_FADE, dialogVariants } from "../../services/motion";
-import {
-  fetchTrendingAll,
-  searchMulti,
-} from "../../services/tmdb";
+import { fetchTrendingAll, searchMulti } from "../../services/tmdb";
+import { useAppStore } from "../../store/useAppStore";
+import { useProfileStore } from "../../store/useProfileStore";
 import { useSearchHistoryStore } from "../../store/useSearchHistoryStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem } from "../../types/media";
-import { standardQueryOptions } from "../shared/MediaRow";
+import { ChoiceGroup } from "../shared/ChoiceGroup";
 import TmdbImage from "../shared/TmdbImage";
+import { standardQueryOptions } from "../shared/catalogueUtils";
+import { containTab, useOverlayFocus, useSearchReturn, type SearchReturn } from "./overlays";
+import { DeferredArt } from "./DeferredArt";
+import "./finder.css";
 
-// AppShell owns the same query; matching it keeps one nav/chrome breakpoint contract
-const DESKTOP_QUERY = window.matchMedia("(min-width: 1024px)");
-
-function subscribeDesktop(onChange: () => void) {
-  DESKTOP_QUERY.addEventListener("change", onChange);
-  return () => DESKTOP_QUERY.removeEventListener("change", onChange);
-}
-
-type TypeFilter = "all" | "movie" | "tv";
-
-const FILTER_OPTIONS: { id: TypeFilter; label: string }[] = [
+const FILTER_OPTIONS = [
   { id: "all", label: "All" },
   { id: "movie", label: "Movies" },
   { id: "tv", label: "TV Shows" },
-];
+] as const;
+const itemKey = (item: MediaItem) => `${item.mediaType}-${item.id}`;
+const meta = (item: MediaItem) =>
+  [item.mediaType === "tv" ? "TV Show" : "Movie", item.releaseYear].filter(Boolean).join(" · ");
 
-// results land while the owner still types; 300ms felt like a wait
-const DEBOUNCE_MS = 160;
-
-function Kbd({ children }: { children: ReactNode }) {
+function Recent({ pick }: { pick: (query: string) => void }) {
+  const { recent, removeRecent, clearRecent } = useSearchHistoryStore();
+  if (!recent.length) return null;
   return (
-    <kbd className="rounded-ctl border border-hairline bg-surface px-1.5 py-0.5 text-[10px] leading-none text-ink">
-      {children}
-    </kbd>
-  );
-}
-
-function PosterThumb({ item }: { item: MediaItem }) {
-  const letter = item.title.charAt(0).toUpperCase();
-  if (!item.posterPath) {
-    return (
-      <div
-        aria-hidden="true"
-        className="flex h-14 w-9 shrink-0 items-center justify-center rounded-ctl border border-hairline bg-surface-2 font-display text-lg text-ink-dim"
-      >
-        {letter}
+    <section className="find-recent" aria-label="Recent searches">
+      <div>
+        <h3>Recent searches</h3>
+        <button type="button" aria-label="Clear recent searches" onClick={clearRecent}>Clear</button>
       </div>
-    );
-  }
-  return (
-    <TmdbImage
-      // tmdb.ts exposes no thumb size; w500 is the smallest allowed.
-      path={item.posterPath}
-      size="w500"
-      alt=""
-      width={36}
-      height={56}
-      className="h-14 w-9 shrink-0 rounded-ctl border border-hairline object-cover"
-    />
-  );
-}
-
-function ResultRow({
-  item,
-  onSelect,
-}: {
-  item: MediaItem;
-  onSelect: (item: MediaItem) => void;
-}) {
-  const typeLabel = item.mediaType === "movie" ? "Movie" : "TV Show";
-  const subParts = [
-    item.releaseYear !== null ? String(item.releaseYear) : null,
-    typeLabel,
-  ].filter((part): part is string => part !== null);
-
-  return (
-    <Command.Item
-      value={`${item.mediaType}-${item.id}`}
-      onSelect={() => onSelect(item)}
-      className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left outline-none transition-colors duration-150 ease-smooth data-[selected=true]:bg-white/[0.08] data-[selected=true]:ring-1 data-[selected=true]:ring-inset data-[selected=true]:ring-white/55 [@media(pointer:coarse)]:min-h-[60px]"
-    >
-      <PosterThumb item={item} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-display text-sm font-semibold text-ink">
-          {item.title}
-        </span>
-        {subParts.length > 0 && (
-          <span className="mt-0.5 block text-xs text-ink-dim">
-            {subParts.join(" · ")}
-          </span>
-        )}
-      </span>
-      {item.voteAverage > 0 && (
-        <span className="shrink-0 text-xs font-semibold text-emerald">
-          {item.voteAverage.toFixed(1)}
-        </span>
-      )}
-    </Command.Item>
-  );
-}
-
-function RecentSection({
-  recent,
-  onPick,
-  onRemove,
-  onClear,
-}: {
-  recent: string[];
-  onPick: (query: string) => void;
-  onRemove: (query: string) => void;
-  onClear: () => void;
-}) {
-  return (
-    <div className="py-3">
-      <div className="flex items-center justify-between px-4">
-        <span className="text-xs font-medium text-ink-dim">
-          Recent searches
-        </span>
-        {recent.length > 1 && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="flex min-h-9 items-center px-1 text-xs text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
-          >
-            Clear
-          </button>
-        )}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-2 px-4">
-        {recent.map((query) => (
-          <span
-            key={query}
-            className="flex items-center overflow-hidden rounded-full bg-white/[0.07] transition-colors duration-[250ms] ease-smooth hover:bg-white/[0.15]"
-          >
-            <button
-              type="button"
-              onClick={() => onPick(query)}
-              className="max-w-40 truncate px-2.5 py-1 text-left text-xs text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
-            >
-              {query}
+      <div>
+        {recent.map((term) => (
+          <div key={term}>
+            <button type="button" onClick={() => pick(term)}>{term}</button>
+            <button type="button" aria-label={`Remove ${term} from recent searches`} onClick={() => removeRecent(term)}>
+              <X size={13} aria-hidden />
             </button>
-            <button
-              type="button"
-              aria-label={`Remove ${query} from recent searches`}
-              onClick={() => onRemove(query)}
-              className="border-l border-hairline px-1.5 py-1 text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink max-lg:min-h-11 max-lg:min-w-11 max-lg:px-2 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:px-2"
-            >
-              <X size={11} aria-hidden="true" />
-            </button>
-          </span>
+          </div>
         ))}
+      </div>
+    </section>
+  );
+}
+
+function Result({ item, active, onOpen, onMove }: {
+  item: MediaItem;
+  active: boolean;
+  onOpen: () => void;
+  onMove: () => void;
+}) {
+  const saved = useAppStore((s) => s.isInWatchlist(item.id, item.mediaType));
+  return (
+    <div role="option" id={`find-${itemKey(item)}`} aria-selected={active}
+      onPointerMove={(e) => { if (!active && e.pointerType === "mouse") onMove(); }}
+      onClick={onOpen}>
+      <div className="find-poster">
+        {item.posterPath && <DeferredArt path={item.posterPath} poster />}
+      </div>
+      <div className="find-title">
+        <strong>{item.title}</strong>
+        <span>{meta(item)}{saved && <><Check size={14} aria-hidden />My List</>}</span>
+      </div>
+      {item.voteAverage > 0 && <span className="find-rating">
+        <Star size={13} fill="currentColor" aria-hidden /><span className="sr-only">TMDB </span>{item.voteAverage.toFixed(1)}
+      </span>}
+      <ArrowUpRight className="find-open" size={18} aria-hidden />
+    </div>
+  );
+}
+
+function Preview({ item, open }: { item: MediaItem; open: () => void }) {
+  const art = item.backdropPath ?? item.posterPath;
+  return (
+    <aside className="find-preview" aria-label="Selected title">
+      {art && <TmdbImage key={art} path={art} size="w780" alt="" width={780} height={439} className="find-art" />}
+      <div>
+        <span>{meta(item)}</span>
+        <h2>{item.title}</h2>
+        {item.overview && <p>{item.overview}</p>}
+        <button type="button" data-action="primary" onClick={open}>View details <ArrowUpRight size={18} aria-hidden /></button>
+      </div>
+    </aside>
+  );
+}
+
+function Finder({ previous, close }: { previous: SearchReturn | null; close: () => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const restoreY = useRef(previous?.scroll);
+  const [raw, setRaw] = useState(previous?.raw ?? "");
+  const [term, setTerm] = useState(raw.trim());
+  const [type, setType] = useState<SearchReturn["type"]>(previous?.type ?? "all");
+  const [year, setYear] = useState(previous?.year ?? "");
+  const [selected, setSelected] = useState(previous?.selected ?? "");
+  const profileId = useProfileStore((s) => s.activeProfileId);
+  const text = raw.trim();
+  const ready = text.length >= 2 && text === term;
+  const trending = !text;
+
+  useOverlayFocus(input);
+  useEffect(() => {
+    if (text === term) return;
+    const timer = window.setTimeout(() => setTerm(text), 160);
+    return () => window.clearTimeout(timer);
+  }, [text, term]);
+
+  const weekly = useQuery({
+    queryKey: ["trending"], queryFn: fetchTrendingAll, enabled: trending,
+    ...standardQueryOptions,
+  });
+  const search = useQuery({
+    // Moving to the new key as soon as the user types cancels the old request,
+    // even while the next keystroke is still being debounced.
+    queryKey: ["search", profileId, text],
+    queryFn: ({ signal }) => searchMulti(text, signal),
+    enabled: ready,
+    ...standardQueryOptions,
+  });
+  const query = trending ? weekly : search;
+  const short = text.length === 1;
+  const waiting = !short && ((!trending && !ready) || query.isPending);
+  const all = !waiting && !short && !query.isError ? query.data ?? [] : [];
+  const years = [...new Set(all.flatMap((m) => m.releaseYear ? [m.releaseYear] : []))].sort((a,b) => b - a);
+  // Preserve provider relevance across TV and film. Only filter real metadata.
+  const matches = all.filter((m) => (type === "all" || type === m.mediaType) && (!year || String(m.releaseYear) === year));
+  const index = Math.max(0, matches.findIndex((m) => itemKey(m) === selected));
+  const current = matches[index];
+  const resetList = () => {
+    restoreY.current = undefined;
+    setSelected("");
+    if (list.current) list.current.scrollTop = 0;
+  };
+  const change = (value: string) => {
+    setRaw(value);
+    setYear("");
+    resetList();
+  };
+
+  useLayoutEffect(() => {
+    if (!current || !list.current || restoreY.current == null) return;
+    list.current.scrollTop = restoreY.current;
+    restoreY.current = undefined;
+  }, [current]);
+
+  function go(item: MediaItem) {
+    if (text && !ready) return;
+    if (ready) useSearchHistoryStore.getState().addRecent(text);
+    useSearchReturn.setState({ ticket: {
+      raw, type, year, profileId, selected: itemKey(item), scroll: list.current?.scrollTop ?? 0,
+    } });
+    useUIStore.getState().openDetail({ id: item.id, mediaType: item.mediaType });
+  }
+  function onKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (!current || event.nativeEvent.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      go(current);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = (index + (event.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length;
+      const key = itemKey(matches[next]);
+      setSelected(key);
+      document.getElementById("find-" + key)?.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  const filter = type !== "all" || !!year;
+  const heading = trending ? "Trending this week" : matches.length === 1 ? "1 result" : `${matches.length} results`;
+  return (
+    <div className="find-veil" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div role="dialog" aria-modal="true" aria-label="Search movies and series"
+        className={`scope-search material-modal find-room${current ? " has-match" : ""}`}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !e.nativeEvent.isComposing && !e.defaultPrevented) { e.preventDefault(); close(); }
+          containTab(e);
+        }}>
+        <div className="find-field">
+          <Search aria-hidden size={22} />
+          <input id="command-search" ref={input} role="combobox" aria-autocomplete="list" aria-expanded={!!current}
+            aria-label="Search movies and series" placeholder="Search movies and series"
+            autoComplete="off" autoCapitalize="off" spellCheck={false}
+            aria-controls="find-list" aria-activedescendant={current ? "find-" + itemKey(current) : undefined}
+            value={raw} onChange={(e) => change(e.target.value)} onKeyDown={onKey} />
+          {!!raw && <button type="button" aria-label="Clear search" onClick={() => { change(""); input.current?.focus(); }}>
+            <X size={18} aria-hidden />
+          </button>}
+          <button type="button" aria-label="Close search" onClick={close}>Close</button>
+        </div>
+        <div className="find-filters">
+          <ChoiceGroup label="Filter results by type" options={FILTER_OPTIONS} value={type}
+            onChange={(value) => { setType(value); resetList(); }} />
+          {(years.length > 1 || year) && <div className="find-year">
+            <select aria-label="Release year" value={year} onChange={(e) => { setYear(e.target.value); resetList(); }}>
+              <option value="">Year</option>
+              {years.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            <ChevronDown size={14} aria-hidden />
+          </div>}
+        </div>
+        <div ref={list} className="find-results">
+          {trending && <Recent pick={(value) => { change(value); input.current?.focus(); }} />}
+          {short ? <p className="find-message" role="status">Type at least 2 characters to search.</p>
+            : waiting ? <div role="status" aria-busy="true" aria-label="Searching titles" className="find-message">
+              {[0,1,2,3].map((i) => <div key={i} className="shimmer h-16 rounded-ctl" />)}
+            </div>
+            : query.isError ? <div className="find-message" role="alert">
+              <h3>{trending ? "Couldn’t load trending titles." : "Search failed."}</h3>
+              <p>{query.error.message}</p>
+              <button type="button" data-action="secondary" onClick={() => void query.refetch()}>Try again</button>
+            </div>
+            : !current ? <div className="find-message" role="status">
+              <h3>{trending ? "No trending titles found." : `No results for “${text}”.`}</h3>
+              {filter ? <button type="button" data-action="secondary" onClick={() => {
+                setType("all"); setYear(""); resetList(); input.current?.focus();
+              }}>Show all types and years</button> : <p>Try another title or check the spelling.</p>}
+            </div>
+            : <h3 role="status">{heading}</h3>}
+          <div id="find-list" role="listbox" aria-label="Titles">
+            {matches.map((item) => <Result key={itemKey(item)} item={item} active={item === current}
+              onOpen={() => go(item)} onMove={() => setSelected(itemKey(item))} />)}
+          </div>
+        </div>
+        {current && <Preview item={current} open={() => go(current)} />}
+        <footer aria-hidden><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+          <span><kbd>Enter</kbd> Open</span><span><kbd>Esc</kbd> Close</span>
+        </footer>
       </div>
     </div>
   );
 }
 
-function TrendingSection({
-  typeFilter,
-  onSelect,
-}: {
-  typeFilter: TypeFilter;
-  onSelect: (item: MediaItem) => void;
-}) {
-  const trending = useQuery({
-    queryKey: ["trending"],
-    queryFn: fetchTrendingAll,
-    ...standardQueryOptions,
-  });
-
-  if (trending.isLoading) {
-    return (
-      <div className="space-y-2 px-4 py-3" aria-hidden="true">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex items-center gap-3 py-1">
-            <div className="shimmer h-14 w-9 rounded-ctl" />
-            <div className="flex-1 space-y-2">
-              <div className="shimmer h-4 w-2/5 rounded" />
-              <div className="shimmer h-3 w-1/5 rounded" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (trending.isError) {
-    return (
-      <div className="px-4 py-4">
-        <p className="text-sm text-ink">Could not load trending titles.</p>
-        <p className="mt-1 text-xs text-ink-dim">
-          {trending.error instanceof Error
-            ? trending.error.message
-            : "Check your TMDB connection and try again."}
-        </p>
-      </div>
-    );
-  }
-
-  const items = (trending.data ?? [])
-    .filter((item) => typeFilter === "all" || item.mediaType === typeFilter)
-    .slice(0, 6);
-
-  if (items.length === 0) {
-    return null;
-  }
-
-  return (
-    <Command.Group
-      heading={
-        <span className="block px-4 pb-1 pt-2 text-xs font-medium text-ink-dim">
-          Popular right now
-        </span>
-      }
-    >
-      {items.map((item) => (
-        <ResultRow
-          key={`trending-${item.mediaType}-${item.id}`}
-          item={item}
-          onSelect={onSelect}
-        />
-      ))}
-    </Command.Group>
-  );
-}
-
-interface ResultGroup {
-  label: string;
-  items: MediaItem[];
-}
-
-function groupResults(items: MediaItem[]): ResultGroup[] {
-  const groups: ResultGroup[] = [];
-  for (const type of ["movie", "tv"] as const) {
-    const grouped = items.filter((item) => item.mediaType === type);
-    if (grouped.length > 0) {
-      groups.push({
-        label: type === "movie" ? "Movies" : "TV Shows",
-        items: grouped,
-      });
-    }
-  }
-  return groups;
-}
-
-function PalettePanel({ onClose }: { onClose: () => void }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const isDesktop = useSyncExternalStore(
-    subscribeDesktop,
-    () => DESKTOP_QUERY.matches,
-  );
-
-  const [raw, setRaw] = useState("");
-  const [query, setQuery] = useState("");
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
-
-  const openDetail = useUIStore((state) => state.openDetail);
-  const recent = useSearchHistoryStore((state) => state.recent);
-  const addRecent = useSearchHistoryStore((state) => state.addRecent);
-  const removeRecent = useSearchHistoryStore((state) => state.removeRecent);
-  const clearRecent = useSearchHistoryStore((state) => state.clearRecent);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(raw);
-    }, DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [raw]);
-
-  const trimmed = query.trim();
-  const inputEmpty = raw.trim().length === 0;
-  const { data: results, isLoading, error, refetch } = useQuery({
-    queryKey: ["search", query],
-    queryFn: () => searchMulti(query),
-    enabled: trimmed.length > 1,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
-
-  useEffect(() => {
-    // only queries that returned results earn a place in history
-    if (results && results.length > 0 && trimmed.length > 1) {
-      addRecent(trimmed);
-    }
-  }, [results, trimmed, addRecent]);
-
-  const go = useCallback(
-    (item: MediaItem) => {
-      // openDetail closes the palette itself and opens the detail modal
-      openDetail({ id: item.id, mediaType: item.mediaType });
-    },
-    [openDetail],
-  );
-
-  useEffect(() => {
-    const previouslyFocused =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    // the shell owns scrolling, so lock the canvas scroller, not the body
-    const canvas = document.getElementById("canvas-scroll");
-    const previousOverflow = canvas?.style.overflow ?? "";
-    if (canvas) {
-      canvas.style.overflow = "hidden";
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      if (canvas) {
-        canvas.style.overflow = previousOverflow;
-      }
-      previouslyFocused?.focus();
-    };
-  }, [onClose]);
-
-  const filteredResults = useMemo(() => {
-    const list = results ?? [];
-    if (typeFilter === "all") {
-      return list;
-    }
-    return list.filter((item) => item.mediaType === typeFilter);
-  }, [results, typeFilter]);
-
-  const groups = useMemo(
-    () => groupResults(filteredResults),
-    [filteredResults],
-  );
-
-  const onPanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Tab") {
-      return;
-    }
-    event.preventDefault();
-    const focusables = Array.from(
-      panelRef.current?.querySelectorAll<HTMLElement>(
-        "button, input, select, [href]",
-      ) ?? [],
-    ).filter((el) => !el.hasAttribute("disabled"));
-    if (focusables.length === 0) {
-      return;
-    }
-    const current = focusables.indexOf(
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : focusables[0],
-    );
-    const next = event.shiftKey
-      ? current <= 0
-        ? focusables.length - 1
-        : current - 1
-      : current === -1 || current === focusables.length - 1
-        ? 0
-        : current + 1;
-    focusables[next]?.focus();
-  };
-
-  let resultsContent: ReactNode;
-  if (inputEmpty) {
-    resultsContent = (
-      <div>
-        {recent.length > 0 && (
-          <RecentSection
-            recent={recent}
-            onPick={(picked) => {
-              setRaw(picked);
-              inputRef.current?.focus();
-            }}
-            onRemove={removeRecent}
-            onClear={clearRecent}
-          />
-        )}
-        <TrendingSection typeFilter={typeFilter} onSelect={go} />
-      </div>
-    );
-  } else if (trimmed.length < 2) {
-    resultsContent = (
-      <div className="flex items-center gap-3 px-4 py-6 text-sm text-ink-dim">
-        <Search size={16} aria-hidden="true" />
-        Type at least 2 characters to search movies and series
-      </div>
-    );
-  } else if (isLoading) {
-    resultsContent = (
-      <div className="space-y-1 py-2" aria-hidden="true">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex items-center gap-3 px-4 py-2">
-            <div className="shimmer h-14 w-9 rounded-ctl" />
-            <div className="flex-1 space-y-2">
-              <div className="shimmer h-4 w-2/5 rounded" />
-              <div className="shimmer h-3 w-1/5 rounded" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  } else if (error) {
-    resultsContent = (
-      <div className="px-4 py-6">
-        <p className="text-sm font-medium text-ink">Search failed.</p>
-        <p className="mt-1 text-sm text-ink-dim">
-          {error instanceof Error
-            ? error.message
-            : "Something went wrong while searching TMDB."}
-        </p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="mt-3 rounded-ctl bg-accent px-3.5 py-1.5 text-xs font-semibold text-canvas transition-colors duration-[250ms] ease-smooth hover:bg-white/80 max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
-        >
-          Try again
-        </button>
-      </div>
-    );
-  } else if (filteredResults.length === 0) {
-    const typeText =
-      typeFilter === "movie"
-        ? "movies"
-        : typeFilter === "tv"
-          ? "TV shows"
-          : "results";
-    resultsContent = (
-      <div className="px-4 py-6 text-sm text-ink-dim">
-        <p className="text-ink">
-          No {typeText} found for &ldquo;{trimmed}&rdquo;.
-        </p>
-        <p className="mt-1">
-          {typeFilter !== "all"
-            ? "Try switching the filter to All or search another title."
-            : "Try another title."}
-        </p>
-      </div>
-    );
-  } else {
-    resultsContent = (
-      <>
-        {groups.map((group) => (
-          <Command.Group
-            key={group.label}
-            heading={
-              <span className="block px-4 pb-1 pt-3 text-xs font-medium text-ink-dim">
-                {group.label} · {group.items.length}
-              </span>
-            }
-          >
-            {group.items.map((item) => (
-              <ResultRow
-                key={`${item.mediaType}-${item.id}`}
-                item={item}
-                onSelect={go}
-              />
-            ))}
-          </Command.Group>
-        ))}
-      </>
-    );
-  }
-
-  return (
-    <motion.div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-md lg:items-start lg:pt-[18vh]"
-      variants={BACKDROP_FADE}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <motion.div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command palette"
-        className="material-modal w-full overflow-hidden rounded-t-[24px] pb-[env(safe-area-inset-bottom,0px)] lg:w-[640px] lg:max-w-[calc(100vw-3rem)] lg:rounded-[24px] lg:pb-0"
-        variants={dialogVariants(isDesktop)}
-        initial="initial"
-        animate="animate"
-        exit="exit"
-        onKeyDown={onPanelKeyDown}
-      >
-        <Command
-          shouldFilter={false}
-          loop
-          label="Search movies and series"
-          className="flex flex-col overflow-hidden"
-        >
-          <div className="flex items-center gap-3 border-b border-hairline px-4 focus-within:ring-2 focus-within:ring-inset focus-within:ring-white/60">
-            <Search size={16} aria-hidden="true" className="shrink-0 text-ink-dim" />
-            <label htmlFor="command-search" className="sr-only">
-              Search movies and series
-            </label>
-            <Command.Input
-              id="command-search"
-              ref={inputRef}
-              autoFocus
-              value={raw}
-              onValueChange={setRaw}
-              placeholder="Search movies and series"
-              // iOS zooms any focused input under 16px, so touch keeps 16px text in a 44px field
-              className="w-full bg-transparent py-3.5 text-sm text-ink placeholder:text-ink-dim focus:outline-none max-lg:min-h-11 max-lg:text-base [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base"
-            />
-            {raw.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setRaw("");
-                  inputRef.current?.focus();
-                }}
-                aria-label="Clear search"
-                className="grid size-7 shrink-0 place-items-center rounded-full text-ink-dim transition-colors duration-[250ms] ease-smooth hover:bg-white/[0.08] hover:text-ink max-lg:size-11 [@media(pointer:coarse)]:size-11"
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          <div
-            role="radiogroup"
-            aria-label="Filter results by type"
-            className="flex items-center gap-1.5 border-b border-hairline px-4 py-2"
-          >
-            {FILTER_OPTIONS.map((option) => {
-              const selected = typeFilter === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    setTypeFilter(option.id);
-                    inputRef.current?.focus();
-                  }}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-[250ms] ease-smooth max-lg:min-h-11 max-lg:px-4 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 ${
-                    selected
-                      ? "border-white/25 bg-white/[0.14] text-ink"
-                      : "border-hairline bg-white/[0.03] text-ink-dim hover:border-white/15 hover:bg-white/[0.08] hover:text-ink"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <Command.List className="max-h-[50vh] overflow-y-auto overscroll-contain [@media(pointer:coarse)]:max-h-[60dvh]">
-            {resultsContent}
-          </Command.List>
-        </Command>
-
-        {/* key caps are a desktop legend; touch has no keyboard to advertise */}
-        <div className="hidden items-center justify-end gap-4 border-t border-hairline px-4 py-2.5 text-xs text-ink-dim lg:flex">
-          <span className="flex items-center gap-1">
-            <Kbd>↑</Kbd>
-            <Kbd>↓</Kbd> to navigate
-          </span>
-          <span className="flex items-center gap-1">
-            <Kbd>Enter</Kbd> to open
-          </span>
-          <span className="flex items-center gap-1">
-            <Kbd>Esc</Kbd> to close
-          </span>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
-
 export default function CommandPalette() {
-  const commandOpen = useUIStore((state) => state.commandOpen);
-  const setCommandOpen = useUIStore((state) => state.setCommandOpen);
-
-  const close = useCallback(() => setCommandOpen(false), [setCommandOpen]);
-
-  useKeyboardShortcut("mod+k", () => setCommandOpen(!commandOpen));
-
-  return (
-    <AnimatePresence>
-      {commandOpen && <PalettePanel key="command-palette" onClose={close} />}
-    </AnimatePresence>
-  );
+  const open = useUIStore((s) => s.commandOpen);
+  const detail = useUIStore((s) => s.detail);
+  const profile = useProfileStore((s) => s.activeProfileId);
+  const previous = useSearchReturn((s) => s.ticket);
+  useLayoutEffect(() => {
+    if (previous && ((!detail && !open) || previous.profileId !== profile))
+      useSearchReturn.setState({ ticket: null });
+  }, [open, detail, previous, profile]);
+  useEffect(() => () => { useSearchReturn.setState({ ticket: null }); }, []);
+  useKeyboardShortcut("mod+k", () => {
+    const ui = useUIStore.getState();
+    if (!ui.sourcesOpen) useUIStore.setState({ commandOpen: !ui.commandOpen, detail: null });
+  });
+  return open && !detail
+    ? <Finder key={profile} previous={previous?.profileId === profile ? previous : null}
+        close={() => useUIStore.getState().setCommandOpen(false)} />
+    : null;
 }

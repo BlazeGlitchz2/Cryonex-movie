@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useProfileStore } from "./useProfileStore";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
   getItem,
@@ -15,9 +16,11 @@ import type {
 import {
   episodeProgressKey,
   isFinishedPosition,
+  MAX_PLAYBACK_SECONDS,
 } from "../services/watchProgress";
 
 export interface RecordProgressInput {
+  profileId: string;
   id: number;
   mediaType: MediaType;
   title: string;
@@ -451,7 +454,10 @@ export const useAppStore = create<AppState>()(
             }),
           };
         }),
-      recordProgress: (entry) =>
+      recordProgress: (entry) => {
+        if (!entry.profileId || entry.profileId !== useProfileStore.getState().activeProfileId ||
+            !Number.isFinite(entry.positionSeconds) || entry.positionSeconds < 1 ||
+            entry.positionSeconds > MAX_PLAYBACK_SECONDS) return;
         set((state) => {
           const key = episodeProgressKey(
             entry.mediaType,
@@ -460,9 +466,10 @@ export const useAppStore = create<AppState>()(
             entry.episode,
           );
           const previous = state.episodeProgress[key];
-          const positionSeconds = Math.max(0, entry.positionSeconds);
-          const durationSeconds =
-            entry.durationSeconds ?? previous?.durationSeconds ?? null;
+          const positionSeconds = Math.floor(entry.positionSeconds);
+          const duration = entry.durationSeconds ?? previous?.durationSeconds;
+          const durationSeconds = duration && duration >= positionSeconds && duration <= MAX_PLAYBACK_SECONDS
+            ? duration : null;
           const finished =
             entry.finished ??
             isFinishedPosition(positionSeconds, durationSeconds);
@@ -505,7 +512,8 @@ export const useAppStore = create<AppState>()(
               [key]: progressEntry,
             }),
           };
-        }),
+        });
+      },
       clearEpisodeProgress: (id, mediaType, season, episode) =>
         set((state) => {
           const key = episodeProgressKey(mediaType, id, season, episode);

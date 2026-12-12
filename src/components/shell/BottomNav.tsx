@@ -8,7 +8,7 @@ import {
   Home,
   Menu,
   Monitor,
-  Plus,
+  Bookmark,
   Search,
   Settings2,
 } from "lucide-react";
@@ -56,7 +56,7 @@ const SHEET_LIBRARY: SheetItem[] = [
 
 function SheetGroupLabel({ children }: { children: string }) {
   return (
-    <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-dim">
+    <p className="px-3 pb-1 pt-2 text-xs font-semibold text-ink-dim">
       {children}
     </p>
   );
@@ -75,6 +75,7 @@ function SheetRow({
     <button
       type="button"
       role="menuitemradio"
+      tabIndex={-1}
       aria-checked={active}
       onClick={() => onSelect(item.to)}
       className={`flex min-h-11 w-full items-center gap-2.5 rounded-ctl px-3 text-sm transition-colors duration-250 ease-in-out [@media(pointer:coarse)]:min-h-[52px] [@media(pointer:coarse)]:text-[15px] ${
@@ -96,6 +97,8 @@ export function BottomNav() {
   const { pathname, search } = useLocation();
   const [browseOpen, setBrowseOpen] = useState(false);
   const browseTriggerRef = useRef<HTMLButtonElement>(null);
+  const browseMenuRef = useRef<HTMLDivElement>(null);
+  const startAtEnd = useRef(false);
 
   // NavLink ignores query strings, so Recently Added splits on search like the sidebar rows
   const recentMode = pathname === "/my-list" && search === "?sort=recent";
@@ -108,11 +111,26 @@ export function BottomNav() {
 
   useEffect(() => {
     if (!browseOpen) return;
+    const items = Array.from(browseMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? []);
+    const trigger = browseTriggerRef.current;
+    (startAtEnd.current ? items.at(-1) : items[0])?.focus();
+    startAtEnd.current = false;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" || event.key === "Tab") {
+        // Remove the exiting sheet from the tab order before the browser
+        // decides which control follows (or precedes) the trigger.
+        if (event.key === "Escape") event.preventDefault();
         setBrowseOpen(false);
-        browseTriggerRef.current?.focus();
+        trigger?.focus();
+        return;
       }
+      if (!items.length || !["Home", "End", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+      event.preventDefault();
+      const current = items.findIndex((item) => item === document.activeElement);
+      const delta = event.key === "ArrowUp" ? -1 : 1;
+      const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 :
+        (current + delta + items.length) % items.length;
+      items[next].focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -131,7 +149,7 @@ export function BottomNav() {
     // a child-sized box instead of a viewport cover
     <nav
       aria-label="Primary"
-      className={`material-dock dock-bottom fixed inset-x-0 mx-auto flex w-[calc(100%-2rem)] max-w-lg items-stretch gap-1 rounded-[24px] p-1.5 md:max-w-xl md:gap-1.5 md:p-2 ${
+      className={`scope-mobile material-dock dock-bottom fixed inset-x-0 mx-auto flex w-[calc(100%-2rem)] max-w-lg items-stretch gap-1 rounded-[24px] p-1.5 md:max-w-xl md:gap-1.5 md:p-2 ${
         browseOpen ? "z-[45]" : "z-40"
       }`}
     >
@@ -204,7 +222,7 @@ export function BottomNav() {
               />
             )}
             <TabIcon active={isActive && !recentMode}>
-              <Plus size={20} />
+              <Bookmark size={20} />
               <span className="text-[10px] font-medium md:text-[11px]">My List</span>
             </TabIcon>
           </>
@@ -229,6 +247,13 @@ export function BottomNav() {
         aria-label="Browse"
         aria-haspopup="menu"
         aria-expanded={browseOpen}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+          event.preventDefault();
+          event.stopPropagation();
+          startAtEnd.current = event.key === "ArrowUp";
+          setBrowseOpen(true);
+        }}
         onClick={() => setBrowseOpen((open) => !open)}
         className={`${TAB_CLASS} ${
           browseActive ? "text-ink" : "text-ink-dim hover:text-ink"
@@ -263,6 +288,7 @@ export function BottomNav() {
             />
             <motion.div
               role="menu"
+              ref={browseMenuRef}
               aria-label="Browse and library"
               initial={{ opacity: 0, y: 8, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1, transition: SPRING_SNAPPY }}

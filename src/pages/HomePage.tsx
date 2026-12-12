@@ -1,160 +1,102 @@
-import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useInView } from "framer-motion";
+import { useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { BentoHero } from "../components/home/BentoHero";
 import { ContinueWatchingRow } from "../components/home/ContinueWatchingRow";
 import { Top10Row } from "../components/home/Top10Row";
+import { MediaRow } from "../components/shared/MediaRow";
+import { SceneRail } from "../components/shared/SceneRail";
+import { queryErrorMessage, standardQueryOptions } from "../components/shared/catalogueUtils";
 import {
-  MediaRow,
-  queryErrorMessage,
-  standardQueryOptions,
-} from "../components/shared/MediaRow";
-import { preloadImages } from "../services/imageRetry";
-import {
-  fetchMediaDetails,
-  fetchPopularMovies,
-  fetchPopularTv,
-  fetchTopRatedMovies,
-  fetchTopRatedTv,
-  fetchTrendingAll,
-  tmdbImageUrl,
+  fetchMediaDetails, fetchPopularMovies, fetchPopularTv, fetchTopRatedMovies,
+  fetchTopRatedTv, fetchTrendingAll,
 } from "../services/tmdb";
 import { useAppStore } from "../store/useAppStore";
+import type { MediaType } from "../types/media";
 
-const HERO_TRENDING_COUNT = 5;
-const TOP10_COUNT = 10;
+// Defer whole shelves, not individual WebView images inside scrolling rows.
+function Shelf({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const near = useInView(ref, { margin: "0px 0px 180px 0px", once: true });
+  const [requested, setRequested] = useState(false);
+  return (
+    <div ref={ref} className="film-shelf">
+      {near || requested || typeof IntersectionObserver === "undefined" ? children : (
+        <button type="button" data-action="secondary" onClick={() => setRequested(true)}>Show more titles</button>
+      )}
+    </div>
+  );
+}
 
-const LAUNCH_ROW_BASE = 0.08;
-const LAUNCH_ROW_STEP = 0.05;
+function RelatedTitles() {
+  const last = useAppStore((s) => s.continueWatching[0]);
+  const related = useQuery({
+    queryKey: ["details", last?.mediaType, last?.id],
+    queryFn: () => fetchMediaDetails(last!.mediaType, last!.id),
+    enabled: !!last,
+    ...standardQueryOptions,
+  });
+  if (!last) return null;
+  return <MediaRow title={"Because you watched " + last.title}
+    items={related.data?.similar ?? []} loading={related.isLoading}
+    error={queryErrorMessage(related.error)} onRetry={() => void related.refetch()} hideWhenEmpty />;
+}
+
+function RatedSeries() {
+  const shows = useQuery({
+    queryKey: ["top-rated-tv"], queryFn: fetchTopRatedTv, ...standardQueryOptions,
+  });
+  return <MediaRow title="Top-rated series" items={shows.data ?? []} loading={shows.isLoading}
+    error={queryErrorMessage(shows.error)} onRetry={() => void shows.refetch()} actionTo="/series?collection=top" />;
+}
 
 export function HomePage() {
-  const trending = useQuery({
-    queryKey: ["trending"],
-    queryFn: fetchTrendingAll,
-    ...standardQueryOptions,
-  });
-  const popularMovies = useQuery({
-    queryKey: ["popular-movies"],
-    queryFn: fetchPopularMovies,
-    ...standardQueryOptions,
-  });
-  const popularSeries = useQuery({
-    queryKey: ["popular-tv"],
-    queryFn: fetchPopularTv,
-    ...standardQueryOptions,
-  });
-  const topRatedMovies = useQuery({
-    queryKey: ["top-rated-movies"],
-    queryFn: fetchTopRatedMovies,
-    ...standardQueryOptions,
-  });
-  const topRatedSeries = useQuery({
-    queryKey: ["top-rated-tv"],
-    queryFn: fetchTopRatedTv,
-    ...standardQueryOptions,
-  });
-  const continueWatching = useAppStore((state) => state.continueWatching);
-  const newestWatched = continueWatching[0];
-  const becauseQuery = useQuery({
-    queryKey: ["details", newestWatched?.mediaType, newestWatched?.id],
-    queryFn: () => {
-      if (!newestWatched) {
-        return Promise.reject(
-          new Error("No continue watching entry to base recommendations on."),
-        );
-      }
-      return fetchMediaDetails(newestWatched.mediaType, newestWatched.id);
-    },
-    enabled: newestWatched !== undefined,
-    ...standardQueryOptions,
-  });
-
-  useEffect(() => {
-    const items = trending.data;
-    if (!items) {
-      return;
-    }
-    preloadImages([
-      ...items
-        .slice(0, 3)
-        .map((item) =>
-          item.backdropPath ? tmdbImageUrl(item.backdropPath, "w1280") : null,
-        ),
-      ...items
-        .slice(3, 5)
-        .map((item) =>
-          item.backdropPath ? tmdbImageUrl(item.backdropPath, "w780") : null,
-        ),
-      ...items
-        .slice(0, HERO_TRENDING_COUNT + 7)
-        .map((item) =>
-          item.posterPath ? tmdbImageUrl(item.posterPath, "w500") : null,
-        ),
-    ]);
-  }, [trending.data]);
+  const weekly = useQuery({ queryKey: ["trending"], queryFn: fetchTrendingAll, ...standardQueryOptions });
+  const movies = useQuery({ queryKey: ["popular-movies"], queryFn: fetchPopularMovies, ...standardQueryOptions });
+  const series = useQuery({ queryKey: ["popular-tv"], queryFn: fetchPopularTv, ...standardQueryOptions });
+  const films = useQuery({ queryKey: ["top-rated-movies"], queryFn: fetchTopRatedMovies, ...standardQueryOptions });
+  const [category, setCategory] = useState<MediaType>("movie");
+  const popular = category === "movie" ? movies : series;
+  const hasHistory = useAppStore((s) => s.continueWatching.length > 0);
 
   return (
-    <div className="space-y-8 px-4 pb-10 pt-6 sm:px-6 lg:px-8">
-      <BentoHero
-        items={trending.data ?? []}
-        loading={trending.isLoading}
-        error={queryErrorMessage(trending.error)}
+    <div className="scope-screen film-home">
+      <BentoHero items={weekly.data ?? []} series={weekly.isPending ? [] : series.data ?? []}
+        films={weekly.isPending ? [] : films.data ?? []}
+        loading={weekly.isLoading || series.isLoading || films.isLoading}
+        error={queryErrorMessage(weekly.error ?? series.error ?? films.error)}
+        onRetry={() => { void weekly.refetch(); void series.refetch(); void films.refetch(); }}
       />
-      <ContinueWatchingRow />
-      <Top10Row
-        title="Top 10 Movies Today"
-        items={(trending.data ?? [])
-          .filter((item) => item.mediaType === "movie")
-          .slice(0, TOP10_COUNT)}
-        loading={trending.isLoading}
-        error={queryErrorMessage(trending.error)}
-        entranceDelay={LAUNCH_ROW_BASE}
-      />
-      {newestWatched && (
-        <MediaRow
-          title={`Because you watched ${newestWatched.title}`}
-          items={becauseQuery.data?.similar ?? []}
-          loading={becauseQuery.isLoading}
-          error={queryErrorMessage(becauseQuery.error)}
-          hideWhenEmpty
-          entranceDelay={LAUNCH_ROW_BASE + LAUNCH_ROW_STEP}
-        />
-      )}
-      <MediaRow
-        title="Trending Now"
-        items={(trending.data ?? []).slice(HERO_TRENDING_COUNT)}
-        loading={trending.isLoading}
-        error={queryErrorMessage(trending.error)}
-        entranceDelay={LAUNCH_ROW_BASE + LAUNCH_ROW_STEP * 2}
-        actionTo="/new"
-      />
-      <MediaRow
-        title="Popular Movies"
-        items={popularMovies.data ?? []}
-        loading={popularMovies.isLoading}
-        error={queryErrorMessage(popularMovies.error)}
-        actionTo="/movies"
-      />
-      <MediaRow
-        title="Popular Series"
-        items={popularSeries.data ?? []}
-        loading={popularSeries.isLoading}
-        error={queryErrorMessage(popularSeries.error)}
-        actionTo="/series"
-      />
-      <MediaRow
-        title="Top Rated Movies"
-        items={topRatedMovies.data ?? []}
-        loading={topRatedMovies.isLoading}
-        error={queryErrorMessage(topRatedMovies.error)}
-        actionTo="/movies"
-      />
-      <MediaRow
-        title="Top Rated Series"
-        items={topRatedSeries.data ?? []}
-        loading={topRatedSeries.isLoading}
-        error={queryErrorMessage(topRatedSeries.error)}
-        actionTo="/series"
-      />
+      <div className="scope-shelves">
+        <ContinueWatchingRow />
+        <Shelf>
+          <SceneRail title="Popular now" items={popular.data ?? []} loading={popular.isLoading}
+            error={queryErrorMessage(popular.error)} onRetry={() => void popular.refetch()}
+            actionTo={category === "movie" ? "/movies" : "/series"} ranked>
+            <div role="group" aria-label="Popular now" className="film-feeds">
+              <button type="button" aria-pressed={category === "movie"} onClick={() => setCategory("movie")}>Movies</button>
+              <button type="button" aria-pressed={category === "tv"} onClick={() => setCategory("tv")}>TV shows</button>
+            </div>
+          </SceneRail>
+        </Shelf>
+        {hasHistory && <Shelf><RelatedTitles /></Shelf>}
+        <Shelf>
+          <Top10Row title="Top-rated movies" items={films.data ?? []} loading={films.isLoading}
+            error={queryErrorMessage(films.error)} onRetry={() => void films.refetch()}
+            actionTo="/movies?collection=top" />
+        </Shelf>
+        <Shelf>
+          <SceneRail title="Trending this week" items={weekly.data ?? []} loading={weekly.isLoading}
+            error={queryErrorMessage(weekly.error)} onRetry={() => void weekly.refetch()} actionTo="/new" />
+        </Shelf>
+        <Shelf><RatedSeries /></Shelf>
+        <nav aria-label="More to explore" className="film-more">
+          <Link data-action="secondary" to="/movies">Browse movies</Link>
+          <Link data-action="secondary" to="/series">Browse TV shows</Link>
+          <Link data-action="quiet" to="/new">Coming soon</Link>
+        </nav>
+      </div>
     </div>
   );
 }

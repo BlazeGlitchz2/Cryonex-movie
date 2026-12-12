@@ -1,3 +1,4 @@
+import { buildWatchPath, standardQueryOptions } from "../shared/catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -28,9 +29,9 @@ import {
   progressFraction,
   RESUME_MIN_SECONDS,
 } from "../../services/watchProgress";
+import { useProfileStore } from "../../store/useProfileStore";
 import { useAppStore } from "../../store/useAppStore";
-import { buildWatchPath } from "../shared/MediaCard";
-import { standardQueryOptions } from "../shared/MediaRow";
+
 import TmdbImage from "../shared/TmdbImage";
 
 // dock transport grows to 44px targets on coarse pointers
@@ -40,11 +41,12 @@ const CIRCLE_BTN =
 // secondary transport (episode steps, server cycle, theater) collapses at
 // rest and opens on hover or keyboard focus; touch keeps it open
 const EXPAND =
-  "flex items-center gap-2 overflow-hidden opacity-0 max-w-0 transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/dock:max-w-[13rem] group-hover/dock:opacity-100 group-focus-within/dock:max-w-[13rem] group-focus-within/dock:opacity-100 [@media(any-pointer:coarse)]:max-w-[13rem] [@media(any-pointer:coarse)]:opacity-100";
+  "dock-more flex items-center gap-2 overflow-hidden opacity-0 max-w-0 transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/dock:max-w-[13rem] group-hover/dock:opacity-100 group-focus-within/dock:max-w-[13rem] group-focus-within/dock:opacity-100 [@media(any-pointer:coarse)]:max-w-[13rem] [@media(any-pointer:coarse)]:opacity-100";
 
 export function MiniPlayerDock() {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const openTheater = (path: string) => navigate(path, { state: { from: pathname + search } });
   const entry = useAppStore((state) => state.continueWatching[0]);
   const lastWatchedAt = useAppStore(
     (state) => state.continueWatching[0]?.lastWatchedAt ?? 0,
@@ -53,9 +55,10 @@ export function MiniPlayerDock() {
   const activeProviderId = useAppStore((state) => state.activeProviderId);
   const setActiveProvider = useAppStore((state) => state.setActiveProvider);
 
-  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
-  // dismissing remembers the watch stamp; the next recordWatch changes it and the dock returns
-  const dismissed = dismissedAt === lastWatchedAt;
+  const profileId = useProfileStore((s) => s.activeProfileId);
+  const watchStamp = JSON.stringify([profileId, entry?.mediaType, entry?.id, entry?.season, entry?.episode, lastWatchedAt]);
+  const [dismissedStamp, setDismissedStamp] = useState<string | null>(null);
+  const dismissed = dismissedStamp === watchStamp;
 
   const isTv = entry?.mediaType === "tv";
   const season = entry?.season ?? null;
@@ -142,7 +145,7 @@ export function MiniPlayerDock() {
     enabledProviders[0];
 
   const cycleServer = () => {
-    if (orderedProviders.length === 0) return;
+    if (orderedProviders.length < 2) return;
     const index = orderedProviders.findIndex(
       (provider) => provider.id === activeProviderId,
     );
@@ -159,6 +162,11 @@ export function MiniPlayerDock() {
   // the theater page is the full experience, the dock never floats over it
   const visible =
     entry !== undefined && !dismissed && !pathname.startsWith("/watch");
+
+  const resumeLabel = entry?.finished ? `Watch ${entry.title} again`
+    : (entry?.positionSeconds ?? 0) >= RESUME_MIN_SECONDS
+      ? `Resume ${entry?.title} at ${formatPlaybackTime(entry?.positionSeconds ?? 0)}`
+      : `Play ${entry?.title}`;
 
   const thumbClass =
     "size-11 shrink-0 rounded-xl border border-hairline object-cover transition-transform duration-350 ease-smooth group-hover/dock:scale-[1.06]";
@@ -184,7 +192,7 @@ export function MiniPlayerDock() {
             y: -3,
             transition: SPRING_CARD,
           }}
-          className="material-dock group/dock fixed left-1/2 z-40 flex w-max -translate-x-1/2 items-center gap-3 rounded-hero px-5 py-2.5 dock-bottom max-lg:w-[calc(100vw-2rem)] max-lg:gap-2 max-lg:px-3 max-lg:max-w-[calc(100vw-2rem)] max-lg:dock-bottom-raised md:max-w-2xl lg:max-w-3xl"
+          className="cx-resume material-dock group/dock fixed left-1/2 z-40 flex w-max -translate-x-1/2 items-center gap-3 rounded-hero px-5 py-2.5 dock-bottom max-lg:w-[calc(100vw-2rem)] max-lg:gap-2 max-lg:px-3 max-lg:max-w-[calc(100vw-2rem)] max-lg:dock-bottom-raised md:max-w-2xl lg:max-w-3xl"
         >
           {/* hairline catch-light along the dock rim, not a glow */}
           <span
@@ -242,7 +250,10 @@ export function MiniPlayerDock() {
                   ? `S${season} E${episode}`
                   : "Movie"}
               </span>
-              <span className="min-w-0 truncate">
+              {!entry.finished && (entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS && (
+                <span className="inline tabular-nums min-[681px]:hidden">{formatPlaybackTime(entry.positionSeconds ?? 0)}</span>
+              )}
+              <span className={`min-w-0 truncate ${!entry.finished && (entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS ? "max-[680px]:hidden" : ""}`}>
                 {entry.finished
                   ? "Finished"
                   : (entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS
@@ -281,7 +292,7 @@ export function MiniPlayerDock() {
                 disabled={!prevTarget}
                 onClick={() =>
                   prevTarget &&
-                  navigate(
+                  openTheater(
                     buildWatchPath(
                       "tv",
                       entry.id,
@@ -307,7 +318,7 @@ export function MiniPlayerDock() {
                 disabled={!nextTarget}
                 onClick={() =>
                   nextTarget &&
-                  navigate(
+                  openTheater(
                     buildWatchPath(
                       "tv",
                       entry.id,
@@ -334,7 +345,7 @@ export function MiniPlayerDock() {
             whileTap={{ scale: 0.94 }}
             transition={SPRING_SNAPPY}
             onClick={() =>
-              navigate(
+              openTheater(
                 buildWatchPath(
                   entry.mediaType,
                   entry.id,
@@ -343,13 +354,13 @@ export function MiniPlayerDock() {
                 ),
               )
             }
-            aria-label={`Resume ${entry.title} at ${formatPlaybackTime(entry.positionSeconds ?? 0)}`}
-            title={`Resume ${entry.title} at ${formatPlaybackTime(entry.positionSeconds ?? 0)}`}
-            className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-0 text-canvas transition-colors duration-250 ease-smooth hover:bg-white/80 [@media(any-pointer:coarse)]:rounded-lg [@media(any-pointer:coarse)]:px-4"
+            aria-label={resumeLabel}
+            title={resumeLabel}
+            className="dock-play inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-0 text-canvas transition-colors duration-250 ease-smooth hover:bg-white/80 [@media(any-pointer:coarse)]:rounded-lg [@media(any-pointer:coarse)]:px-4"
           >
             <Play size={20} aria-hidden="true" className="fill-current" />
             <span className="hidden text-sm font-semibold [@media(any-pointer:coarse)]:inline">
-              Resume
+              {entry.finished ? "Watch again" : (entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS ? "Resume" : "Play"}
             </span>
           </motion.button>
 
@@ -357,7 +368,7 @@ export function MiniPlayerDock() {
             type="button"
             whileTap={{ scale: 0.94 }}
             transition={SPRING_SNAPPY}
-            onClick={() => setDismissedAt(lastWatchedAt)}
+            onClick={() => setDismissedStamp(watchStamp)}
             aria-label="Hide mini player"
             title="Hide mini player"
             className={`${CIRCLE_BTN} border`}
@@ -374,7 +385,7 @@ export function MiniPlayerDock() {
               type="button"
               whileTap={{ scale: 0.94 }}
               transition={SPRING_SNAPPY}
-              disabled={enabledProviders.length === 0}
+              disabled={enabledProviders.length < 2}
               onClick={cycleServer}
               aria-label={
                 enabledProviders.length > 1
@@ -396,7 +407,7 @@ export function MiniPlayerDock() {
               whileTap={{ scale: 0.94 }}
               transition={SPRING_SNAPPY}
               onClick={() =>
-                navigate(
+                openTheater(
                   buildWatchPath(
                     entry.mediaType,
                     entry.id,

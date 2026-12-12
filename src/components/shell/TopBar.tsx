@@ -1,14 +1,16 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
-  ChevronRight,
+  Menu,
+  History,
+  X,
   Pencil,
   Search,
   Settings2,
   UserRound,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { EXPO_IN, EXPO_OUT, SPRING_SNAPPY } from "../../services/motion";
 import { switchProfile } from "../../services/profileStorage";
 import {
@@ -20,10 +22,11 @@ import {
 } from "../../store/useProfileStore";
 import { useToastStore } from "../../store/useToastStore";
 import { useUIStore } from "../../store/useUIStore";
-import { ServerDropdown } from "../shared/ServerDropdown";
+import { Sidebar } from "./Sidebar";
+import { Signature } from "./Signature";
 
 const SECTION_BY_PATH: Record<string, string> = {
-  "/": "Featured Spotlight",
+  "/": "Home",
   "/new": "New & Popular",
   "/series": "TV Shows",
   "/movies": "Movies",
@@ -42,18 +45,42 @@ function sectionFor(pathname: string): string {
   return "Cryonex";
 }
 
-function sectionLabelFor(pathname: string): string | null {
-  if (SECTION_BY_PATH[pathname]) {
-    return SECTION_BY_PATH[pathname];
-  }
-  if (pathname.startsWith("/watch/")) {
-    return "Theater";
-  }
-  return null;
+function LibraryMenu() {
+  const ref = useRef<HTMLDialogElement>(null);
+  const overlay = useUIStore((s) => !!(s.commandOpen || s.detail || s.sourcesOpen));
+  const picker = useProfileStore((s) => s.pickerOpen);
+  const location = useLocation();
+  useEffect(() => { ref.current?.close(); }, [location.key, overlay, picker]);
+
+  return (
+    <>
+      <button type="button" className="scope-icon" aria-label="Open library menu"
+        aria-haspopup="dialog" onClick={() => ref.current?.showModal()}><Menu size={22} /></button>
+      <dialog ref={ref} aria-label="Library menu" className="scope-drawer"
+        onClick={(event) => {
+          if (event.target === event.currentTarget ||
+            (event.target instanceof Element && event.target.closest("a"))) ref.current?.close();
+        }}>
+        <Sidebar />
+        <button type="button" className="scope-icon" onClick={() => ref.current?.close()} aria-label="Close library menu">
+          <X size={22} />
+        </button>
+      </dialog>
+    </>
+  );
 }
 
-export function TopBar() {
+export function TopBar({ desktop }: { desktop: boolean }) {
   const { pathname } = useLocation();
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const canvas = document.getElementById("canvas-scroll");
+    if (!canvas) return;
+    const update = () => setScrolled(canvas.scrollTop > 22);
+    update();
+    canvas.addEventListener("scroll", update, { passive: true });
+    return () => canvas.removeEventListener("scroll", update);
+  }, []);
   const navigate = useNavigate();
   const setCommandOpen = useUIStore((state) => state.setCommandOpen);
 
@@ -70,11 +97,17 @@ export function TopBar() {
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileTriggerRef = useRef<HTMLButtonElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const startAtEnd = useRef(false);
 
   useEffect(() => {
     if (!profileMenuOpen) return;
+    const choices = profileMenuRef.current?.querySelectorAll<HTMLButtonElement>("button");
+    if (choices?.length) choices[startAtEnd.current ? choices.length - 1 : 0].focus();
+    startAtEnd.current = false;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         setProfileMenuOpen(false);
         profileTriggerRef.current?.focus();
       }
@@ -83,92 +116,50 @@ export function TopBar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [profileMenuOpen]);
 
-  const sectionLabel = sectionLabelFor(pathname);
-
   // the browser tab follows the room, not the repo name
   useEffect(() => {
-    const section = sectionLabel ?? sectionFor(pathname);
+    const section = sectionFor(pathname);
     document.title =
       section === "Cryonex"
         ? "Cryonex · Personal Cinema Hub"
         : `${section} · Cryonex`;
-  }, [pathname, sectionLabel]);
+  }, [pathname]);
 
   return (
     <motion.header
       initial={{ opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.36, ease: EXPO_OUT }}
-      className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-hairline px-4 md:h-16 md:px-6 lg:px-8"
+      className="scope-mast"
+      data-bleed={pathname === "/"}
+      data-scrolled={scrolled}
+      data-native={"__TAURI_INTERNALS__" in window}
+      data-tauri-drag-region
     >
-      <h1 className="flex min-w-0 items-center text-title font-semibold leading-none text-ink lg:text-display-lg">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={pathname}
-            initial={{ opacity: 0, y: 5 }}
-            animate={{
-              opacity: 1,
-              y: 0,
-              transition: { duration: 0.22, ease: EXPO_OUT },
-            }}
-            exit={{
-              opacity: 0,
-              y: -5,
-              transition: { duration: 0.14, ease: EXPO_IN },
-            }}
-            className="flex min-w-0 items-center gap-2"
-          >
-            {activeProfile ? (
-              <>
-                <span className="truncate font-display">
-                  Welcome, {activeProfile.name}
-                </span>
-                {sectionLabel && (
-                  <>
-                    <ChevronRight
-                      size={14}
-                      aria-hidden="true"
-                      className="hidden text-ink-dim min-[420px]:block"
-                    />
-                    <span className="hidden text-sm font-normal text-ink-dim min-[420px]:inline">
-                      {sectionLabel}
-                    </span>
-                  </>
-                )}
-              </>
-            ) : (
-              <span className="truncate font-display">
-                {sectionFor(pathname)}
-              </span>
-            )}
-          </motion.span>
-        </AnimatePresence>
-      </h1>
-
-      <div className="flex shrink-0 items-center gap-2 lg:gap-3">
-        {/* desktop reaches search & settings through the sidebar; touch needs top entries */}
-        <button
-          type="button"
-          onClick={() => setCommandOpen(true)}
-          aria-label="Search"
-          title="Search"
-          className="grid min-h-11 min-w-11 place-items-center rounded-full text-ink-dim transition-colors duration-250 ease-smooth hover:bg-white/[0.06] hover:text-ink lg:hidden"
-        >
-          <Search size={20} aria-hidden="true" />
+      <div className="scope-home">
+        {desktop && <LibraryMenu />}
+        <Link to="/" aria-label="Cryonex home" onClick={() => document.getElementById("canvas-scroll")?.scrollTo(0, 0)}>
+          <Signature />
+        </Link>
+      </div>
+      {desktop && <nav aria-label="Browse" className="scope-links">
+        {["/", "/movies", "/series", "/new", "/my-list"].map((path) => (
+          <NavLink key={path} end to={path} onClick={() => {
+            if (pathname === path) document.getElementById("canvas-scroll")?.scrollTo(0, 0);
+          }}>{SECTION_BY_PATH[path]}</NavLink>
+        ))}
+      </nav>}
+      <div className="scope-tools">
+        <button type="button" className="scope-icon" title="Search (⌘K / Ctrl+K)"
+          onClick={() => setCommandOpen(true)} aria-label={desktop ? "Open search" : "Search"}>
+          <Search size={21} aria-hidden />
         </button>
-        <button
-          type="button"
-          onClick={() => navigate("/settings")}
-          aria-label="Open settings"
-          title="Settings"
-          className="grid min-h-11 min-w-11 place-items-center rounded-full text-ink-dim transition-colors duration-250 ease-smooth hover:bg-white/[0.06] hover:text-ink lg:hidden"
-        >
-          <Settings2 size={20} aria-hidden="true" />
+        {desktop && <NavLink to="/continue" aria-label="Continue Watching" title="Continue Watching" className="scope-icon">
+          <History size={21} aria-hidden />
+        </NavLink>}
+        <button type="button" className="scope-icon" aria-current={pathname === "/settings" ? "page" : undefined} onClick={() => navigate("/settings")} aria-label="Open settings" title="Settings">
+          <Settings2 size={20} aria-hidden />
         </button>
-
-        <div className="hidden md:block">
-          <ServerDropdown align="end" />
-        </div>
 
         {activeProfile && (
           <div className="relative">
@@ -178,8 +169,14 @@ export function TopBar() {
               aria-haspopup="menu"
               aria-expanded={profileMenuOpen}
               aria-label={`Profiles for ${activeProfile.name}`}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                event.preventDefault();
+                startAtEnd.current = event.key === "ArrowUp";
+                setProfileMenuOpen(true);
+              }}
               onClick={() => setProfileMenuOpen((open) => !open)}
-              className="grid size-8 place-items-center rounded-[10px] border-2 border-transparent font-display text-sm font-bold shadow-[inset_0_2px_10px_rgba(0,0,0,0.18)] transition-colors duration-250 ease-smooth hover:border-white max-lg:size-11 [@media(pointer:coarse)]:size-11"
+              className="scope-avatar grid size-9 place-items-center rounded-[10px] border-2 border-transparent font-display text-sm font-bold shadow-[inset_0_2px_10px_rgba(0,0,0,0.18)] transition-colors duration-250 ease-smooth hover:border-white max-lg:size-11 [@media(pointer:coarse)]:size-11"
               style={{
                 background: profileTileBackground(activeProfile.color),
                 color: profileInitialInk(activeProfile.color),
@@ -202,8 +199,30 @@ export function TopBar() {
                     className="fixed inset-0 z-40 cursor-default"
                   />
                   <motion.div
+                    ref={profileMenuRef}
                     role="menu"
                     aria-label="Switch profile"
+                    onBlur={(event) => {
+                      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setProfileMenuOpen(false);
+                    }}
+                    onKeyDown={(event) => {
+                      const items = Array.from(event.currentTarget.querySelectorAll("button"));
+                      const from = items.indexOf(event.target as HTMLButtonElement);
+                      let next: number;
+                      switch (event.key) {
+                        case "Home": next = 0; break;
+                        case "End": next = items.length - 1; break;
+                        case "ArrowUp": next = (from + items.length - 1) % items.length; break;
+                        case "ArrowDown": next = (from + 1) % items.length; break;
+                        case "Tab":
+                          setProfileMenuOpen(false);
+                          profileTriggerRef.current?.focus();
+                          return;
+                        default: return;
+                      }
+                      event.preventDefault();
+                      items[next]?.focus();
+                    }}
                     initial={{ opacity: 0, y: -6, scale: 0.96 }}
                     animate={{
                       opacity: 1,
@@ -224,9 +243,13 @@ export function TopBar() {
                         key={profile.id}
                         type="button"
                         role="menuitemradio"
+                        tabIndex={-1}
                         aria-checked={profile.id === activeProfileId}
                         onClick={() => {
-                          switchProfile(profile.id);
+                          if (profile.id !== activeProfileId) {
+                            switchProfile(profile.id);
+                            pushToast({ title: `Watching as ${profile.name}` });
+                          }
                           setProfileMenuOpen(false);
                           profileTriggerRef.current?.focus();
                         }}
@@ -256,8 +279,10 @@ export function TopBar() {
                     <button
                       type="button"
                       role="menuitem"
+                      tabIndex={-1}
                       onClick={() => {
                         setProfileMenuOpen(false);
+                        profileTriggerRef.current?.focus();
                         setManageOpen(true);
                       }}
                       className="flex min-h-10 w-full items-center gap-2 rounded-ctl px-3 text-sm text-ink-dim transition-colors duration-250 ease-smooth hover:bg-white/[0.05] hover:text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
@@ -265,20 +290,22 @@ export function TopBar() {
                       <Pencil size={15} aria-hidden="true" />
                       Manage profiles
                     </button>
-                    <button
+                    {!profiles.some((p) => p.id === GUEST_ID) && <button
                       type="button"
                       role="menuitem"
+                      tabIndex={-1}
                       onClick={() => {
                         ensureGuestProfile();
                         switchProfile(GUEST_ID);
                         setProfileMenuOpen(false);
+                        profileTriggerRef.current?.focus();
                         pushToast({ title: "Watching as Guest" });
                       }}
                       className="flex min-h-10 w-full items-center gap-2 rounded-ctl px-3 text-sm text-ink-dim transition-colors duration-250 ease-smooth hover:bg-white/[0.05] hover:text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
                     >
                       <UserRound size={15} aria-hidden="true" />
                       Continue as guest
-                    </button>
+                    </button>}
                   </motion.div>
                 </>
               )}

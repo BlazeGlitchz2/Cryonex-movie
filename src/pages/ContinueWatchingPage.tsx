@@ -1,225 +1,94 @@
-import { motion } from "framer-motion";
-import { Play, RotateCcw, X } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
-import {
-  formatPlaybackTime,
-  formatTimeLeft,
-  formatWatchedAgo,
-  progressFraction,
-  RESUME_MIN_SECONDS,
-} from "../services/watchProgress";
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { LibraryNav, QueueLink } from "../components/home/ContinueWatchingRow";
+import { queueFor, queueKey, type QueueView } from "../components/home/queue";
+import { buildWatchPath } from "../components/shared/catalogueUtils";
+import { SavedEpisodes } from "../components/shared/SavedEpisodes";
 import { useAppStore } from "../store/useAppStore";
+import { useProfileStore } from "../store/useProfileStore";
 import { useToastStore } from "../store/useToastStore";
-import { buildWatchPath } from "../components/shared/MediaCard";
-import TmdbImage from "../components/shared/TmdbImage";
-import { EXPO_OUT, SPRING_SNAPPY } from "../services/motion";
+import { RESUME_MIN_SECONDS } from "../services/watchProgress";
+import type { ContinueWatchingEntry } from "../types/media";
 
-const STAGGER_STEP = 0.032;
-const STAGGER_CAP = 6;
+function QueueEntry({ entry, from }: { entry: ContinueWatchingEntry; from: string }) {
+  const navigate = useNavigate();
+  const remove = useAppStore((s) => s.removeFromContinueWatching);
+  const reset = useAppStore((s) => s.clearEpisodeProgress);
+  const provider = useAppStore((s) => s.providers.find((p) => p.id === entry.providerId)?.name);
+  const toast = useToastStore((s) => s.pushToast);
+  const [confirm, setConfirm] = useState<"restart" | "remove" | null>(null);
+  const { id, title, mediaType, season, episode } = entry;
+  const hasTime = (entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS || entry.finished;
+  return (
+    <article className="queue-entry">
+      <div className="queue-main">
+        <QueueLink entry={entry} />
+        {provider && <span className="text-sm text-ink-dim">{provider}</span>}
+        <div className="queue-controls">
+          {hasTime && <button data-action="secondary" type="button" onClick={() => setConfirm("restart")}
+            aria-label={"Restart " + title + " from the beginning"}>Restart</button>}
+          <button data-action="quiet" type="button" onClick={() => setConfirm("remove")}
+            aria-label={"Remove " + title + " from continue watching"}>Remove</button>
+        </div>
+      </div>
+      {confirm && <div className="queue-confirm" role="group" aria-label="Confirm history change">
+        <p>{confirm === "restart"
+          ? "Clear the saved time for " + title + (mediaType === "tv" ? " S" + season + " E" + episode : "") + "?"
+          : "Remove " + title + " and delete " + (mediaType === "tv" ? "all its saved episodes" : "its saved time") + "?"}</p>
+        <button data-action="secondary" type="button" onClick={() => setConfirm(null)}>Cancel</button>
+        <button data-action="danger" type="button" onClick={() => {
+          if (confirm === "restart") reset(id, mediaType, season, episode);
+          else remove(id, mediaType);
+          toast({ title: confirm === "restart" ? "Saved time cleared" : "Removed from history" });
+          setConfirm(null);
+        }}>{confirm === "restart" ? "Clear time" : "Delete progress"}</button>
+      </div>}
+      {mediaType === "tv" && <SavedEpisodes tvId={id} title={title}
+        onResume={(s, e) => navigate(buildWatchPath("tv", id, s, e), { state: { from } })} />}
+    </article>
+  );
+}
+
+const views: { key: QueueView; name: string }[] = [
+  { key: "all", name: "All" }, { key: "progress", name: "In progress" }, { key: "finished", name: "Finished" },
+];
 
 export function ContinueWatchingPage() {
-  const entries = useAppStore((state) => state.continueWatching);
-  const removeFromContinueWatching = useAppStore(
-    (state) => state.removeFromContinueWatching,
-  );
-  const clearEpisodeProgress = useAppStore(
-    (state) => state.clearEpisodeProgress,
-  );
-  const providers = useAppStore((state) => state.providers);
-  const pushToast = useToastStore((state) => state.pushToast);
-  const navigate = useNavigate();
+  const profileId = useProfileStore((s) => s.activeProfileId);
+  const history = useAppStore((s) => s.continueWatching);
+  const saved = useAppStore((s) => s.episodeProgress);
+  const [params, setParams] = useSearchParams();
+  const view = views.find((item) => item.key === params.get("view"))?.key ?? "all";
+  const entries = queueFor(history, saved, view);
+  const from = "/continue" + (view === "all" ? "" : "?view=" + view);
 
   return (
-    <div className="px-4 pb-10 pt-6 sm:px-6 lg:px-8">
-      <div className="flex items-baseline gap-3">
-        <h1 className="font-display text-2xl font-extrabold text-ink">
-          Continue Watching
-        </h1>
-        {entries.length > 0 && (
-          <span className="text-sm text-ink-dim">
-            {entries.length} title{entries.length === 1 ? "" : "s"}
-          </span>
-        )}
-      </div>
-
-      {entries.length === 0 && (
-        <div className="mt-6 max-w-md">
-          <p className="text-sm leading-relaxed text-ink-dim">
-            Nothing in progress yet. Play a title and it appears here with
-            resume controls.
-          </p>
-          <Link
-            to="/"
-            className="mt-5 inline-flex h-11 items-center rounded-lg bg-white/10 px-7 text-sm font-bold text-ink transition-colors duration-250 ease-in-out hover:bg-white/20"
-          >
-            Find something to play
-          </Link>
+    <div className="scope-catalogue queue-page">
+      <LibraryNav />
+      <h1 className="catalogue-title">Continue Watching</h1>
+      {!history.length ? (
+        <div className="queue-empty">
+          <p>No viewing history yet. Play a movie or episode to find it here.</p>
+          <Link data-action="primary" to="/">Find something to play</Link>
         </div>
-      )}
-
-      {entries.length > 0 && (
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {entries.map((entry, index) => {
-            const subtitle =
-              entry.mediaType === "tv" &&
-              entry.season !== null &&
-              entry.episode !== null
-                ? `S${entry.season} E${entry.episode}`
-                : "Movie";
-            const fraction = progressFraction(
-              entry.positionSeconds,
-              entry.durationSeconds,
-            );
-            const providerName = entry.providerId
-              ? (providers.find((provider) => provider.id === entry.providerId)
-                  ?.name ?? null)
-              : null;
-            const timeLeft = formatTimeLeft(
-              entry.positionSeconds,
-              entry.durationSeconds,
-            );
-            const resumeLine = entry.finished
-              ? "Finished"
-              : (entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS
-                ? [
-                    `Resume ${formatPlaybackTime(entry.positionSeconds ?? 0)}`,
-                    timeLeft,
-                    providerName,
-                    `watched ${formatWatchedAgo(entry.lastWatchedAt)}`,
-                  ]
-                    .filter((part): part is string => part !== null)
-                    .join(" · ")
-                : `watched ${formatWatchedAgo(entry.lastWatchedAt)}`;
-            return (
-              <motion.article
-                key={`${entry.mediaType}-${entry.id}`}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  delay: Math.min(index, STAGGER_CAP) * STAGGER_STEP,
-                  duration: 0.32,
-                  ease: EXPO_OUT,
-                }}
-                className="group relative"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    navigate(
-                      buildWatchPath(
-                        entry.mediaType,
-                        entry.id,
-                        entry.season,
-                        entry.episode,
-                      ),
-                    )
-                  }
-                  aria-label={`Continue ${entry.title}. ${resumeLine}`}
-                  className="material-card hairline-hover block w-full overflow-hidden rounded-hero text-left"
-                >
-                  <div className="relative aspect-video w-full bg-surface-2">
-                    {entry.backdropPath ? (
-                      <TmdbImage
-                        path={entry.backdropPath}
-                        size="w780"
-                        alt=""
-                        width={780}
-                        height={439}
-                        className="touch-no-hover h-full w-full object-cover transition-transform duration-350 ease-[cubic-bezier(0.4,0,0.2,1)] group-hover:scale-[1.03]"
-                      />
-                    ) : entry.posterPath ? (
-                      <TmdbImage
-                        path={entry.posterPath}
-                        size="w500"
-                        alt=""
-                        width={500}
-                        height={750}
-                        className="touch-no-hover h-full w-full object-cover transition-transform duration-350 ease-[cubic-bezier(0.4,0,0.2,1)] group-hover:scale-[1.03]"
-                      />
-                    ) : (
-                      <div className="h-full w-full" aria-hidden="true" />
-                    )}
-                    <div
-                      aria-hidden="true"
-                      className="cinema-scrim-bottom absolute inset-0"
-                    />
-                    {fraction !== null && (
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-1 bg-black/60"
-                      >
-                        <div
-                          className="h-full bg-white"
-                          style={{ width: `${Math.round(fraction * 100)}%` }}
-                        />
-                      </div>
-                    )}
-                    <div className="absolute inset-0 grid place-items-center">
-                      <span
-                        aria-hidden="true"
-                        className="grid size-11 place-items-center rounded-full border border-white/45 bg-black/45 text-ink opacity-75 backdrop-blur-sm transition duration-250 ease-in-out group-hover:scale-105 group-hover:border-white group-hover:bg-white group-hover:text-black group-hover:opacity-100"
-                      >
-                        <Play size={18} className="translate-x-[1px] fill-current" />
-                      </span>
-                    </div>
-                    <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between gap-2 p-4 pb-4">
-                      <div className="min-w-0">
-                        <p className="truncate text-base font-semibold text-ink">
-                          {entry.title}
-                        </p>
-                        <p className="mt-0.5 truncate text-[11px] text-white/75">
-                          {resumeLine}
-                        </p>
-                      </div>
-                      <span className="shrink-0 rounded-full border border-white/15 bg-black/55 px-2.5 py-0.5 text-xs font-medium text-white/80 backdrop-blur-sm">
-                        {subtitle}
-                      </span>
-                    </div>
-                  </div>
-                </button>
-                <div className="absolute right-2.5 top-2.5 z-10 flex gap-1.5">
-                  {(entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS ||
-                  entry.finished ? (
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.94 }}
-                      transition={SPRING_SNAPPY}
-                      onClick={() => {
-                        clearEpisodeProgress(
-                          entry.id,
-                          entry.mediaType,
-                          entry.season,
-                          entry.episode,
-                        );
-                        pushToast({
-                          title: `${entry.title} will start from the beginning`,
-                          tone: "success",
-                        });
-                      }}
-                      className="grid size-9 max-lg:size-11 place-items-center rounded-full border border-white/30 bg-black/55 text-ink-dim opacity-0 backdrop-blur-sm transition duration-250 ease-in-out hover:border-white hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
-                      aria-label={`Restart ${entry.title} from the beginning`}
-                      title="Restart from beginning"
-                    >
-                      <RotateCcw size={15} aria-hidden="true" />
-                    </motion.button>
-                  ) : null}
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    transition={SPRING_SNAPPY}
-                    onClick={() =>
-                      removeFromContinueWatching(entry.id, entry.mediaType)
-                    }
-                    className="grid size-9 max-lg:size-11 place-items-center rounded-full border border-white/30 bg-black/55 text-ink-dim opacity-0 backdrop-blur-sm transition duration-250 ease-in-out hover:border-white hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
-                    aria-label={`Remove ${entry.title} from continue watching`}
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </motion.button>
-                </div>
-              </motion.article>
-            );
-          })}
-        </div>
+      ) : (
+        <>
+          <div className="queue-heading">
+            <div className="catalogue-tabs" role="group" aria-label="Viewing status">
+              {views.map(({ name, key }) => (
+                <button key={key} type="button" aria-pressed={view === key}
+                  onClick={() => setParams(key === "all" ? {} : { view: key }, { replace: true })}>{name}</button>
+              ))}
+            </div>
+            <span role="status">{entries.length} {entries.length === 1 ? "title" : "titles"}</span>
+          </div>
+          <p className="queue-hint">Shows display the latest matching episode. If playback starts over, skip to the saved time.</p>
+          {!entries.length && <div className="queue-empty">
+            <p>{view === "finished" ? "No finished movies or episodes yet." : "No unfinished titles with a saved time."}</p>
+            <button type="button" data-action="secondary" onClick={() => setParams({})}>Show all</button>
+          </div>}
+          {entries.map((entry) => <QueueEntry entry={entry} key={profileId + ":" + queueKey(entry)} from={from} />)}
+        </>
       )}
     </div>
   );

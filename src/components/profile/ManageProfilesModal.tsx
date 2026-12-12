@@ -130,7 +130,7 @@ function ProfileEditor({
             {trimmed || "New profile"}
           </p>
           <p className="mt-0.5 text-xs text-ink-dim">
-            Live preview of the tile
+            Profile preview
           </p>
         </div>
       </div>
@@ -145,7 +145,7 @@ function ProfileEditor({
           onChange={(event) => setName(event.target.value)}
           onBlur={() => setTouchedName(true)}
           autoFocus
-          placeholder={isNew ? "Example: Sara" : "Example: Hamza"}
+          placeholder="Your name"
           className="mt-1 w-full rounded-ctl border border-hairline bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-dim max-lg:min-h-11 max-lg:text-base"
         />
         {touchedName && !valid && (
@@ -177,6 +177,7 @@ function ProfileEditor({
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
         <button
+          data-action="primary"
           type="submit"
           disabled={!valid}
           className="flex h-11 items-center rounded-ctl bg-accent px-7 text-sm font-bold text-canvas transition duration-[250ms] ease-in-out hover:bg-white/80 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
@@ -185,6 +186,7 @@ function ProfileEditor({
         </button>
         {!isNew && (
           <button
+            data-action={armed ? "danger" : "secondary"}
             type="button"
             disabled={isLast}
             title={isLast ? "The last profile cannot be deleted." : undefined}
@@ -209,6 +211,7 @@ function ProfileEditor({
           </button>
         )}
         <button
+          data-action="quiet"
           type="button"
           onClick={onBack}
           className="rounded-ctl border border-hairline px-4 py-2 text-sm text-ink-dim transition duration-[250ms] ease-in-out hover:bg-surface-2 active:scale-[0.96] max-lg:min-h-11"
@@ -248,7 +251,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
   const deleteProfile = useProfileStore((state) => state.deleteProfile);
   const pushToast = useToastStore((state) => state.pushToast);
 
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editing, setEditing] = useState<Editing>(profiles.length ? null : "new");
 
   useEffect(() => {
     const previouslyFocused =
@@ -267,7 +270,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
       }
       event.preventDefault();
       // editing first: Escape backs out to the grid, then closes the modal
-      if (editing !== null) {
+      if (editing !== null && profiles.length > 0) {
         setEditing(null);
         closeRef.current?.focus();
         return;
@@ -282,7 +285,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
       }
       previouslyFocused?.focus();
     };
-  }, [onClose, editing]);
+  }, [onClose, editing, profiles.length]);
 
   const onPanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Tab") {
@@ -367,6 +370,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
             )}
           </div>
           <button
+            data-action="icon"
             ref={closeRef}
             type="button"
             autoFocus
@@ -457,7 +461,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
                   initialColor={editingProfile?.color ?? "crimson"}
                   isNew={isNew}
                   isLast={profiles.length <= 1}
-                  onBack={finishEditing}
+                  onBack={profiles.length ? finishEditing : onClose}
                   onSubmit={(name, color) => {
                     if (editingProfile) {
                       renameProfile(editingProfile.id, name);

@@ -1,4 +1,5 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { Signature } from "./Signature";
+import { motion } from "framer-motion";
 import {
   Bookmark,
   ChevronsUpDown,
@@ -55,37 +56,6 @@ const LIBRARY: NavItem[] = [
   { to: "/my-list?sort=recent", label: "Recently Added", icon: Clock },
 ];
 
-function BrandMark() {
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0 text-ink"
-    >
-      <rect
-        x="2.25"
-        y="2.25"
-        width="19.5"
-        height="19.5"
-        rx="6"
-        stroke="currentColor"
-        strokeOpacity="0.24"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M15.4 8.2a5.2 5.2 0 1 0 0 7.6"
-        stroke="currentColor"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-      />
-      <circle cx="15.5" cy="12" r="1.4" fill="var(--color-emerald)" />
-    </svg>
-  );
-}
-
 function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const { search } = useLocation();
   const isRecent = item.to === "/my-list?sort=recent";
@@ -139,7 +109,7 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
             />
             {!collapsed && (
               <>
-                <span className="relative flex-1 truncate text-[13.5px] font-medium">
+                <span className="relative flex-1 truncate text-sm font-medium">
                   {item.label}
                 </span>
                 {item.count !== undefined && item.count > 0 && (
@@ -167,7 +137,7 @@ function GroupLabel({
     return <div className="mx-3 my-2.5 h-px bg-hairline" aria-hidden="true" />;
   }
   return (
-    <p className="px-3 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-dim/85">
+    <p className="px-3 pb-1.5 pt-5 text-xs font-semibold text-ink-dim">
       {children}
     </p>
   );
@@ -223,7 +193,7 @@ export function Sidebar() {
       className="material-sidebar relative flex h-full shrink-0 flex-col overflow-hidden"
     >
       <div
-        className={`flex items-center pt-10 ${
+        className={`flex items-center ${IS_TAURI ? "pt-10" : "pt-4"} ${
           collapsed ? "flex-col gap-3 px-2" : "justify-between px-4"
         }`}
       >
@@ -234,20 +204,7 @@ export function Sidebar() {
             collapsed ? "justify-center" : ""
           }`}
         >
-          <BrandMark />
-          <AnimatePresence initial={false}>
-            {!collapsed && (
-              <motion.span
-                initial={{ opacity: 0, x: -6 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -6 }}
-                transition={{ duration: 0.18, ease: EXPO_OUT }}
-                className="whitespace-nowrap"
-              >
-                CRYONEX
-              </motion.span>
-            )}
-          </AnimatePresence>
+          <Signature compact={collapsed} />
         </NavLink>
 
         <motion.button

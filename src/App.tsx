@@ -1,3 +1,4 @@
+import { useProfileStore } from "./store/useProfileStore";
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -101,6 +102,7 @@ function DeepLinkHandler() {
 function RoutedApp() {
   const location = useLocation();
   const navigate = useNavigate();
+  const choosingProfile = useProfileStore((s) => s.pickerOpen);
   const providers = useAppStore((s) => s.providers);
 
   // Double-tap E: stop active playback views and open decoy destination tab.
@@ -224,8 +226,8 @@ function RoutedApp() {
           </motion.div>
         </AnimatePresence>
       </AppShell>
-      <MiniPlayerDock />
-      <CommandPalette />
+      {!choosingProfile && <MiniPlayerDock />}
+      {!choosingProfile && <CommandPalette />}
       <SourcesModal />
       <TitleDetailModal />
       <div className="grain" aria-hidden="true" />

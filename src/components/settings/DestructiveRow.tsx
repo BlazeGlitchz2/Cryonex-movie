@@ -42,6 +42,8 @@ export function DestructiveRow({
         <button
           type="button"
           disabled={disabled}
+          data-action={armed ? "danger" : "secondary"}
+          onBlur={() => setArmed(false)}
           aria-label={armed ? `Confirm ${label.toLowerCase()}` : label}
           onClick={() => {
             if (armed) {

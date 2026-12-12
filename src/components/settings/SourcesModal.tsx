@@ -233,6 +233,7 @@ function ProviderForm({
       <div className="flex items-center gap-2">
         <button
           type="submit"
+          data-action="primary"
           disabled={!valid}
           className="flex items-center gap-1.5 rounded-ctl bg-accent px-3 py-2 text-sm font-medium text-canvas transition-colors duration-[250ms] ease-in-out disabled:opacity-40 [@media(pointer:coarse)]:min-h-11"
         >
@@ -242,6 +243,7 @@ function ProviderForm({
         {onCancel && (
           <button
             type="button"
+            data-action="secondary"
             onClick={onCancel}
             className="rounded-ctl border border-hairline px-3 py-2 text-sm text-ink-dim transition-colors duration-[250ms] ease-in-out hover:bg-surface-2 [@media(pointer:coarse)]:min-h-11"
           >
@@ -293,10 +295,9 @@ function ProviderRow({
       transition={SPRING_SNAPPY}
       className="material-card rounded-card p-3"
     >
-      {/* below lg the controls wrap under the name, so a 360px row never collides */}
-      <div className="flex items-start gap-3 max-lg:flex-col">
-        <div className="min-w-0 flex-1 max-lg:w-full">
-          <div className="flex items-center gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
             {/* the dot is the real live-status marker: emerald only when this source is enabled */}
             <span
               aria-hidden="true"
@@ -336,22 +337,23 @@ function ProviderRow({
             {provider.tvTemplate}
           </p>
         </div>
-        <div className={`flex items-start gap-3 max-lg:w-full max-lg:items-center max-lg:justify-end ${SWITCH_TOUCH}`}>
-          <input
-            type="radio"
-            name="default-source"
-            checked={isDefault}
-            onChange={() => onSetDefault(provider.id)}
-            disabled={!provider.enabled}
-            aria-label={`Set ${provider.name} as default`}
-            className="accent-accent [@media(pointer:coarse)]:size-11"
-          />
         <Switch
           checked={provider.enabled}
           label={`${provider.name} enabled`}
           onToggle={() => onToggle(provider.id)}
         />
-        <div className="flex flex-col">
+        <div className="cx-source-actions col-span-2 flex flex-wrap items-center gap-0.5">
+          <label>
+            <input
+              type="radio"
+              name="default-source"
+              checked={isDefault}
+              onChange={() => onSetDefault(provider.id)}
+              disabled={!provider.enabled}
+              aria-label={`Set ${provider.name} as default`}
+            />
+            Default
+          </label>
           <motion.button
             type="button"
             aria-label={`Move ${provider.name} up`}
@@ -380,33 +382,34 @@ function ProviderRow({
           >
             <ChevronDown size={16} aria-hidden="true" />
           </motion.button>
-        </div>
-        <button
-          type="button"
-          aria-label={`Edit ${provider.name}`}
-          onClick={() =>
-            isEditing ? onCancelEdit() : onEdit(provider.id)
-          }
-          className={iconButtonClass}
-        >
-          <Pencil size={16} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label={
-            isArmedForRemove
-              ? `Confirm removing ${provider.name}`
-              : `Remove ${provider.name}`
-          }
-          onClick={() => onRemoveClick(provider.id)}
-          className={iconButtonClass}
-        >
-          {isArmedForRemove ? (
-            <span className="px-1 text-xs text-ink">Remove?</span>
-          ) : (
-            <X size={16} aria-hidden="true" />
-          )}
-        </button>
+          <button
+            type="button"
+            aria-label={isEditing ? `Cancel editing ${provider.name}` : `Edit ${provider.name}`}
+            aria-expanded={isEditing}
+            onClick={() =>
+              isEditing ? onCancelEdit() : onEdit(provider.id)
+            }
+            className={iconButtonClass}
+          >
+            <Pencil size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={
+              isArmedForRemove
+                ? `Confirm removing ${provider.name}`
+                : `Remove ${provider.name}`
+            }
+            data-armed={isArmedForRemove}
+            onClick={() => onRemoveClick(provider.id)}
+            className={iconButtonClass}
+          >
+            {isArmedForRemove ? (
+              <span className="px-1 text-xs text-ink">Remove?</span>
+            ) : (
+              <X size={16} aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
       {isEditing && (
@@ -567,7 +570,7 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Streaming sources"
-        className="material-modal flex max-h-[80vh] w-[560px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-[24px] max-lg:h-[92dvh] max-lg:max-h-[92dvh] max-lg:w-full max-lg:max-w-none max-lg:rounded-t-[24px] max-lg:rounded-b-none"
+        className="cx-sources material-modal flex max-h-[80vh] w-[560px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-[24px] max-lg:h-[92dvh] max-lg:max-h-[92dvh] max-lg:w-full max-lg:max-w-none max-lg:rounded-t-[24px] max-lg:rounded-b-none"
         variants={dialogVariants(isDesktop)}
         initial="initial"
         animate="animate"
@@ -587,6 +590,7 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
                 </p>
                 <button
                   type="button"
+                  data-action={armedReset ? "danger" : "secondary"}
                   onClick={() => {
                     if (armedReset) {
                       resetProviders();
@@ -621,8 +625,7 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
                 )}
               </div>
               <p className="mt-1.5 max-w-90 text-sm text-ink-dim">
-                Each source is an embed server template. Cryonex fills in the
-                TMDB id, season and episode to build the player URL.
+                Choose a default player or reorder your sources.
               </p>
             </div>
             <button
@@ -748,6 +751,7 @@ function SourcesPanel({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
+            data-action="primary"
             className="rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas [@media(pointer:coarse)]:min-h-11"
           >
             Done

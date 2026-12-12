@@ -1,7 +1,15 @@
-import { motion } from "framer-motion";
+import { standardQueryOptions } from "../shared/catalogueUtils";
+import { useQuery } from "@tanstack/react-query";
+import { fetchTrendingAll } from "../../services/tmdb";
+
+import { Signature } from "../shell/Signature";
+import TmdbImage from "../shared/TmdbImage";
+import { motion, useReducedMotion } from "framer-motion";
+import { containTab } from "../search/overlays";
+import "./viewerEntry.css";
 import type { Variants } from "framer-motion";
-import { Plus, Users, UserRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Plus, Users, UserRound } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   EXPO_IN,
   EXPO_OUT,
@@ -67,8 +75,28 @@ export function WhoIsWatchingGate() {
   );
   const pushToast = useToastStore((state) => state.pushToast);
 
-  // the chosen tile holds its pose briefly before the gate unmounts,
-  // so picking reads as a transition instead of an instant cut
+  const active = useProfileStore((s) => s.activeProfileId);
+  const reduce = useReducedMotion();
+  const initialProfile = profiles.find((p) => p.id === active) ?? profiles[0];
+
+  // Tab still visits every button; arrow keys move between viewer names.
+  function move(event: KeyboardEvent<HTMLDivElement>) {
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-viewer]"));
+    const at = buttons.findIndex((button) => button === event.target);
+    if (at < 0) return;
+    let to: number;
+    switch (event.key) {
+      case "Home": to = 0; break;
+      case "End": to = buttons.length - 1; break;
+      case "ArrowUp":
+      case "ArrowLeft": to = (at + buttons.length - 1) % buttons.length; break;
+      case "ArrowDown":
+      case "ArrowRight": to = (at + 1) % buttons.length; break;
+      default: return;
+    }
+    event.preventDefault();
+    buttons[to]?.focus();
+  }
   const [pickedId, setPickedId] = useState<string | null>(null);
   const pickTimer = useRef<number | null>(null);
   useEffect(() => {
@@ -86,10 +114,12 @@ export function WhoIsWatchingGate() {
     }
     prepare();
     setPickedId(id);
-    pickTimer.current = window.setTimeout(() => {
+    const enter = () => {
       switchProfile(id);
       pushToast({ title: `Watching as ${name}` });
-    }, 320);
+    };
+    if (reduce) enter();
+    else pickTimer.current = window.setTimeout(enter, 165);
   };
 
   useEffect(() => {
@@ -107,62 +137,87 @@ export function WhoIsWatchingGate() {
   }, []);
 
   const picked = pickedId !== null;
+  const firstRun = profiles.length === 0;
+  const hasGuest = profiles.some(({ id }) => id === GUEST_ID);
+  const managing = useProfileStore((state) => state.manageOpen);
+  const trending = useQuery({
+    queryKey: ["trending"],
+    queryFn: fetchTrendingAll,
+    ...standardQueryOptions,
+  });
+  const art = trending.data?.filter((item) => item.posterPath).slice(0, 16) ?? [];
 
   return (
     <motion.div
-      className="fixed inset-0 z-[45] flex overflow-y-auto bg-canvas px-6 py-10"
-      initial={{ opacity: 0 }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="viewer-title"
+      inert={managing}
+      onKeyDown={containTab}
+      className="viewer-gate viewer-entry fixed inset-0 z-[45] isolate flex overflow-y-auto px-6 py-12"
+      initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.2, ease: EXPO_IN } }}
+      exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.2, ease: EXPO_IN } }}
       transition={{ duration: 0.32, ease: EXPO_OUT }}
     >
-      <div className="m-auto flex w-full flex-col items-center">
+      <div className="viewer-art" aria-hidden="true">
+        {art.map((item) => (
+          <TmdbImage
+            key={item.mediaType + item.id}
+            path={item.posterPath}
+            size="w342"
+            width={342}
+            height={513}
+            alt=""
+            fallback={<span />}
+            className="size-full rounded-card object-cover"
+          />
+        ))}
+      </div>
+      <div className="viewer-content">
+        <div className="mb-8"><Signature /></div>
         <motion.h1
-          initial={{ opacity: 0, y: 12 }}
+          initial={reduce ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.42, ease: EXPO_OUT }}
-          className="font-display text-2xl font-bold text-ink"
+          id="viewer-title"
+          className="text-balance font-display text-[clamp(2rem,5vw,4.5rem)] font-bold leading-[1.1] tracking-[-.055em] text-ink"
         >
           Who&apos;s watching?
         </motion.h1>
-        {profiles.length === 0 && (
-          <motion.p
-            initial={{ opacity: 0 }}
+        <motion.p
+            initial={reduce ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.38, ease: EXPO_OUT, delay: 0.08 }}
-            className="mt-2 text-sm text-ink-dim"
+            className="mt-4 max-w-[25rem] text-pretty text-base leading-relaxed text-white/80"
           >
-            Create a profile to make this cinema yours
-          </motion.p>
-        )}
+            {firstRun
+              ? "Your list, searches and saved times stay on this device. Guest keeps a separate list, too."
+              : "Choose a profile to open its own list and saved times on this device."}
+        </motion.p>
         <motion.div
           variants={tileStagger}
-          initial="hidden"
+          initial={reduce ? false : "hidden"}
+          onKeyDown={move}
           animate="show"
-          className="mt-10 flex flex-wrap items-start justify-center gap-8"
+          className="viewer-choices mt-7"
         >
-          {profiles.length === 0 ? (
+          {firstRun ? (
             <motion.button
+              data-action="primary"
               variants={tileRise}
               whileHover={{ y: -4, transition: SPRING_CARD }}
               whileTap={{ scale: 0.96, transition: SPRING_SNAPPY }}
               type="button"
               autoFocus
               onClick={() => setManageOpen(true)}
-              className="group flex w-[120px] flex-col items-center gap-3"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-ctl bg-accent px-6 text-sm font-bold text-canvas transition-colors duration-250 hover:bg-white/80"
             >
-              <span
-                aria-hidden="true"
-                className="grid size-[120px] place-items-center rounded-ctl border-2 border-dashed border-white/25 text-ink-dim transition-colors duration-[250ms] ease-in-out group-hover:border-white/60 group-hover:text-ink"
-              >
-                <Plus size={28} aria-hidden="true" />
-              </span>
-              <span className="text-sm text-ink-dim transition-colors duration-[250ms] ease-in-out group-hover:text-ink">
-                Create profile
-              </span>
+              <Plus size={18} aria-hidden="true" />
+              Create profile
             </motion.button>
           ) : (
-            profiles.map((profile, index) => (
+            profiles.map((profile) => (
               <motion.button
                 key={profile.id}
                 variants={tileRise}
@@ -178,15 +233,15 @@ export function WhoIsWatchingGate() {
                 whileHover={{ y: -4, transition: SPRING_CARD }}
                 whileTap={{ scale: 0.96, transition: SPRING_SNAPPY }}
                 type="button"
-                autoFocus={index === 0}
+                autoFocus={initialProfile?.id === profile.id}
+                data-viewer=""
+                disabled={picked}
                 onClick={() => pick(profile.id, profile.name, () => {})}
-                className={`group flex w-[120px] flex-col items-center gap-3 ${
-                  picked ? "pointer-events-none" : ""
-                }`}
+                className="viewer-entry-row"
               >
                 <span
                   aria-hidden="true"
-                  className="grid size-[120px] place-items-center rounded-ctl border-2 border-transparent font-display text-4xl font-bold shadow-[inset_0_2px_18px_rgba(0,0,0,0.22)] transition-colors duration-[250ms] ease-in-out group-hover:border-white"
+                  className="viewer-initial"
                   style={{
                     background: profileTileBackground(profile.color),
                     color: profileInitialInk(profile.color),
@@ -194,37 +249,43 @@ export function WhoIsWatchingGate() {
                 >
                   {profileInitial(profile.name)}
                 </span>
-                <span className="text-sm text-ink">{profile.name}</span>
-                <TileStats profileId={profile.id} />
+                <span className="viewer-name">
+                  <strong>{profile.name}</strong>
+                  <TileStats profileId={profile.id} />
+                </span>
+                {profile.id === active && <span className="viewer-last">Last used</span>}
+                <ArrowRight size={20} aria-hidden />
               </motion.button>
             ))
           )}
         </motion.div>
         <div
-          className={`transition-opacity duration-300 ease-in-out ${
+          className={`mt-4 flex flex-wrap items-center gap-x-5 transition-opacity duration-300 ease-in-out ${
             picked ? "pointer-events-none opacity-30" : "opacity-100"
           }`}
         >
-          {profiles.length > 0 && (
+          {!firstRun && (
             <button
+              data-action="secondary"
+              disabled={picked}
               type="button"
               onClick={() => setManageOpen(true)}
-              className="mt-12 flex min-h-11 items-center gap-2 px-2 text-sm text-ink-dim transition-colors duration-[250ms] ease-in-out hover:text-ink"
+              className="flex min-h-11 items-center gap-2 text-sm text-white/75 transition-colors duration-[250ms] ease-in-out hover:text-ink"
             >
               <Users size={16} aria-hidden="true" />
               Manage profiles
             </button>
           )}
-          <button
+          {!hasGuest && <button data-action={firstRun ? "secondary" : "quiet"} disabled={picked}
             type="button"
             onClick={() => {
               pick(GUEST_ID, "Guest", ensureGuestProfile);
             }}
-            className="mt-5 flex min-h-11 items-center gap-2 px-2 text-sm text-ink-dim transition-colors duration-[250ms] ease-in-out hover:text-ink"
+            className="flex min-h-11 items-center gap-2 text-sm text-white/80 transition-colors duration-[250ms] ease-in-out hover:text-ink"
           >
             <UserRound size={16} aria-hidden="true" />
             Continue as guest
-          </button>
+          </button>}
         </div>
       </div>
     </motion.div>

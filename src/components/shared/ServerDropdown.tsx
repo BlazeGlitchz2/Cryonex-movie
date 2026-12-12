@@ -44,6 +44,7 @@ interface ServerDropdownProps {
   showCycleButtons?: boolean;
   triggerVariant?: "default" | "overlay";
   onOpenChange?: (open: boolean) => void;
+  onSelectProvider?: (id: string) => void;
 }
 
 export function ServerDropdown({
@@ -52,6 +53,7 @@ export function ServerDropdown({
   showCycleButtons = false,
   triggerVariant = "default",
   onOpenChange,
+  onSelectProvider,
 }: ServerDropdownProps) {
   const providers = useAppStore((state) => state.providers);
   const activeProviderId = useAppStore((state) => state.activeProviderId);
@@ -96,8 +98,11 @@ export function ServerDropdown({
   );
 
   const selectProvider = (id: string) => {
-    setActiveProvider(id);
-    recordRecentServer(id);
+    if (onSelectProvider) onSelectProvider(id);
+    else {
+      setActiveProvider(id);
+      recordRecentServer(id);
+    }
     setRecentIds(readRecentServers(activeProfileId));
   };
 
@@ -188,12 +193,12 @@ export function ServerDropdown({
         {active ? active.name : "No server"}
       </span>
       {active?.badge && (
-        <span className="shrink-0 rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] text-ink-dim">
+        <span className="source-badge shrink-0 rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] text-ink-dim">
           {active.badge}
         </span>
       )}
       {active && activeSandboxOff && (
-        <span className="shrink-0 rounded-full border border-hairline px-1.5 py-px text-[10px] leading-tight text-ink-dim">
+        <span title="No sandbox" className="source-warning shrink-0 rounded-full border border-hairline px-1.5 py-px text-[10px] leading-tight text-ink-dim">
           no sandbox
         </span>
       )}
@@ -245,6 +250,7 @@ export function ServerDropdown({
             {triggerContent}
           </button>
           <ServerSwitchSheet
+            onSelectProvider={onSelectProvider}
             open={open}
             onClose={() => handleOpenChange(false)}
           />
@@ -268,7 +274,7 @@ export function ServerDropdown({
             sideOffset={8}
             collisionPadding={12}
             loop
-            className="material-modal z-50 w-[min(430px,calc(100vw-2rem))] rounded-hero p-2 shadow-2xl focus-visible:outline-none"
+            className="source-choices material-modal z-50 w-[min(430px,calc(100vw-2rem))] rounded-hero p-2 shadow-2xl focus-visible:outline-none"
           >
             <motion.div
               initial={{ opacity: 0, y: side === "top" ? 6 : -6, scale: 0.97 }}

@@ -1,14 +1,8 @@
 import type { MediaType } from "../types/media";
 
-// Pure helpers for saved playback position. Cross-origin embeds cannot be
-// read directly, so position comes from two honest sources: the viewing
-// session clock (estimate) and embed postMessages when a server sends them
-// (reported). Resume is passed back with a `start` query param, which
-// supporting servers honor and the rest ignore.
-
-export const RESUME_MIN_SECONDS = 15;
+export const RESUME_MIN_SECONDS = 5;
 export const FINISHED_FRACTION = 0.95;
-const MAX_PLAYBACK_SECONDS = 12 * 60 * 60;
+export const MAX_PLAYBACK_SECONDS = 12 * 60 * 60;
 
 export function episodeProgressKey(
   mediaType: MediaType,
@@ -56,13 +50,11 @@ export function isFinishedPosition(
   positionSeconds: number,
   durationSeconds: number | null,
 ): boolean {
-  if (!durationSeconds || durationSeconds <= 0) {
+  if (!durationSeconds || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
     return false;
   }
-  return (
-    positionSeconds >= durationSeconds * FINISHED_FRACTION ||
-    durationSeconds - positionSeconds <= 45
-  );
+  // Never count a short clip as complete on its opening frame or skip long finales.
+  return positionSeconds >= Math.max(durationSeconds * FINISHED_FRACTION, durationSeconds - 90);
 }
 
 export function formatPlaybackTime(totalSeconds: number | null | undefined): string {
@@ -128,9 +120,7 @@ export function applyResumeParam(url: string, positionSeconds: number): string {
   const start = String(Math.floor(positionSeconds));
   try {
     const parsed = new URL(url);
-    if (!parsed.searchParams.has("start")) {
-      parsed.searchParams.set("start", start);
-    }
+    parsed.searchParams.set("start", start);
     return parsed.toString();
   } catch {
     return url.includes("?")
@@ -139,135 +129,198 @@ export function applyResumeParam(url: string, positionSeconds: number): string {
   }
 }
 
+export type PlaybackEvent = "timeupdate" | "pause" | "seeked" | "ended";
+
 export interface PlayerPositionReport {
   currentTimeSeconds: number;
   durationSeconds: number | null;
+  event: PlaybackEvent;
 }
 
-const CURRENT_TIME_KEYS = [
-  "currentTime",
-  "current_time",
-  "currentTimeSeconds",
-  "position",
-  "positionSeconds",
-  "time",
-  "seconds",
-  "played",
-] as const;
-
-const DURATION_KEYS = [
-  "duration",
-  "durationSeconds",
-  "totalDuration",
-  "mediaDuration",
-  "videoDuration",
-  "length",
-] as const;
-
-function numericValue(value: unknown): number | null {
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? value : null;
-  }
+function seconds(value: unknown): number | null {
   if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (trimmed === "") {
-      return null;
-    }
-    const asNumber = Number(trimmed);
-    if (Number.isFinite(asNumber)) {
-      return asNumber;
-    }
-    // "MM:SS" or "HH:MM:SS" clock strings some embeds send
-    const parts = trimmed.split(":");
-    if (
-      (parts.length === 2 || parts.length === 3) &&
-      parts.every((part) => /^\d+$/.test(part))
-    ) {
-      return parts.reduce((total, part) => total * 60 + Number(part), 0);
+    const time = value.trim();
+    if (/^\d+(?::[0-5]\d){1,2}(?:\.\d+)?$/.test(time)) {
+      value = time.split(":").reduce((n, part) => n * 60 + Number(part), 0);
+    } else if (/^\d+(?:\.\d+)?$/.test(time)) {
+      value = Number(time);
     }
   }
-  return null;
+  return typeof value === "number" && Number.isFinite(value) &&
+    value >= 0 && value <= MAX_PLAYBACK_SECONDS ? value : null;
 }
 
-function findKeyValue(
-  root: unknown,
-  keys: readonly string[],
-): number | null {
-  const queue: Array<{ value: unknown; depth: number }> = [{ value: root, depth: 0 }];
-  let visited = 0;
-  while (queue.length > 0 && visited < 60) {
-    const { value, depth } = queue.shift()!;
-    visited += 1;
-    if (value === null || typeof value !== "object") {
-      continue;
-    }
-    if (Array.isArray(value)) {
-      if (depth < 3) {
-        for (const item of value) {
-          queue.push({ value: item, depth: depth + 1 });
-        }
-      }
-      continue;
-    }
-    const record = value as Record<string, unknown>;
-    for (const key of keys) {
-      if (key in record) {
-        const parsed = numericValue(record[key]);
-        if (parsed !== null) {
-          return parsed;
-        }
-      }
-    }
-    if (depth < 3) {
-      for (const nested of Object.values(record)) {
-        if (nested !== null && typeof nested === "object") {
-          queue.push({ value: nested, depth: depth + 1 });
-        }
-      }
-    }
-  }
-  return null;
-}
-
-// Embeds that report progress post a message from the player iframe. Every
-// provider shapes it differently, so accept the common field names at any
-// nesting depth and reject values that cannot be a playback position.
-export function parsePlayerMessage(data: unknown): PlayerPositionReport | null {
-  let root: unknown = data;
-  if (typeof root === "string") {
+function unpack(value: unknown): Record<string, unknown> | null {
+  for (let i = 0; i < 2 && typeof value === "string"; i++) {
+    if (value.length > 65536) return null;
     try {
-      root = JSON.parse(root) as unknown;
+      value = JSON.parse(value);
     } catch {
       return null;
     }
-    if (typeof root === "string") {
+  }
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+// Only inspect playback envelopes. A seek command echo, ad clock or analytics
+// timestamp must not be treated as confirmation that the player actually moved.
+export function parsePlayerMessage(data: unknown): PlayerPositionReport | null {
+  let payload = unpack(data);
+  let event: PlaybackEvent = "timeupdate";
+  let playback = false;
+  let duration: number | null = null;
+  for (let depth = 0; payload && depth < 4; depth++) {
+    for (const name of [payload.type, payload.event, payload.eventName]) {
+      if (typeof name !== "string") continue;
+      const tag = name.toLowerCase().replace(/[\s_:.-]/g, "");
+      if (/^(ad|advert|seek$|seeking$|seekto|error|analytics|buffer)/.test(tag)) return null;
+      if (/^(?:player|video|media|on)?(ended|end|complete|finished)$/.test(tag)) {
+        event = "ended";
+        playback = true;
+      } else if (/^(?:player|video|media|on)?(pause|paused)$/.test(tag)) {
+        event = "pause";
+        playback = true;
+      } else if (/^(?:player|video|media|on)?seeked$/.test(tag)) {
+        event = "seeked";
+        playback = true;
+      } else if (/(?:timeupdate|progress|playback|playing|playerevent)$/.test(tag)) {
+        playback = true;
+      }
+    }
+    const reportedDuration = seconds(
+      payload.duration ?? payload.durationSeconds ?? payload.totalDuration ??
+      payload.mediaDuration ?? payload.videoDuration,
+    );
+    if (reportedDuration) duration = reportedDuration;
+    const current = seconds(
+      payload.currentTime ?? payload.current_time ?? payload.currentTimeSeconds ??
+      payload.positionSeconds ?? payload.playedSeconds ??
+      (playback || duration ? payload.position ?? payload.time ?? payload.seconds : undefined),
+    );
+    if (current !== null) {
+      if (duration && current > duration + 1) return null;
+      return { currentTimeSeconds: current, durationSeconds: duration, event };
+    }
+    payload = unpack(payload.data ?? payload.detail ?? payload.payload ?? payload.info ??
+      payload.player ?? payload.progress ?? payload.value);
+  }
+  return event === "ended" && duration
+    ? { currentTimeSeconds: duration, durationSeconds: duration, event }
+    : null;
+}
+
+export function playerOrigin(src: string): string | null {
+  try {
+    const url = new URL(src);
+    return /^https?:$/.test(url.protocol) ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+export function frameReport(
+  event: MessageEvent,
+  frame: HTMLIFrameElement,
+): PlayerPositionReport | null {
+  if (!frame.contentWindow || event.source !== frame.contentWindow ||
+    event.origin !== playerOrigin(frame.src)) return null;
+  return parsePlayerMessage(event.data);
+}
+
+export type PositionReporter = (
+  positionSeconds: number,
+  durationSeconds: number | null,
+  event: PlaybackEvent,
+) => boolean;
+
+export function observePlayerFrame(
+  frame: HTMLIFrameElement,
+  resumeSeconds: number,
+  report: PositionReporter,
+) {
+  const origin = playerOrigin(frame.src);
+  const target = Math.floor(resumeSeconds);
+  let confirmed = false;
+  let timers: number[] = [];
+  let mediaDocument: Document | null = null;
+  let video: HTMLVideoElement | null = null;
+
+  function stopSeeking() {
+    for (const timer of timers) window.clearTimeout(timer);
+    timers = [];
+  }
+
+  function receive(time: number, duration: number | null, event: PlaybackEvent) {
+    if (report(time, duration, event)) {
+      confirmed = true;
+      stopSeeking();
+    }
+  }
+
+  function onMessage(message: MessageEvent) {
+    const data = frameReport(message, frame);
+    if (data) receive(data.currentTimeSeconds, data.durationSeconds, data.event);
+  }
+
+  function seekNative(element: HTMLVideoElement) {
+    if (video === element || element.readyState < 1) return;
+    video = element;
+    stopSeeking();
+    if (!confirmed && target >= RESUME_MIN_SECONDS && target < element.duration) {
       try {
-        root = JSON.parse(root) as unknown;
+        element.currentTime = target;
       } catch {
-        return null;
+        // Some streams are not seekable; retain the saved bookmark.
       }
     }
   }
-  if (root === null || typeof root !== "object") {
-    return null;
+
+  const nativeEvents = ["loadedmetadata", "timeupdate", "pause", "seeked", "ended"] as const;
+  function onMedia(event: Event) {
+    // The iframe owns a different HTMLVideoElement constructor.
+    const element = event.target as HTMLVideoElement | null;
+    if (element?.tagName !== "VIDEO") return;
+    seekNative(element);
+    if (event.type === "loadedmetadata" || element !== video) return;
+    receive(element.currentTime, seconds(element.duration), event.type as PlaybackEvent);
   }
-  const current = findKeyValue(root, CURRENT_TIME_KEYS);
-  if (
-    current === null ||
-    current < 0 ||
-    current > MAX_PLAYBACK_SECONDS ||
-    // epoch timestamps and other large numbers land here
-    current > 100000
-  ) {
-    return null;
+
+  function detachMedia() {
+    for (const type of nativeEvents) mediaDocument?.removeEventListener(type, onMedia, true);
+    video = null;
+    mediaDocument = null;
   }
-  const rawDuration = findKeyValue(root, DURATION_KEYS);
-  const duration =
-    rawDuration !== null &&
-    rawDuration > 0 &&
-    rawDuration <= MAX_PLAYBACK_SECONDS &&
-    rawDuration >= current * 0.8
-      ? rawDuration
-      : null;
-  return { currentTimeSeconds: current, durationSeconds: duration };
+
+  function onLoad() {
+    stopSeeking();
+    detachMedia();
+    // Only same-origin providers expose their DOM; others opt in via postMessage.
+    mediaDocument = frame.contentDocument;
+    if (mediaDocument) {
+      for (const type of nativeEvents) mediaDocument.addEventListener(type, onMedia, true);
+      const element = mediaDocument.querySelector("video");
+      if (element) seekNative(element);
+    }
+    if (!origin || video || confirmed || target < RESUME_MIN_SECONDS) return;
+    for (const delay of [400, 1200, 2500, 4500]) {
+      timers.push(window.setTimeout(() => {
+        const player = frame.contentWindow;
+        if (!player || confirmed || !frame.isConnected) return;
+        player.postMessage({ event: "seek", time: target }, origin);
+        player.postMessage({ type: "seek", currentTime: target }, origin);
+        player.postMessage(JSON.stringify({ event: "seek", seekTo: target }), origin);
+      }, delay));
+    }
+  }
+
+  window.addEventListener("message", onMessage);
+  frame.addEventListener("load", onLoad);
+  return () => {
+    window.removeEventListener("message", onMessage);
+    frame.removeEventListener("load", onLoad);
+    stopSeeking();
+    detachMedia();
+  };
 }
