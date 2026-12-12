@@ -1,3 +1,4 @@
+import { LibraryNav } from "../components/home/ContinueWatchingRow";
 import { ChoiceGroup } from "../components/shared/ChoiceGroup";
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
@@ -84,7 +85,8 @@ export function MyListPage() {
         }`;
 
   return (
-    <div className="scope-catalogue">
+    <div className="scope-catalogue queue-page">
+      <LibraryNav />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex items-baseline gap-3">
           <h1 className="catalogue-title">
@@ -126,8 +128,7 @@ export function MyListPage() {
       {watchlist.length === 0 ? (
         <div className="mt-6 max-w-md">
           <p className="text-sm leading-relaxed text-ink-dim">
-            Nothing saved yet. Titles you add with the plus button collect
-            here for later.
+            Your list is empty. Save a movie or series with the plus button to find it here.
           </p>
           <Link
             data-action="primary"
@@ -136,6 +137,7 @@ export function MyListPage() {
           >
             Browse movies
           </Link>
+          <Link data-action="quiet" to="/series">Browse TV shows</Link>
         </div>
       ) : filteredAndSorted.length === 0 ? (
         <div className="mt-6 max-w-md">

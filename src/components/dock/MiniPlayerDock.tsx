@@ -29,6 +29,7 @@ import {
   progressFraction,
   RESUME_MIN_SECONDS,
 } from "../../services/watchProgress";
+import { useProfileStore } from "../../store/useProfileStore";
 import { useAppStore } from "../../store/useAppStore";
 
 import TmdbImage from "../shared/TmdbImage";
@@ -44,7 +45,8 @@ const EXPAND =
 
 export function MiniPlayerDock() {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const openTheater = (path: string) => navigate(path, { state: { from: pathname + search } });
   const entry = useAppStore((state) => state.continueWatching[0]);
   const lastWatchedAt = useAppStore(
     (state) => state.continueWatching[0]?.lastWatchedAt ?? 0,
@@ -53,9 +55,10 @@ export function MiniPlayerDock() {
   const activeProviderId = useAppStore((state) => state.activeProviderId);
   const setActiveProvider = useAppStore((state) => state.setActiveProvider);
 
-  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
-  // dismissing remembers the watch stamp; the next recordWatch changes it and the dock returns
-  const dismissed = dismissedAt === lastWatchedAt;
+  const profileId = useProfileStore((s) => s.activeProfileId);
+  const watchStamp = JSON.stringify([profileId, entry?.mediaType, entry?.id, entry?.season, entry?.episode, lastWatchedAt]);
+  const [dismissedStamp, setDismissedStamp] = useState<string | null>(null);
+  const dismissed = dismissedStamp === watchStamp;
 
   const isTv = entry?.mediaType === "tv";
   const season = entry?.season ?? null;
@@ -289,7 +292,7 @@ export function MiniPlayerDock() {
                 disabled={!prevTarget}
                 onClick={() =>
                   prevTarget &&
-                  navigate(
+                  openTheater(
                     buildWatchPath(
                       "tv",
                       entry.id,
@@ -315,7 +318,7 @@ export function MiniPlayerDock() {
                 disabled={!nextTarget}
                 onClick={() =>
                   nextTarget &&
-                  navigate(
+                  openTheater(
                     buildWatchPath(
                       "tv",
                       entry.id,
@@ -342,7 +345,7 @@ export function MiniPlayerDock() {
             whileTap={{ scale: 0.94 }}
             transition={SPRING_SNAPPY}
             onClick={() =>
-              navigate(
+              openTheater(
                 buildWatchPath(
                   entry.mediaType,
                   entry.id,
@@ -365,7 +368,7 @@ export function MiniPlayerDock() {
             type="button"
             whileTap={{ scale: 0.94 }}
             transition={SPRING_SNAPPY}
-            onClick={() => setDismissedAt(lastWatchedAt)}
+            onClick={() => setDismissedStamp(watchStamp)}
             aria-label="Hide mini player"
             title="Hide mini player"
             className={`${CIRCLE_BTN} border`}
@@ -404,7 +407,7 @@ export function MiniPlayerDock() {
               whileTap={{ scale: 0.94 }}
               transition={SPRING_SNAPPY}
               onClick={() =>
-                navigate(
+                openTheater(
                   buildWatchPath(
                     entry.mediaType,
                     entry.id,

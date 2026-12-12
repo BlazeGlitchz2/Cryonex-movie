@@ -1,1026 +1,317 @@
-import { buildWatchPath, queryErrorMessage, standardQueryOptions } from "../shared/catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "framer-motion";
-import type { Variants } from "framer-motion";
-import { FastAverageColor } from "fast-average-color";
+import { ArrowLeft, Check, ChevronDown, Clapperboard, Play, Plus, RotateCcw, Star, X } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { fetchMediaDetails, tmdbImageUrl } from "../../services/tmdb";
 import {
-  Check,
-  ChevronDown,
-  Play,
-  Plus,
-  ArrowLeft,
-  Clapperboard,
-  Star,
-  X,
-} from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  BACKDROP_FADE,
-  EXPO_IN,
-  EXPO_OUT,
-  SPRING_CARD,
-  SPRING_SNAPPY,
-  dialogVariants,
-} from "../../services/motion";
-import {
-  fetchMediaDetails,
-  fetchSeasonEpisodes,
-  tmdbImageUrl,
-} from "../../services/tmdb";
-import {
-  episodeProgressKey,
-  formatPlaybackTime,
-  formatTimeLeft,
-  progressFraction,
-  RESUME_MIN_SECONDS,
+  episodeProgressKey, formatPlaybackTime, formatTimeLeft, progressFraction, RESUME_MIN_SECONDS,
 } from "../../services/watchProgress";
 import { useAppStore } from "../../store/useAppStore";
+import { useProfileStore } from "../../store/useProfileStore";
+import { useToastStore } from "../../store/useToastStore";
 import { useUIStore } from "../../store/useUIStore";
-import type {
-  Episode,
-  MediaDetails,
-  MediaItem,
-  MediaType,
-  Season,
-  Video,
-} from "../../types/media";
-
-import { TitleArt } from "../shared/TitleArt";
-import CastScroller from "../watch/CastScroller";
-import { SavedEpisodes } from "../shared/SavedEpisodes";
+import type { MediaDetails, MediaItem, MediaType } from "../../types/media";
+import { DeferredArt } from "../search/DeferredArt";
+import { containTab, useOverlayFocus, useSearchReturn } from "../search/overlays";
+import { buildWatchPath, standardQueryOptions, watchReturnPath } from "../shared/catalogueUtils";
 import { ServerDropdown } from "../shared/ServerDropdown";
+import { TitleArt } from "../shared/TitleArt";
 import TmdbImage from "../shared/TmdbImage";
+import CastScroller from "../watch/CastScroller";
+import { useAverageColor } from "../watch/useAverageColor";
+import { EpisodeGuide } from "./EpisodeGuide";
+import "./titleRoom.css";
 
-const FLOATING_CONTROL =
-  "grid size-10 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-black/60 text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white hover:bg-black/80 max-lg:size-11 [@media(pointer:coarse)]:size-11";
-
-const fac = new FastAverageColor();
-
-const sectionStagger: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.055 } },
-};
-
-const sectionRise: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.34, ease: EXPO_OUT } },
-};
-
-// hero-area controls cascade in behind the panel rise
-const controlsStagger: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.045, delayChildren: 0.06 } },
-};
-
-const controlsRise: Variants = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.34, ease: EXPO_OUT } },
-};
-
-interface DetailTarget {
-  id: number;
-  mediaType: MediaType;
+type Target = { id: number; mediaType: MediaType };
+interface Trail {
+  item: Target;
+  season: number;
+  y: number;
+  related: string;
 }
 
-function formatRuntime(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const remaining = minutes % 60;
-  if (hours === 0) return `${remaining}m`;
-  if (remaining === 0) return `${hours}h`;
-  return `${hours}h ${remaining}m`;
+function runtime(minutes: number) {
+  return [minutes >= 60 && `${Math.floor(minutes / 60)}h`, minutes % 60 !== 0 && `${minutes % 60}m`]
+    .filter(Boolean).join(" ");
 }
 
-function pickTrailer(videos: Video[]): string | null {
-  const youtube = videos.filter((video) => video.site === "YouTube");
+function Save({ title }: { title: MediaItem }) {
+  const saved = useAppStore((s) => s.isInWatchlist(title.id, title.mediaType));
+  const toggle = useAppStore((s) => s.toggleWatchlist);
+  const { id, mediaType, overview, posterPath, backdropPath, voteAverage, releaseYear } = title;
   return (
-    youtube.find((video) => video.type === "Trailer" && video.official)?.key ??
-    youtube.find((video) => video.type === "Trailer")?.key ??
-    null
+    <button type="button" data-action="save" aria-pressed={saved}
+      aria-label={saved ? `Remove ${title.title} from watchlist` : `Add ${title.title} to watchlist`}
+      title={saved ? "Remove from My List" : "Add to My List"}
+      onClick={() => toggle({ id, mediaType, title: title.title, overview, posterPath, backdropPath, voteAverage, releaseYear })}>
+      {saved ? <Check size={20} aria-hidden /> : <Plus size={20} aria-hidden />}
+    </button>
   );
 }
 
-function useAmbientColor(imageUrl: string | null): string | null {
-  const [color, setColor] = useState<string | null>(null);
-  useEffect(() => {
-    if (!imageUrl) return;
-    let cancelled = false;
-    fac
-      .getColorAsync(imageUrl, { crossOrigin: "anonymous" })
-      .then((result) => {
-        if (!cancelled) setColor(result.rgb);
-      })
-      .catch(() => {
-        // ambient tint is decorative, so a blocked CORS sample is skipped silently
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [imageUrl]);
-  return color;
-}
-
-function EpisodeRow({
-  episode,
-  onPlay,
-  savedPositionSeconds,
-  savedDurationSeconds,
-  savedFinished,
-}: {
-  episode: Episode;
-  onPlay: (episodeNumber: number) => void;
-  savedPositionSeconds?: number;
-  savedDurationSeconds?: number | null;
-  savedFinished?: boolean;
-}) {
-  const metaParts = [
-    episode.runtime !== null ? `${episode.runtime} min` : null,
-    episode.airDate ? episode.airDate.slice(0, 4) : null,
-  ].filter((part): part is string => part !== null);
-  const durationSeconds =
-    savedDurationSeconds ?? (episode.runtime ? episode.runtime * 60 : null);
-  const fraction = progressFraction(savedPositionSeconds, durationSeconds);
-  const timeLeft = formatTimeLeft(savedPositionSeconds, durationSeconds);
-  const hasSavedPosition = (savedPositionSeconds ?? 0) >= RESUME_MIN_SECONDS;
+function Related({ titles, onOpen }: { titles: MediaItem[]; onOpen: (title: MediaItem) => void }) {
   return (
-    <motion.button
-      data-action="episode"
-      type="button"
-      onClick={() => onPlay(episode.episodeNumber)}
-      aria-label={
-        savedFinished
-          ? `Play again ${episode.name || `episode ${episode.episodeNumber}`}, finished`
-          : hasSavedPosition
-            ? `Resume ${episode.name || `episode ${episode.episodeNumber}`} at ${formatPlaybackTime(savedPositionSeconds)}`
-            : `Play ${episode.name || `episode ${episode.episodeNumber}`}`
-      }
-      whileHover={{ y: -3, transition: SPRING_CARD }}
-      className="material-card group flex w-full gap-3 rounded-card p-2.5 text-left transition-colors duration-250 ease-in-out hover:border-white/15"
-    >
-      <div className="relative aspect-video w-[32%] max-w-[140px] shrink-0 self-start overflow-hidden rounded-ctl bg-surface-2">
-        {episode.stillPath ? (
-          <TmdbImage
-            path={episode.stillPath}
-            size="w342"
-            width={342}
-            height={192}
-            alt=""
-            className="h-full w-full object-cover transition-transform duration-350 ease-[cubic-bezier(0.4,0,0.2,1)] group-hover:scale-[1.04]"
-          />
-        ) : (
-          <div className="grid size-full place-items-center text-sm text-ink-dim" aria-hidden="true">E{episode.episodeNumber}</div>
-        )}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 grid place-items-center bg-black/45 opacity-0 transition-opacity duration-250 ease-in-out group-hover:opacity-100"
-        >
-          <span className="grid size-9 place-items-center rounded-full bg-white text-black">
-            <Play size={16} className="fill-current" />
-          </span>
-        </div>
-        {savedFinished && (
-          <span className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-emerald text-canvas">
-            <Check size={13} aria-hidden="true" />
-          </span>
-        )}
-        {fraction !== null && !savedFinished && (
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-1 bg-black/60"
-          >
-            <span
-              className="block h-full bg-white"
-              style={{ width: `${Math.round(fraction * 100)}%` }}
-            />
-          </span>
-        )}
-      </div>
-      <div className="min-w-0 flex-1 py-0.5">
-        <div className="flex items-baseline gap-2">
-          <span className="font-display text-sm font-semibold text-ink">
-            {episode.episodeNumber}
-          </span>
-          <span className="truncate text-sm text-ink">
-            {episode.name || `Episode ${episode.episodeNumber}`}
-          </span>
-        </div>
-        {metaParts.length > 0 && (
-          <p className="mt-1 text-xs text-ink-dim">{metaParts.join(" · ")}</p>
-        )}
-        {savedFinished ? (
-          <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald">
-            <Check size={11} aria-hidden="true" />
-            Finished
-          </p>
-        ) : hasSavedPosition ? (
-          <p className="mt-1 text-[11px] font-medium text-ink-dim">
-            Resume at {formatPlaybackTime(savedPositionSeconds)}
-            {timeLeft ? ` · ${timeLeft}` : ""}
-          </p>
-        ) : null}
-        {episode.overview && (
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-dim">
-            {episode.overview}
-          </p>
-        )}
-      </div>
-    </motion.button>
-  );
-}
-
-function EpisodesSection({
-  tvId,
-  seasons,
-  onPlay,
-}: {
-  tvId: number;
-  seasons: Season[];
-  onPlay: (season: number, episode: number) => void;
-}) {
-  const episodeProgress = useAppStore((state) => state.episodeProgress);
-  const seasonSelectId = useId();
-  const latest = useAppStore((state) => state.continueWatching.find((entry) => entry.mediaType === "tv" && entry.id === tvId));
-  const [selectedSeason, setSelectedSeason] = useState(
-    seasons.find((s) => s.seasonNumber === latest?.season)?.seasonNumber ??
-      seasons.find((s) => s.seasonNumber > 0)?.seasonNumber ?? seasons[0]?.seasonNumber ?? 1,
-  );
-
-  const episodesQuery = useQuery({
-    queryKey: ["episodes", tvId, selectedSeason],
-    queryFn: () => fetchSeasonEpisodes(tvId, selectedSeason),
-    ...standardQueryOptions,
-  });
-  const episodes = episodesQuery.data;
-
-  return (
-    <div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-display text-base font-semibold text-ink">
-          Episodes
-        </h3>
-        <div className="relative">
-          <select
-            id={seasonSelectId}
-            aria-label="Season"
-            value={selectedSeason}
-            onChange={(event) =>
-              setSelectedSeason(Number(event.target.value))
-            }
-            className="appearance-none rounded-ctl border border-hairline bg-surface py-1.5 pl-3 pr-8 text-sm text-ink transition-colors duration-250 ease-in-out hover:bg-surface-2 max-lg:min-h-11 max-lg:text-base [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base"
-          >
-            {seasons.map((season) => (
-              <option key={season.id} value={season.seasonNumber}>
-                {season.name || `Season ${season.seasonNumber}`}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            size={14}
-            aria-hidden="true"
-            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-dim"
-          />
-        </div>
-      </div>
-
-      {episodesQuery.isPending && (
-        <div className="mt-4 flex flex-col gap-3" aria-hidden="true">
-          {Array.from({ length: 4 }, (_, index) => (
-            <div
-              key={index}
-              className="material-card flex gap-3 rounded-card p-2.5"
-            >
-              <div className="shimmer aspect-video w-[140px] shrink-0 rounded-ctl" />
-              <div className="flex-1 space-y-2 py-1">
-                <div className="shimmer h-3.5 w-3/4 rounded-ctl" />
-                <div className="shimmer h-3 w-1/3 rounded-ctl" />
-                <div className="shimmer h-3 w-2/3 rounded-ctl" />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {episodesQuery.isError && (
-        <div className="material-card mt-4 rounded-card p-4">
-          <p className="text-sm text-ink">
-            Episodes could not be loaded. {episodesQuery.error.message}
-          </p>
-          <button
-            data-action="quiet"
-            type="button"
-            onClick={() => episodesQuery.refetch()}
-            className="mt-3 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas transition-colors duration-250 ease-in-out hover:bg-white/80"
-          >
-            Try again
-          </button>
-        </div>
-      )}
-
-      {episodes && episodes.length === 0 && (
-        <p className="mt-4 text-sm text-ink-dim">
-          TMDB lists no episodes for this season yet.
-        </p>
-      )}
-
-      {episodes && episodes.length > 0 && (
-        <div className="mt-4 flex flex-col gap-3">
-          {episodes.map((episode) => {
-            const saved =
-              episodeProgress[
-                episodeProgressKey(
-                  "tv",
-                  tvId,
-                  selectedSeason,
-                  episode.episodeNumber,
-                )
-              ];
-            return (
-              <EpisodeRow
-                key={episode.id}
-                episode={episode}
-                savedPositionSeconds={saved?.positionSeconds}
-                savedDurationSeconds={saved?.durationSeconds}
-                savedFinished={saved?.finished}
-                onPlay={(episodeNumber) =>
-                  onPlay(selectedSeason, episodeNumber)
-                }
-              />
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SimilarCard({
-  tile,
-  onOpen,
-}: {
-  tile: MediaItem;
-  onOpen: (item: MediaItem) => void;
-}) {
-  const inWatchlist = useAppStore((state) =>
-    state.isInWatchlist(tile.id, tile.mediaType),
-  );
-  const toggleWatchlist = useAppStore((state) => state.toggleWatchlist);
-
-  return (
-    <motion.div
-      whileHover={{ y: -3, transition: SPRING_CARD }}
-      className="detail-related group relative overflow-hidden rounded-card text-left transition-colors duration-250 ease-in-out hover:border-white/15"
-    >
-      <button
-        data-action="tile"
-        type="button"
-        onClick={() => onOpen(tile)}
-        aria-label={`Open details for ${tile.title}`}
-        className="block w-full"
-      >
-        {tile.backdropPath ? (
-          <TmdbImage
-            path={tile.backdropPath}
-            size="w780"
-            alt=""
-            width={780}
-            height={439}
-            className="aspect-video w-full bg-surface-2 object-cover transition-transform duration-350 ease-[cubic-bezier(0.4,0,0.2,1)] group-hover:scale-[1.03]"
-          />
-        ) : (
-          <div className="grid aspect-video w-full place-items-center bg-surface-2 p-3 text-center">
-            <span className="font-display text-xs leading-snug text-ink-dim">
-              {tile.title}
+    <section className="cut-related">
+      <h3>More like this</h3>
+      {titles.slice(0, 12).map((t) => (
+        <div key={t.mediaType + t.id}>
+          <button type="button" data-action="tile" data-related={t.mediaType + t.id}
+            aria-label={`Open details for ${t.title}`} onClick={() => onOpen(t)}>
+            {t.backdropPath && <DeferredArt path={t.backdropPath} />}
+            <span><strong>{t.title}</strong>
+              <span>{[t.mediaType === "tv" ? "TV Show" : "Movie", t.releaseYear].filter(Boolean).join(" · ")}</span>
             </span>
-          </div>
-        )}
-        <div className="pt-2.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="truncate text-sm font-semibold text-ink">
-              {tile.title}
-            </p>
-            {tile.releaseYear !== null && (
-              <span className="shrink-0 text-xs text-ink-dim">
-                {tile.releaseYear}
-              </span>
-            )}
-          </div>
-          {tile.overview && (
-            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-dim">
-              {tile.overview}
-            </p>
-          )}
+          </button>
+          <Save title={t} />
         </div>
-      </button>
-      <motion.button
-        data-action="save"
-        type="button"
-        whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
-        onClick={() =>
-          toggleWatchlist({
-            id: tile.id,
-            mediaType: tile.mediaType,
-            title: tile.title,
-            overview: tile.overview,
-            posterPath: tile.posterPath,
-            backdropPath: tile.backdropPath,
-            voteAverage: tile.voteAverage,
-            releaseYear: tile.releaseYear,
-          })
-        }
-        aria-pressed={inWatchlist}
-        aria-label={
-          inWatchlist
-            ? `Remove ${tile.title} from watchlist`
-            : `Add ${tile.title} to watchlist`
-        }
-        // touch has no hover, so the affordance stays visible on coarse pointers
-        className="absolute right-2 top-2 z-10 grid size-10 place-items-center rounded-full border-2 border-white/50 bg-black/60 text-ink opacity-0 backdrop-blur-md transition-[opacity,border-color] duration-250 ease-in-out hover:border-white group-focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
-      >
-        {inWatchlist ? (
-          <Check size={18} aria-hidden="true" />
-        ) : (
-          <Plus size={18} aria-hidden="true" />
-        )}
-      </motion.button>
-    </motion.div>
-  );
-}
-
-function SimilarGrid({
-  items,
-  onOpen,
-}: {
-  items: MediaItem[];
-  onOpen: (item: MediaItem) => void;
-}) {
-  // 12 tiles keeps the modal scroll finite; TMDB returns up to 20
-  const tiles = items.slice(0, 12);
-  return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-      {tiles.map((tile) => (
-        <SimilarCard
-          key={`${tile.mediaType}-${tile.id}`}
-          tile={tile}
-          onOpen={onOpen}
-        />
       ))}
-    </div>
+    </section>
   );
 }
 
-function DetailFacts({ details }: { details: MediaDetails }) {
-  const duration = details.mediaType === "movie"
-    ? details.runtime && formatRuntime(details.runtime)
-    : details.numberOfSeasons && `${details.numberOfSeasons} season${details.numberOfSeasons === 1 ? "" : "s"}`;
+function About({ title }: { title: MediaDetails }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = title.overview?.length > 325;
+  if (!title.tagline && !title.overview && !title.status && !title.genres.length) return null;
   return (
-    <div className="detail-meta">
-      {details.voteAverage > 0 && <span className="inline-flex items-center gap-1.5 font-semibold text-emerald">
-        <Star size={14} className="fill-current" aria-hidden />
-        {details.voteAverage.toFixed(1)}
-      </span>}
-      {details.releaseYear && <span>{details.releaseYear}</span>}
-      {!!duration && <span>{duration}</span>}
-      {details.genres.length > 0 && <span>{details.genres.map((genre) => genre.name).join(" · ")}</span>}
-    </div>
+    <section className="cut-about">
+      <h3>{title.tagline || "About"}</h3>
+      {title.overview && <p>{!expanded && long
+        ? title.overview.slice(0, 325).replace(/\s+\S*$/, "") + "…"
+        : title.overview}</p>}
+      {long && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? "Read less" : "Read more"} <ChevronDown size={16} aria-hidden />
+      </button>}
+      <p>{[...title.genres.map((g) => g.name), title.status].filter(Boolean).join(" · ")}</p>
+    </section>
   );
 }
 
-function DetailBodySkeleton() {
-  return (
-    <div
-      className="grid max-lg:grid-cols-1 max-lg:gap-6 lg:grid-cols-12 lg:gap-8"
-      aria-hidden="true"
-    >
-      <div className="space-y-4 lg:col-span-8">
-        <div className="flex gap-2">
-          <div className="shimmer h-6 w-16 rounded-full" />
-          <div className="shimmer h-6 w-14 rounded-full" />
-          <div className="shimmer h-6 w-20 rounded-full" />
-        </div>
-        <div className="space-y-2">
-          <div className="shimmer h-4 w-full rounded-ctl" />
-          <div className="shimmer h-4 w-11/12 rounded-ctl" />
-          <div className="shimmer h-4 w-2/3 rounded-ctl" />
-        </div>
-      </div>
-      <div className="col-span-4 space-y-2.5 max-lg:col-span-1 lg:col-span-4">
-        {Array.from({ length: 3 }, (_, index) => (
-          <div key={index} className="shimmer h-3.5 w-full rounded-ctl" />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function DetailBody({
-  details,
-  onPlayEpisode,
-  onOpenSimilar,
-  onServerChange,
-}: {
-  details: MediaDetails;
-  onPlayEpisode: (season: number, episode: number) => void;
-  onOpenSimilar: (item: MediaItem) => void;
-  onServerChange: (open: boolean) => void;
-}) {
-  return (
-    <motion.div
-      variants={sectionStagger}
-      initial="hidden"
-      animate="show"
-      className="space-y-8"
-    >
-      <motion.div variants={sectionRise} className="detail-summary">
-        <div>
-          {details.tagline && <h3>{details.tagline}</h3>}
-          {details.overview && <p>{details.overview}</p>}
-        </div>
-        <div className="detail-source">
-          {details.status && <span>{details.status}</span>}
-          <ServerDropdown side="top" align="end" triggerVariant="overlay" onOpenChange={onServerChange} />
-        </div>
-      </motion.div>
-
-      {details.mediaType === "tv" && details.seasons.length > 0 && (
-        <motion.section variants={sectionRise}>
-          <SavedEpisodes tvId={details.id} title={details.title} onResume={onPlayEpisode} />
-          <EpisodesSection
-            tvId={details.id}
-            seasons={details.seasons}
-            onPlay={onPlayEpisode}
-          />
-        </motion.section>
-      )}
-
-      {!!details.cast.length && (
-        <motion.section className="detail-cast" variants={sectionRise}>
-          <h3>Cast</h3>
-          <CastScroller cast={details.cast} />
-        </motion.section>
-      )}
-      {details.similar.length > 0 && (
-        <motion.section variants={sectionRise}>
-          <h3 className="font-display text-base font-semibold text-ink">
-            More like this
-          </h3>
-          <div className="mt-3">
-            <SimilarGrid items={details.similar} onOpen={onOpenSimilar} />
-          </div>
-        </motion.section>
-      )}
-    </motion.div>
-  );
-}
-
-function DetailOverlay({
-  item,
-  onClose,
-}: {
-  item: DetailTarget;
-  onClose: () => void;
-}) {
+function DetailOverlay({ item }: { item: Target }) {
   const navigate = useNavigate();
-  const openDetail = useUIStore((state) => state.openDetail);
-  const itemKey = `${item.mediaType}-${item.id}`;
-
-  const panelRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const close = useUIStore((s) => s.closeDetail);
+  const openDetail = useUIStore((s) => s.openDetail);
+  const search = useSearchReturn((s) => s.ticket);
+  const profile = useProfileStore((s) => s.activeProfileId);
+  const canReturn = search && search.profileId === profile;
+  const [trail, setTrail] = useState<Trail[]>([]);
+  const [season, setSeason] = useState<number>();
+  const [trailerLive, setTrailerLive] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const [trail, setTrail] = useState<DetailTarget[]>([]);
-
-  const detailsQuery = useQuery({
+  const restore = useRef<Trail | null>(null);
+  const key = item.mediaType + item.id;
+  const isTV = item.mediaType === "tv";
+  const query = useQuery({
     queryKey: ["details", item.mediaType, item.id],
     queryFn: () => fetchMediaDetails(item.mediaType, item.id),
     ...standardQueryOptions,
   });
-  const details: MediaDetails | null = detailsQuery.data ?? null;
-
-  const inWatchlist = useAppStore((state) =>
-    state.isInWatchlist(item.id, item.mediaType),
-  );
-  const toggleWatchlist = useAppStore((state) => state.toggleWatchlist);
-  const continueEntry = useAppStore((state) =>
-    state.continueWatching.find(
-      (entry) => entry.id === item.id && entry.mediaType === item.mediaType,
-    ),
-  );
-  const playLabel = continueEntry?.finished
-    ? "Play again"
-    : (continueEntry?.positionSeconds ?? 0) >= RESUME_MIN_SECONDS
-      ? `Resume ${formatPlaybackTime(continueEntry?.positionSeconds)}`
-      : "Play";
-  const playTimeLeft = formatTimeLeft(
-    continueEntry?.positionSeconds,
-    continueEntry?.durationSeconds,
-  );
-
-  const backdropUrl = details?.backdropPath
-    ? tmdbImageUrl(details.backdropPath, "w1280")
-    : null;
-  // ?fac=1 separates the CORS color sample request from TmdbImage's non-CORS cache entry
-  const ambientColor = useAmbientColor(
-    backdropUrl ? `${backdropUrl}?fac=1` : null,
-  );
-
-  const trailerKey = details ? pickTrailer(details.videos) : null;
-  const [trailerLiveKey, setTrailerLiveKey] = useState<string | null>(null);
-  const [serverMenuOpen, setServerMenuOpen] = useState(false);
-  const trailerLive = !!trailerKey && trailerLiveKey === itemKey;
-  const trailerSrc = trailerKey
-    ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailerKey)}?autoplay=1&mute=1&controls=1&rel=0`
-    : null;
-
-  useEffect(() => {
-    const previouslyFocused =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    // the shell owns scrolling, so lock the canvas scroller, not the body
-    const canvas = document.getElementById("canvas-scroll");
-    const previousOverflow = canvas?.style.overflow ?? "";
-    if (canvas) {
-      canvas.style.overflow = "hidden";
-    }
-    return () => {
-      if (canvas) {
-        canvas.style.overflow = previousOverflow;
-      }
-      previouslyFocused?.focus();
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") {
-        return;
-      }
-      // the open server menu owns the first Escape, the modal the second
-      if (event.defaultPrevented || serverMenuOpen) {
-        return;
-      }
-      event.preventDefault();
-      if (trailerLive) {
-        setTrailerLiveKey(null);
-        return;
-      }
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, serverMenuOpen, trailerLive]);
-
-  useEffect(() => {
-    // in-place swaps unmount the control that had focus, so park it on the persistent close button
-    bodyRef.current?.scrollTo(0, 0);
-    closeRef.current?.focus({ preventScroll: true });
-  }, [item.id, item.mediaType]);
-
-  const onPanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Tab" || serverMenuOpen) {
-      return;
-    }
-    event.preventDefault();
-    const focusables = Array.from(
-      panelRef.current?.querySelectorAll<HTMLElement>(
-        "button, input, select, summary, iframe, [href], [tabindex='0']",
-      ) ?? [],
-    ).filter((el) => !el.hasAttribute("disabled") && el.getClientRects().length > 0);
-    if (focusables.length === 0) {
-      return;
-    }
-    const current = focusables.indexOf(
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : focusables[0],
-    );
-    const next = event.shiftKey
-      ? current <= 0
-        ? focusables.length - 1
-        : current - 1
-      : current === -1 || current === focusables.length - 1
-        ? 0
-        : current + 1;
-    focusables[next]?.focus();
+  const title = query.data;
+  const art = title?.backdropPath ?? title?.posterPath;
+  const color = useAverageColor(art ? tmdbImageUrl(art, "w500") : null);
+  const trailer = title?.videos.filter((v) => v.site === "YouTube" && v.type === "Trailer");
+  const video = (trailer?.find((v) => v.official) ?? trailer?.[0])?.key;
+  const latest = useAppStore((s) => s.continueWatching.find((e) => e.id === item.id && e.mediaType === item.mediaType));
+  const saved = useAppStore((s) => s.episodeProgress[
+    episodeProgressKey(item.mediaType, item.id, latest?.season ?? null, latest?.episode ?? null)
+  ]) ?? latest;
+  const canResume = !saved?.finished && (saved?.positionSeconds ?? 0) >= RESUME_MIN_SECONDS;
+  const fraction = progressFraction(saved?.positionSeconds, saved?.durationSeconds);
+  const left = formatTimeLeft(saved?.positionSeconds, saved?.durationSeconds);
+  const guideSeason = season ?? title?.seasons.find((s) => s.seasonNumber === latest?.season)?.seasonNumber ??
+    title?.seasons.find((s) => s.seasonNumber > 0)?.seasonNumber ?? title?.seasons[0]?.seasonNumber ?? 1;
+  const path = buildWatchPath(item.mediaType, item.id, latest?.season, latest?.episode);
+  const watching = location.pathname.startsWith("/watch/");
+  const params = new URLSearchParams(location.search);
+  const alreadyPlaying = location.pathname === path.split("?")[0] && (!isTV ||
+    (Number(params.get("season") ?? latest?.season ?? 1) === (latest?.season ?? 1)
+      && Number(params.get("episode") ?? latest?.episode ?? 1) === (latest?.episode ?? 1)));
+  const play = (target: string) => {
+    close();
+    const from = watching ? location.state?.from : location.pathname + location.search;
+    void navigate(target, { state: { from: watchReturnPath(from) } });
   };
+  function restart() {
+    try {
+      useAppStore.getState().clearEpisodeProgress(item.id, item.mediaType, saved?.season ?? null, saved?.episode ?? null);
+    } catch {
+      useToastStore.getState().pushToast({ title: "Couldn’t reset the saved time." });
+      return;
+    }
+    play(path);
+  }
 
-  const playNow = useCallback(() => {
-    onClose();
-    navigate(buildWatchPath(item.mediaType, item.id, continueEntry?.season, continueEntry?.episode));
-  }, [item.id, item.mediaType, continueEntry?.season, continueEntry?.episode, navigate, onClose]);
+  useOverlayFocus(closeRef);
+  useLayoutEffect(() => {
+    const scroller = body.current;
+    if (!scroller) return;
+    const previous = restore.current;
+    if (previous && title && previous.item.id === title.id && previous.item.mediaType === title.mediaType) {
+      const tile = scroller.querySelector<HTMLElement>(`[data-related="${previous.related}"]`);
+      scroller.scrollTop = previous.y;
+      tile?.focus({ preventScroll: true });
+      if (tile && (tile.getBoundingClientRect().bottom > scroller.getBoundingClientRect().bottom ||
+        tile.getBoundingClientRect().top < scroller.getBoundingClientRect().top)) tile.scrollIntoView({ block: "nearest" });
+      restore.current = null;
+    } else {
+      scroller.scrollTop = 0;
+      closeRef.current?.focus({ preventScroll: true });
+    }
+  }, [key, title]);
 
-  const playEpisode = useCallback(
-    (season: number, episode: number) => {
-      onClose();
-      navigate(buildWatchPath("tv", item.id, season, episode));
-    },
-    [item.id, navigate, onClose],
-  );
+  function openRelated(next: MediaItem) {
+    setTrailerLive(false);
+    setShowInfo(false);
+    setTrail((history) => [...history, {
+      item, y: body.current?.scrollTop ?? 0, season: guideSeason, related: next.mediaType + next.id,
+    }]);
+    setSeason(undefined);
+    openDetail({ id: next.id, mediaType: next.mediaType });
+  }
+  function back() {
+    setTrailerLive(false);
+    const previous = trail.at(-1);
+    if (previous) {
+      restore.current = previous;
+      setShowInfo(true);
+      setTrail((history) => history.slice(0, -1));
+      setSeason(previous.season);
+      openDetail(previous.item);
+    } else if (canReturn) {
+      useUIStore.setState({ detail: null, commandOpen: true });
+    }
+  }
 
-  const openSimilar = useCallback(
-    (tile: MediaItem) => {
-      setTrailerLiveKey(null);
-      setTrail((history) => [...history, item]);
-      openDetail({ id: tile.id, mediaType: tile.mediaType });
-    },
-    [openDetail, item],
-  );
-
+  const count = title?.numberOfSeasons;
+  const hasGuide = isTV && !!title?.seasons.length;
+  const showLabel = isTV && latest && latest.season != null && latest.episode != null;
   return (
-    <motion.div
-      className="fixed inset-0 z-50 grid place-items-center overflow-hidden overscroll-contain bg-black/75 backdrop-blur-md"
-      variants={BACKDROP_FADE}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div className="detail-frame">
-        <AnimatePresence initial={false}>
-          {ambientColor && (
-            <motion.div
-              key={itemKey}
-              aria-hidden="true"
-              // blur is halved below lg like the materials, it is the top mobile GPU cost
-              className="pointer-events-none absolute inset-x-[-8%] top-[-6vh] h-[60vh] blur-[130px] max-lg:blur-[72px]"
-              style={{
-                background: `radial-gradient(ellipse 50% 45% at 50% 45%, ${ambientColor}, transparent)`,
-              }}
-              initial={{ opacity: 0 }}
-              // the live trailer owns the color, so the still-artwork spill dims slightly
-              animate={{ opacity: trailerLive ? 0.12 : 0.16 }}
-              exit={{ opacity: 0, transition: { duration: 0.2, ease: EXPO_IN } }}
-              transition={{ duration: 0.75, ease: EXPO_OUT }}
-            />
-          )}
-        </AnimatePresence>
-
-        <motion.div
-          ref={panelRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={details ? details.title : "Title details"}
-          className="material-modal detail-sheet"
-          variants={dialogVariants(true)}
-          initial="initial"
-          animate="animate"
-          exit="exit"
-          onKeyDown={onPanelKeyDown}
-        >
-          <button
-            data-action="icon"
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close details"
-            className={`${FLOATING_CONTROL} absolute right-4 top-4 z-30`}
-          >
-            <X size={20} aria-hidden="true" />
+    <div className="cut-veil" onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
+      <div role="dialog" aria-modal="true" aria-label={title?.title || "Title details"}
+        className="detail-sheet material-modal cut-room"
+        style={{ "--cut-accent": color ?? "#283345" } as CSSProperties}
+        onKeyDown={(event) => {
+          if (menu || event.defaultPrevented) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            if (trailerLive) { setTrailerLive(false); closeRef.current?.focus(); }
+            else close();
+          }
+          containTab(event);
+        }}>
+        <button type="button" ref={closeRef} data-action="icon" className="cut-close" aria-label="Close details" onClick={close}>
+          <X size={21} aria-hidden />
+        </button>
+        {(!!trail.length || canReturn) && (
+          <button type="button" data-action="secondary" className="cut-back" onClick={back}
+            aria-label={trail.length ? "Back to previous title" : "Back to search"}>
+            <ArrowLeft size={18} aria-hidden />{trail.length ? "Back" : "Search"}
           </button>
-
-          {trail.length > 0 && (
-            <button
-              data-action="icon"
-              type="button"
-              onClick={() => {
-                setTrailerLiveKey(null);
-                openDetail(trail[trail.length - 1]);
-                setTrail((history) => history.slice(0, -1));
-              }}
-              aria-label="Back to previous title"
-              className={`${FLOATING_CONTROL} absolute left-4 top-4 z-30`}
-            >
-              <ArrowLeft size={20} aria-hidden />
-            </button>
-          )}
-          <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <div className="detail-stage">
-              <div
-                className={`absolute inset-0 ${
-                  detailsQuery.isPending ? "shimmer" : "bg-surface-2"
-                }`}
-              >
-                <AnimatePresence initial={false}>
-                  {backdropUrl && (
-                    <motion.div
-                      key={itemKey}
-                      className="absolute inset-0"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.38, ease: EXPO_OUT }}
-                    >
-                      <TmdbImage
-                        src={backdropUrl}
-                        alt=""
-                        width={1280}
-                        height={720}
-                        fetchPriority="high"
-                        className="h-full w-full object-cover"
-                      />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              <div
-                aria-hidden="true"
-                className="detail-shade"
-              />
-
-              <AnimatePresence initial={false}>
-                <motion.div
-                  key={itemKey}
-                  className="relative z-10"
-                  exit={{ opacity: 0, transition: { duration: 0.18, ease: EXPO_IN } }}
-                >
-                  {detailsQuery.isPending ? (
-                    <div className="flex flex-col gap-3 p-6 max-lg:p-4">
-                      <div
-                        className="shimmer h-10 w-56 rounded-ctl"
-                        aria-hidden="true"
-                      />
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="shimmer h-10 w-32 rounded-xl"
-                          aria-hidden="true"
-                        />
-                        <div
-                          className="shimmer h-10 w-36 rounded-full"
-                          aria-hidden="true"
-                        />
-                        <div
-                          className="shimmer size-10 rounded-full"
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </div>
-                  ) : details ? (
-                    <div className="detail-action-group">
-                      <motion.div
-                        className="flex min-h-14 items-end"
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.36, ease: EXPO_OUT }}
-                      >
-                        <TitleArt title={details.title} details={details} />
-                      </motion.div>
-                      <DetailFacts details={details} />
-                      <motion.div
-                        variants={controlsStagger}
-                        initial="hidden"
-                        animate="show"
-                        className="detail-actions"
-                      >
-                        <motion.div variants={controlsRise}>
-                          <motion.button
-                            data-action="primary"
-                            type="button"
-                            whileTap={{ scale: 0.96 }}
-                            transition={SPRING_SNAPPY}
-                            onClick={playNow}
-                            className="scope-play"
-                          >
-                            <Play size={18} fill="currentColor" aria-hidden="true" />
-                            {playLabel}
-                            {continueEntry?.season != null && continueEntry.episode != null && (
-                              <span className="text-xs font-semibold">S{continueEntry.season} E{continueEntry.episode}</span>
-                            )}
-                            {playLabel.startsWith("Resume") && playTimeLeft && (
-                              <span className="hidden text-sm font-medium text-black/65 sm:inline">
-                                {playTimeLeft}
-                              </span>
-                            )}
-                          </motion.button>
-                        </motion.div>
-                        <motion.div variants={controlsRise}>
-                          <motion.button
-                            data-action="save"
-                            type="button"
-                            whileTap={{ scale: 0.94 }}
-                            transition={SPRING_SNAPPY}
-                            onClick={() =>
-                              toggleWatchlist({
-                                id: details.id,
-                                mediaType: details.mediaType,
-                                title: details.title,
-                                overview: details.overview,
-                                posterPath: details.posterPath,
-                                backdropPath: details.backdropPath,
-                                voteAverage: details.voteAverage,
-                                releaseYear: details.releaseYear,
-                              })
-                            }
-                            aria-pressed={inWatchlist}
-                            aria-label={
-                              inWatchlist
-                                ? `Remove ${details.title} from watchlist`
-                                : `Add ${details.title} to watchlist`
-                            }
-                            className="grid size-10 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-in-out hover:border-white max-lg:size-11 [@media(pointer:coarse)]:size-11"
-                          >
-                            {inWatchlist ? (
-                              <Check size={20} aria-hidden="true" />
-                            ) : (
-                              <Plus size={20} aria-hidden="true" />
-                            )}
-                          </motion.button>
-                        </motion.div>
-                        {trailerKey && (
-                          <motion.div variants={controlsRise}>
-                            <motion.button
-                              data-action="secondary"
-                              type="button"
-                              whileTap={{ scale: 0.94 }}
-                              transition={SPRING_SNAPPY}
-                              onClick={() => setTrailerLiveKey(trailerLive ? null : itemKey)}
-                              aria-expanded={trailerLive}
-                              className="scope-info"
-                            >
-                              <Clapperboard size={16} aria-hidden="true" />
-                              {trailerLive ? "Hide trailer" : "Trailer"}
-                            </motion.button>
-                          </motion.div>
-                        )}
-                      </motion.div>
-                    </div>
-                  ) : null}
-                </motion.div>
-              </AnimatePresence>
+        )}
+        <div ref={body} className="cut-scroll">
+          {query.isPending && (
+            <div role="status" aria-label="Loading title" aria-busy="true" className="cut-loading">
+              <div className="shimmer" />
+              <div>{[0,1,2,3].map((i) => <div key={i} className="shimmer mt-3 h-16 rounded-ctl" />)}</div>
             </div>
-            {trailerLive && trailerSrc && (
-              <iframe
-                src={trailerSrc}
-                title={`Trailer for ${details?.title}`}
-                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                referrerPolicy="strict-origin-when-cross-origin"
-                className="aspect-video w-full bg-black"
-              />
-            )}
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.div
-                key={itemKey}
-                className="detail-content"
-                exit={{ opacity: 0, transition: { duration: 0.18, ease: EXPO_IN } }}
-              >
-                {detailsQuery.isPending && <DetailBodySkeleton />}
-                {detailsQuery.isError && (
-                  <div className="max-w-2xl">
-                    <p className="text-sm text-ink">
-                      Could not load this title.{" "}
-                      {queryErrorMessage(detailsQuery.error) ??
-                        "Unknown error."}{" "}
-                      <button
-                        data-action="quiet"
-                        type="button"
-                        onClick={() => detailsQuery.refetch()}
-                        className="font-semibold text-ink underline underline-offset-2 transition-colors duration-250 ease-in-out hover:text-white"
-                      >
-                        Try again
+          )}
+          {query.isError && !title && (
+            <div className="cut-message cut-error" role="alert">
+              <h3>Couldn’t load this title.</h3>
+              <p>{query.error.message}</p>
+              <button type="button" data-action="secondary" onClick={() => void query.refetch()}>Try again</button>
+            </div>
+          )}
+          {title && (
+            <div key={key} className="cut-spread">
+              <section className="cut-scene">
+                {art && <TmdbImage path={art} alt="" size="w1280" width={1280} height={720}
+                  fetchPriority="high" className="cut-still" fallback={<span />} />}
+                <div className="cut-copy" inert={trailerLive}>
+                  <TitleArt title={title.title} details={title} />
+                  <div className="cut-facts">
+                    <span>{isTV ? "TV Series" : "Movie"}</span>
+                    {!!title.releaseYear && <span>{title.releaseYear}</span>}
+                    {isTV && !!count && <span>{count} season{count !== 1 && "s"}</span>}
+                    {!isTV && !!title.runtime && <span>{runtime(title.runtime)}</span>}
+                    {title.voteAverage > 0 && <span className="text-emerald"><Star size={14} fill="currentColor" aria-hidden />
+                      <span className="sr-only">TMDB </span>{title.voteAverage.toFixed(1)}</span>}
+                  </div>
+                  {canResume && (
+                    <div className="cut-bookmark">
+                      <span>{formatPlaybackTime(saved?.positionSeconds)} saved</span>
+                      {fraction !== null && <span className="cut-meter"><span style={{ width: `${fraction * 100}%` }} /></span>}
+                      {left && <span>{left}</span>}
+                    </div>
+                  )}
+                  <div className="cut-play">
+                    <button type="button" data-action="primary" onClick={() => play(path)}>
+                      <Play size={18} fill="currentColor" aria-hidden />
+                      {saved?.finished ? "Play again" : canResume ? "Resume" : "Play"}
+                      {showLabel && ` S${latest.season} E${latest.episode}`}
+                    </button>
+                    <Save title={title} />
+                    {video && (
+                      <button type="button" data-action="secondary" aria-expanded={trailerLive}
+                        onClick={() => setTrailerLive(!trailerLive)}>
+                        <Clapperboard size={17} aria-hidden />{trailerLive ? "Hide trailer" : "Trailer"}
                       </button>
-                    </p>
+                    )}
+                  </div>
+                  <div className="cut-source">
+                    <ServerDropdown side="top" align="start" triggerVariant="overlay" onOpenChange={setMenu} />
+                    {canResume && !alreadyPlaying && (
+                      <button type="button" data-action="quiet" aria-label={showLabel
+                        ? `Restart S${latest.season} E${latest.episode} from beginning`
+                        : "Restart from beginning"} onClick={restart}><RotateCcw size={15} aria-hidden />Restart</button>
+                    )}
+                  </div>
+                </div>
+                {video && trailerLive && (
+                  <div className="cut-trailer">
+                    <button type="button" data-action="secondary" autoFocus onClick={() => { setTrailerLive(false); closeRef.current?.focus(); }}>
+                      <X size={17} aria-hidden />Close trailer
+                    </button>
+                    <iframe title={`Trailer for ${title.title}`}
+                      src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(video)}?controls=1&rel=0`}
+                      allow="encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" />
                   </div>
                 )}
-                {details && (
-                  <DetailBody
-                    details={details}
-                    onPlayEpisode={playEpisode}
-                    onOpenSimilar={openSimilar}
-                    onServerChange={setServerMenuOpen}
-                  />
+              </section>
+              <div className="cut-index">
+                {hasGuide && (
+                  <nav className="cut-nav" aria-label="Title sections">
+                    <button type="button" aria-pressed={!showInfo} onClick={() => setShowInfo(false)}>Episodes</button>
+                    <button type="button" aria-pressed={showInfo} onClick={() => setShowInfo(true)}>About &amp; cast</button>
+                  </nav>
                 )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </motion.div>
+                {hasGuide && <div hidden={showInfo}>
+                  <EpisodeGuide title={title} latest={latest} season={guideSeason} onSeason={setSeason}
+                    onPlay={(s, e) => play(buildWatchPath("tv", item.id, s, e))} />
+                </div>}
+                {(!hasGuide || showInfo) && (
+                  <div>
+                    <About title={title} />
+                    {!!title.cast.length && <section className="detail-cast"><h3>Cast</h3><CastScroller cast={title.cast} /></section>}
+                    {!!title.similar.length && <Related titles={title.similar} onOpen={openRelated} />}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
 export default function TitleDetailModal() {
-  const detail = useUIStore((state) => state.detail);
-  const closeDetail = useUIStore((state) => state.closeDetail);
-
-  return (
-    <AnimatePresence>
-      {detail !== null && (
-        <DetailOverlay
-          key="title-detail-overlay"
-          item={detail}
-          onClose={closeDetail}
-        />
-      )}
-    </AnimatePresence>
-  );
+  const detail = useUIStore((s) => s.detail);
+  const choosing = useProfileStore((s) => s.pickerOpen);
+  const profile = useProfileStore((s) => s.activeProfileId);
+  return detail && !choosing ? <DetailOverlay key={profile} item={detail} /> : null;
 }

@@ -34,14 +34,14 @@ export function PlaybackMarker({ requested, restart, reload, status, saved, dura
   const feedback = status === "error"
     ? "Couldn't save on this device. Check available storage."
     : finished
-      ? "Saved as watched on this profile."
+      ? "Watched on this profile."
       : status === "manual"
-        ? "Time saved. Replay from here to request a seek."
+        ? "Replay requests this time. Some sources start at zero."
         : status === "tracking"
-          ? "Auto-save on. The player reports your position."
+          ? "Auto-save is on."
           : requested >= RESUME_MIN_SECONDS
-            ? "Resume requested. If playback starts over, skip to your saved time."
-            : "Use the player’s own controls. If progress doesn’t update, save your time here.";
+            ? "Resume requested. If it starts over, skip to the saved time."
+            : "If this player doesn’t save progress, enter your time here.";
 
   function close() {
     setEditing(false);

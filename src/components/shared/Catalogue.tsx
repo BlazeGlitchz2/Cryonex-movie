@@ -2,7 +2,8 @@ import { queryErrorMessage, standardQueryOptions } from "./catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDownWideNarrow, ChevronDown, Shuffle, GalleryHorizontal, LayoutGrid } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import "./catalogue.css";
 import {
   fetchAiringTodayTv, fetchByGenre, fetchGenres,
   fetchPopularMovies, fetchPopularTv, fetchTopRatedMovies,
@@ -86,7 +87,9 @@ export function Catalogue({ type }: { type: MediaType }) {
     ...standardQueryOptions,
   });
   const order = params.get("order") ?? "default";
-  const data = [...(feed.data ?? [])];
+  const [text, setText] = useState("");
+  const term = text.trim().toLocaleLowerCase();
+  const data = (feed.data ?? []).filter((item) => item.title.toLocaleLowerCase().includes(term));
   if (order === "rating") data.sort((a, b) => b.voteAverage - a.voteAverage);
   if (order === "year") data.sort((a, b) => (b.releaseYear ?? 0) - (a.releaseYear ?? 0));
   if (order === "title") data.sort((a, b) => a.title.localeCompare(b.title));
@@ -97,14 +100,15 @@ export function Catalogue({ type }: { type: MediaType }) {
     const updated = new URLSearchParams(next);
     if (wide) updated.set("layout", "scenes");
     if (!clearSort && order !== "default") updated.set("order", order);
+    setText("");
     setParams(updated);
   };
-  const filtered = !!genre || order !== "default";
+  const filtered = !!genre || order !== "default" || !!term;
   const chooseFeed = (id: string) => resetFeed(id === "popular" ? {} : { collection: id });
 
   return (
-    <div className="scope-catalogue">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="scope-catalogue film-catalogue">
+      <div className="browse-heading">
         <h1 className="catalogue-title">{type === "movie" ? "Movies" : "TV shows"}</h1>
         <div className="flex flex-wrap items-center gap-3">
           <PickTitle items={data} />
@@ -125,91 +129,101 @@ export function Catalogue({ type }: { type: MediaType }) {
           </div>
         </div>
       </div>
-      <div className="catalogue-bar">
-        <div role="group" aria-label="Collection" className="catalogue-tabs">
-          {group.map((c) => (
-            <button
-              type="button"
-              key={c.id}
-              aria-pressed={!genre && c.id === selected.id}
-              onClick={() => chooseFeed(c.id)}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-        <div className="grid min-w-0 grid-cols-2 gap-2 sm:max-w-[24rem]">
-          {genres.isPending ? (
-            <div className="shimmer h-11 rounded-ctl" aria-label="Loading genres" />
-          ) : genres.data?.length ? (
+      <div className="browse-layout">
+        <div className="browse-bar">
+          <div role="group" aria-label="Collection" className="catalogue-tabs">
+            {group.map((c) => (
+              <button
+                type="button"
+                key={c.id}
+                aria-pressed={!genre && c.id === selected.id}
+                onClick={() => chooseFeed(c.id)}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="browse-options">
+            {genres.isPending ? (
+              <div className="shimmer h-11 rounded-ctl" aria-label="Loading genres" />
+            ) : genres.data?.length ? (
+              <Select
+                label="Browse by genre"
+                value={genre ? String(genre.id) : ""}
+                onChange={(id) => resetFeed(id ? { collection: selected.id, genre: id } : { collection: selected.id })}
+              >
+                <option value="">All genres</option>
+                {genres.data.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </Select>
+            ) : (
+              <button data-action="secondary" className="h-11 rounded-ctl border border-rim text-sm" type="button" disabled={genres.isFetching} onClick={() => void genres.refetch()}>Retry genres</button>
+            )}
             <Select
-              label="Browse by genre"
-              value={genre ? String(genre.id) : ""}
-              onChange={(id) => resetFeed(id ? { collection: selected.id, genre: id } : { collection: selected.id })}
+              label="Sort titles"
+              sort
+              value={order}
+              onChange={(id) => {
+                const next = new URLSearchParams(params);
+                if (id === "default") next.delete("order");
+                else next.set("order", id);
+                setParams(next, { replace: true });
+              }}
             >
-              <option value="">All genres</option>
-              {genres.data.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              <option value="default">Sort by</option>
+              <option value="rating">Rating</option>
+              <option value="year">Year</option>
+              <option value="title">Title A-Z</option>
             </Select>
+          </div>
+          <input type="search" aria-label="Filter this collection by title" placeholder="Find in this collection"
+            value={text} onChange={(e) => setText(e.target.value)} />
+          {genres.isError && <p className="text-sm text-ink-dim">Genres couldn't load. {queryErrorMessage(genres.error)} You can still browse collections.</p>}
+        </div>
+        <div className="min-w-0">
+          <div className="browse-count" aria-live="polite">
+            <h2>{heading}</h2>
+            {!loading && !feed.isError && (
+              <span className="text-sm text-ink-dim">{data.length} {data.length === 1 ? "title" : "titles"}</span>
+            )}
+            {filtered && (
+              <button type="button" data-action="quiet" className="ml-auto"
+                onClick={() => resetFeed({ collection: selected.id }, true)}>
+                Reset filters
+              </button>
+            )}
+          </div>
+          {loading ? (
+            <div className={wide ? "scene-grid" : "catalogue-grid"} aria-label="Loading titles" aria-busy>
+              {Array.from({ length: 10 }, (_, i) => <div key={i} className={wide ? "shimmer mb-12 aspect-video rounded-card" : "shimmer mb-12 aspect-[2/3] rounded-card"} />)}
+            </div>
+          ) : feed.isError ? (
+            <div role="alert">
+              <p className="text-sm text-ink-dim">Could not load this collection. {queryErrorMessage(feed.error)}</p>
+              <button data-action="primary" className="mt-3 h-11 rounded-ctl bg-accent px-4 text-sm font-bold text-canvas" type="button" disabled={feed.isFetching} onClick={() => void feed.refetch()}>Try again</button>
+            </div>
+          ) : !data.length && term ? (
+            <div>
+              <p className="text-sm text-ink-dim">No titles match in this collection.</p>
+              <button data-action="secondary" className="mt-3" type="button" onClick={() => setText("")}>Clear search</button>
+            </div>
+          ) : !data.length ? (
+            <div>
+              <p className="text-sm text-ink-dim">No titles in this collection right now.</p>
+              <button data-action="secondary" className="mt-3 min-h-11 font-semibold" onClick={() => chooseFeed(selected.id === "popular" && !genre ? "top" : "popular")}>Browse another collection</button>
+            </div>
+          ) : wide ? (
+            <div className="scene-grid">
+              {data.map((item) => <SceneCard key={item.id} item={item} />)}
+            </div>
           ) : (
-            <button data-action="secondary" className="h-11 rounded-ctl border border-rim text-sm" type="button" disabled={genres.isFetching} onClick={() => void genres.refetch()}>Retry genres</button>
+            <div className="catalogue-grid">
+              {data.map((item) => (
+                <MediaCard key={item.id} item={item} caption className="w-full min-w-0" />
+              ))}
+            </div>
           )}
-          <Select
-            label="Sort titles"
-            sort
-            value={order}
-            onChange={(id) => {
-              const next = new URLSearchParams(params);
-              if (id === "default") next.delete("order");
-              else next.set("order", id);
-              setParams(next, { replace: true });
-            }}
-          >
-            <option value="default">Sort by</option>
-            <option value="rating">Rating</option>
-            <option value="year">Year</option>
-            <option value="title">Title A-Z</option>
-          </Select>
         </div>
       </div>
-
-      {genres.isError && <p className="mt-3 text-sm text-ink-dim">Genres couldn't load. {queryErrorMessage(genres.error)} You can still browse collections.</p>}
-      <div className={filtered ? "mb-4 mt-4 flex flex-wrap items-center gap-3" : "mb-5"} aria-live="polite">
-        <h2 className={filtered ? "font-display text-lg font-semibold" : "sr-only"}>{heading}</h2>
-        {!loading && !feed.isError && (
-          <span className={filtered ? "text-sm text-ink-dim" : "sr-only"}>{data.length} {data.length === 1 ? "title" : "titles"}</span>
-        )}
-        {filtered && (
-          <button type="button" data-action="quiet" className="ml-auto"
-            onClick={() => resetFeed({ collection: selected.id }, true)}>
-            Reset filters
-          </button>
-        )}
-      </div>
-      {loading ? (
-        <div className={wide ? "scene-grid" : "catalogue-grid"} aria-label="Loading titles" aria-busy>
-          {Array.from({ length: 10 }, (_, i) => <div key={i} className={wide ? "shimmer mb-12 aspect-video rounded-card" : "shimmer mb-12 aspect-[2/3] rounded-card"} />)}
-        </div>
-      ) : feed.isError ? (
-        <div role="alert">
-          <p className="text-sm text-ink-dim">Could not load this collection. {queryErrorMessage(feed.error)}</p>
-          <button data-action="primary" className="mt-3 h-11 rounded-ctl bg-accent px-4 text-sm font-bold text-canvas" type="button" disabled={feed.isFetching} onClick={() => void feed.refetch()}>Try again</button>
-        </div>
-      ) : !data.length ? (
-        <div>
-          <p className="text-sm text-ink-dim">No titles in this collection right now.</p>
-          <button data-action="secondary" className="mt-3 min-h-11 font-semibold" onClick={() => chooseFeed(selected.id === "popular" && !genre ? "top" : "popular")}>Browse another collection</button>
-        </div>
-      ) : wide ? (
-        <div className="scene-grid">
-          {data.map((item) => <SceneCard key={item.id} item={item} />)}
-        </div>
-      ) : (
-        <div className="catalogue-grid">
-          {data.map((item) => (
-            <MediaCard key={item.id} item={item} caption className="w-full min-w-0" />
-          ))}
-        </div>
-      )}
     </div>
   );
 }

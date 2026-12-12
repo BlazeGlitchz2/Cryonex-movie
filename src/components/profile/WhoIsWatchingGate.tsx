@@ -4,10 +4,12 @@ import { fetchTrendingAll } from "../../services/tmdb";
 
 import { Signature } from "../shell/Signature";
 import TmdbImage from "../shared/TmdbImage";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { containTab } from "../search/overlays";
+import "./viewerEntry.css";
 import type { Variants } from "framer-motion";
-import { Plus, Users, UserRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Plus, Users, UserRound } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   EXPO_IN,
   EXPO_OUT,
@@ -73,8 +75,28 @@ export function WhoIsWatchingGate() {
   );
   const pushToast = useToastStore((state) => state.pushToast);
 
-  // the chosen tile holds its pose briefly before the gate unmounts,
-  // so picking reads as a transition instead of an instant cut
+  const active = useProfileStore((s) => s.activeProfileId);
+  const reduce = useReducedMotion();
+  const initialProfile = profiles.find((p) => p.id === active) ?? profiles[0];
+
+  // Tab still visits every button; arrow keys move between viewer names.
+  function move(event: KeyboardEvent<HTMLDivElement>) {
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-viewer]"));
+    const at = buttons.findIndex((button) => button === event.target);
+    if (at < 0) return;
+    let to: number;
+    switch (event.key) {
+      case "Home": to = 0; break;
+      case "End": to = buttons.length - 1; break;
+      case "ArrowUp":
+      case "ArrowLeft": to = (at + buttons.length - 1) % buttons.length; break;
+      case "ArrowDown":
+      case "ArrowRight": to = (at + 1) % buttons.length; break;
+      default: return;
+    }
+    event.preventDefault();
+    buttons[to]?.focus();
+  }
   const [pickedId, setPickedId] = useState<string | null>(null);
   const pickTimer = useRef<number | null>(null);
   useEffect(() => {
@@ -92,10 +114,12 @@ export function WhoIsWatchingGate() {
     }
     prepare();
     setPickedId(id);
-    pickTimer.current = window.setTimeout(() => {
+    const enter = () => {
       switchProfile(id);
       pushToast({ title: `Watching as ${name}` });
-    }, 320);
+    };
+    if (reduce) enter();
+    else pickTimer.current = window.setTimeout(enter, 165);
   };
 
   useEffect(() => {
@@ -129,10 +153,11 @@ export function WhoIsWatchingGate() {
       aria-modal="true"
       aria-labelledby="viewer-title"
       inert={managing}
-      className="viewer-gate fixed inset-0 z-[45] isolate flex overflow-y-auto px-6 py-12"
-      initial={{ opacity: 0 }}
+      onKeyDown={containTab}
+      className="viewer-gate viewer-entry fixed inset-0 z-[45] isolate flex overflow-y-auto px-6 py-12"
+      initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.2, ease: EXPO_IN } }}
+      exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.2, ease: EXPO_IN } }}
       transition={{ duration: 0.32, ease: EXPO_OUT }}
     >
       <div className="viewer-art" aria-hidden="true">
@@ -152,7 +177,7 @@ export function WhoIsWatchingGate() {
       <div className="viewer-content">
         <div className="mb-8"><Signature /></div>
         <motion.h1
-          initial={{ opacity: 0, y: 12 }}
+          initial={reduce ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.42, ease: EXPO_OUT }}
           id="viewer-title"
@@ -160,21 +185,22 @@ export function WhoIsWatchingGate() {
         >
           Who&apos;s watching?
         </motion.h1>
-        {firstRun && (
-          <motion.p
-            initial={{ opacity: 0 }}
+        <motion.p
+            initial={reduce ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.38, ease: EXPO_OUT, delay: 0.08 }}
             className="mt-4 max-w-[25rem] text-pretty text-base leading-relaxed text-white/80"
           >
-            Create a profile to keep your list, searches and viewing progress on this device.
-          </motion.p>
-        )}
+            {firstRun
+              ? "Your list, searches and saved times stay on this device. Guest keeps a separate list, too."
+              : "Choose a profile to open its own list and saved times on this device."}
+        </motion.p>
         <motion.div
           variants={tileStagger}
-          initial="hidden"
+          initial={reduce ? false : "hidden"}
+          onKeyDown={move}
           animate="show"
-          className="viewer-choices mt-8 flex flex-wrap items-start gap-5 sm:gap-7"
+          className="viewer-choices mt-7"
         >
           {firstRun ? (
             <motion.button
@@ -191,7 +217,7 @@ export function WhoIsWatchingGate() {
               Create profile
             </motion.button>
           ) : (
-            profiles.map((profile, index) => (
+            profiles.map((profile) => (
               <motion.button
                 key={profile.id}
                 variants={tileRise}
@@ -207,15 +233,15 @@ export function WhoIsWatchingGate() {
                 whileHover={{ y: -4, transition: SPRING_CARD }}
                 whileTap={{ scale: 0.96, transition: SPRING_SNAPPY }}
                 type="button"
-                autoFocus={index === 0}
+                autoFocus={initialProfile?.id === profile.id}
+                data-viewer=""
+                disabled={picked}
                 onClick={() => pick(profile.id, profile.name, () => {})}
-                className={`group flex w-[106px] flex-col items-center gap-2 rounded-ctl text-center sm:w-[120px] ${
-                  picked ? "pointer-events-none" : ""
-                }`}
+                className="viewer-entry-row"
               >
                 <span
                   aria-hidden="true"
-                  className="grid size-[106px] sm:size-[120px] place-items-center rounded-ctl border-2 border-transparent font-display text-4xl font-bold shadow-[inset_0_2px_18px_rgba(0,0,0,0.22)] transition-colors duration-[250ms] ease-in-out group-hover:border-white"
+                  className="viewer-initial"
                   style={{
                     background: profileTileBackground(profile.color),
                     color: profileInitialInk(profile.color),
@@ -223,8 +249,12 @@ export function WhoIsWatchingGate() {
                 >
                   {profileInitial(profile.name)}
                 </span>
-                <span className="line-clamp-2 w-full break-words text-sm font-semibold text-ink">{profile.name}</span>
-                <TileStats profileId={profile.id} />
+                <span className="viewer-name">
+                  <strong>{profile.name}</strong>
+                  <TileStats profileId={profile.id} />
+                </span>
+                {profile.id === active && <span className="viewer-last">Last used</span>}
+                <ArrowRight size={20} aria-hidden />
               </motion.button>
             ))
           )}
@@ -237,6 +267,7 @@ export function WhoIsWatchingGate() {
           {!firstRun && (
             <button
               data-action="secondary"
+              disabled={picked}
               type="button"
               onClick={() => setManageOpen(true)}
               className="flex min-h-11 items-center gap-2 text-sm text-white/75 transition-colors duration-[250ms] ease-in-out hover:text-ink"
@@ -245,7 +276,7 @@ export function WhoIsWatchingGate() {
               Manage profiles
             </button>
           )}
-          {!hasGuest && <button data-action="quiet"
+          {!hasGuest && <button data-action={firstRun ? "secondary" : "quiet"} disabled={picked}
             type="button"
             onClick={() => {
               pick(GUEST_ID, "Guest", ensureGuestProfile);

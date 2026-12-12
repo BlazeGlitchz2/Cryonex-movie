@@ -19,18 +19,25 @@ art changes with each title; the surrounding shell stays quiet.
   ambient art and other preferences continue to use the existing stores.
 - Entry uses a contact wall of the current weekly posters, not static
   examples. First-time viewers can create a profile or browse as guest.
-- The home spotlight uses real title artwork with a readable name fallback
-  during loading and when no treatment is available. Keyboard arrows,
-  swipes, frame buttons and previous/next all select the same feature.
-  Rotation pauses on hover, focus and user pause; reduced motion disables it.
-- Popular now changes between movie and TV feeds. The large rank on each
-  wide still is its one-based position in that feed, not the weekly rank
-  or a score. Each shelf has bounded page scrolling and keyboard navigation.
+- Tonight’s picks pairs a large feature with three selectable frames.
+  Alternate weekly trends with popular series and top-rated movies.
+  Preserve rank within each feed, deduplicate by type and ID, and never
+  auto-advance while someone is reading. Swipes, keys and taps select the
+  feature; reduced motion skips crossfades and animated scrolling.
+- Popular now switches between movie and TV posters. Its ranking is the
+  position in that feed. Defer offscreen shelves, not an entire mobile
+  carousel. Preserve the selected catalogue or queue route on return.
 - Movies and TV offer genre or collection, sort and widescreen/poster
   layouts in the URL. Pick for me opens one result without starting playback.
-- Details are a cinematic sheet on desktop and a full page on phones.
-  Trailers are opt-in; series lead with saved episodes and the current season.
-  Actor portraits and similar titles remain secondary to the play action.
+- Search pairs keyboard navigation with an artwork preview and type/year
+  filters. Back from details restores the query, filters, scroll and selection
+  only on the same profile. Cancel stale results. Details use a split screen
+  on desktop and a single scrolling page on phones. Trailers are opt-in,
+  episode names and images are hidden until the viewer reveals spoilers.
+- Hiding an entry on Home is per tab and viewer; Undo restores visibility.
+  It never deletes progress. The In progress queue can bring back an
+  unfinished episode even if a newer episode of that show was completed.
+  Confirm clearing one timestamp separately from deleting a title's history.
 - A mini-player dock resumes the newest title or episode. Dismissing it
   does not erase saved times. It is hidden on watch routes.
 - The profile gate hides underlying media; no other profile's content
@@ -48,12 +55,14 @@ art changes with each title; the surrounding shell stays quiet.
    Providers may ignore them. Keep the saved time available for manual
    seeking. Restart clears only the selected episode. No profile or
    progress data is sent to another viewer's store.
-4. Keep every action outside the frame. The standard theater pairs a
-   16:9 screen with an episode guide. Wide mode moves the guide below
-   the picture. Browser fullscreen retains only a way out and any
-   supported native controls. Direct seek, play and mute controls only
-   appear when the frame exposes a readable, loaded video. Other players
-   keep their own controls. Loading timeouts offer retry or source change.
+4. Keep playback actions outside the frame. At desktop widths the
+   current title, summary, saved position and next episode sit next to
+   the screen. The episode strip, cast and recommendations stay below it.
+   On phones, stack the controls below the picture. For readable videos,
+   auto-expand during playback unless the viewer chooses a width. Direct
+   seeking needs a real seekable range; J/K/L/M are local to the transport.
+   Cross-origin players keep their own controls. Only display a saved
+   position when the source reports one or the viewer sets it manually.
 5. When changing episode, source or resume request, leave only one
    player attached. The bookmark form and player are siblings: use
    distinct keys for the same session. Never report a seek as completed

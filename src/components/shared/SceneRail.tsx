@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Play, Plus, Star } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { MediaItem } from "../../types/media";
 import { useUIStore } from "../../store/useUIStore";
 import { useAppStore } from "../../store/useAppStore";
@@ -9,7 +9,8 @@ import { RESUME_MIN_SECONDS } from "../../services/watchProgress";
 import { TmdbImage } from "./TmdbImage";
 import { buildWatchPath } from "./catalogueUtils";
 
-export function SceneCard({ item, rank }: { item: MediaItem; rank?: number }) {
+export function SceneCard({ item, rank, showArt = true }: { item: MediaItem; rank?: number; showArt?: boolean }) {
+  const location = useLocation();
   const open = useUIStore((s) => s.openDetail);
   const { id, mediaType, title, posterPath, backdropPath, voteAverage, releaseYear, overview } = item;
   const saved = useAppStore((s) => s.isInWatchlist(id, mediaType));
@@ -22,8 +23,9 @@ export function SceneCard({ item, rank }: { item: MediaItem; rank?: number }) {
       <button data-action="tile" type="button" className="scene-open" aria-label={`Open details for ${title}`} title={title}
         onClick={() => open({ id, mediaType })}>
         <span className="scene-shot">
-          <TmdbImage path={backdropPath || posterPath} alt="" width={500} height={281} size="w500"
-            className="size-full object-cover" fallback={<span className="scene-blank">{title}</span>} />
+          {showArt && <TmdbImage path={rank ? posterPath || backdropPath : backdropPath || posterPath}
+            alt="" width={500} height={rank ? 750 : 281} size={rank ? "w342" : "w500"}
+            className="size-full object-cover" fallback={<span className="scene-blank">{title}</span>} />}
           {rank && <span className="scene-number" aria-hidden>{rank}</span>}
         </span>
         <span className="scene-caption">
@@ -39,8 +41,8 @@ export function SceneCard({ item, rank }: { item: MediaItem; rank?: number }) {
         </span>
       </button>
       <div className="scene-quick">
-        <Link data-action="play" to={buildWatchPath(mediaType, id, last?.season, last?.episode)} title={play} aria-label={`${play} ${title}`}>
-          <Play size={16} fill="currentColor" aria-hidden />
+        <Link state={{ from: location.pathname + location.search }} data-action="play" to={buildWatchPath(mediaType, id, last?.season, last?.episode)} title={play} aria-label={`${play} ${title}`}>
+          <Play size={16} fill="currentColor" aria-hidden />{play}
         </Link>
         <button data-action="save" type="button" aria-pressed={saved} title={saved ? "Remove from My List" : "Save to My List"}
           aria-label={saved ? `Remove ${title} from watchlist` : `Add ${title} to watchlist`}
@@ -68,6 +70,7 @@ interface Props {
 
 export function SceneRail({ title, items, loading, error, onRetry, actionTo, children, ranked }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const [artLimit, setArtLimit] = useState(8);
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   useEffect(() => {
@@ -76,8 +79,14 @@ export function SceneRail({ title, items, loading, error, onRetry, actionTo, chi
     const update = () => {
       setLeft(el.scrollLeft > 1);
       setRight(el.scrollLeft + el.clientWidth + 1 < el.scrollWidth);
+      const stride = (el.children[1] as HTMLElement)?.offsetLeft - (el.children[0] as HTMLElement)?.offsetLeft;
+      if (stride > 0) {
+        const visible = Math.ceil((el.scrollLeft + el.clientWidth) / stride) + 2;
+        setArtLimit((limit) => Math.max(limit, visible));
+      }
     };
     el.scrollLeft = 0;
+    setArtLimit(8);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
@@ -135,7 +144,7 @@ export function SceneRail({ title, items, loading, error, onRetry, actionTo, chi
           }
         }}>
           {loading ? Array.from({ length: 5 }, (_, i) => <div key={i} className="scene-card shimmer aspect-video rounded-card" />)
-            : items.map((item, i) => <SceneCard key={`${item.mediaType}-${item.id}`} item={item} rank={ranked ? i + 1 : undefined} />)}
+            : items.map((item, i) => <SceneCard key={`${item.mediaType}-${item.id}`} item={item} showArt={i < artLimit} rank={ranked ? i + 1 : undefined} />)}
         </div>
       )}
     </section>

@@ -35,6 +35,7 @@ function getApiKey(): string {
 async function tmdbFetch<T>(
   path: string,
   params?: Record<string, string | number>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const url = new URL(`${BASE_URL}${path}`);
   url.searchParams.set("api_key", getApiKey());
@@ -45,14 +46,19 @@ async function tmdbFetch<T>(
   }
 
   const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal?.throwIfAborted();
+  signal?.addEventListener("abort", cancel, { once: true });
   // a stalled request must fail into the retry path, not hold a skeleton forever
   const timeout = window.setTimeout(() => controller.abort(), 15000);
   let response: Response;
   try {
     response = await fetch(url, { signal: controller.signal });
   } catch {
+    signal?.throwIfAborted();
     throw new TmdbError("Could not reach TMDB. Check your internet connection.");
   } finally {
+    signal?.removeEventListener("abort", cancel);
     window.clearTimeout(timeout);
   }
 
@@ -227,8 +233,8 @@ export async function fetchAiringTodayTv(): Promise<MediaItem[]> {
   return fetchMediaList("/tv/airing_today", "tv");
 }
 
-export async function searchMulti(query: string): Promise<MediaItem[]> {
-  const data = await tmdbFetch<RawListResponse>("/search/multi", { query });
+export async function searchMulti(query: string, signal?: AbortSignal): Promise<MediaItem[]> {
+  const data = await tmdbFetch<RawListResponse>("/search/multi", { query }, signal);
   return data.results
     .filter(isMovieOrTv)
     .map((raw) => toMediaItem(raw, raw.media_type));

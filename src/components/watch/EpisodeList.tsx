@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, Play } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { episodeProgressKey, formatPlaybackTime, progressFraction, RESUME_MIN_SECONDS } from "../../services/watchProgress";
 import { fetchSeasonEpisodes } from "../../services/tmdb";
 import { useAppStore } from "../../store/useAppStore";
@@ -23,6 +23,7 @@ export default function EpisodeList({
   const [season, setSeason] = useState(activeSeason);
   const [filter, setFilter] = useState("");
   const list = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: false });
   const query = useQuery({
     queryKey: ["episodes", tvId, season],
     queryFn: () => fetchSeasonEpisodes(tvId, season),
@@ -38,8 +39,36 @@ export default function EpisodeList({
     const el = list.current;
     if (!el) return;
     const mark = el.querySelector<HTMLElement>("[aria-current=true]");
-    el.scrollTop = mark ? Math.max(0, mark.offsetTop - el.clientHeight * .28) : 0;
+    const measure = () => {
+      const start = el.scrollLeft <= 2;
+      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+      setEdges((old) => old.start === start && old.end === end ? old : { start, end });
+    };
+    const align = () => {
+      const left = mark ? Math.max(0, mark.offsetLeft - Math.max(0, (el.clientWidth - mark.clientWidth) * .3)) : 0;
+      el.scrollLeft = left;
+      measure();
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(el);
+    el.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
   }, [season, activeEpisode, entries, needle]);
+
+  function turnPage(direction: number) {
+    const el = list.current;
+    if (!el || !el.firstElementChild) return;
+    const stride = el.firstElementChild.clientWidth + parseFloat(getComputedStyle(el).columnGap);
+    const count = Math.max(1, Math.floor(el.clientWidth / stride));
+    el.scrollBy({
+      left: direction * count * stride,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
 
   return (
     <div className="booth-queue">
@@ -55,11 +84,19 @@ export default function EpisodeList({
           <ChevronDown size={15} aria-hidden />
         </label>
         {entries && <span>{entries.length} {entries.length === 1 ? "episode" : "episodes"}</span>}
+        {entries && entries.length > 10 && (
+          <input type="search" aria-label="Find episode" value={filter}
+            placeholder="Episode name or number" onChange={(e) => setFilter(e.currentTarget.value)} />
+        )}
+        {!(edges.start && edges.end) && (
+          <div className="booth-pages">
+            <button className="booth-icon" type="button" aria-label="Earlier episodes" disabled={edges.start}
+              onClick={() => turnPage(-1)}><ChevronLeft size={19} aria-hidden /></button>
+            <button className="booth-icon" type="button" aria-label="More episodes" disabled={edges.end}
+              onClick={() => turnPage(1)}><ChevronRight size={19} aria-hidden /></button>
+          </div>
+        )}
       </div>
-      {entries && entries.length > 10 && (
-        <input type="search" aria-label="Find episode" value={filter}
-          placeholder="Episode name or number" onChange={(e) => setFilter(e.currentTarget.value)} />
-      )}
       {query.isPending && <div role="status" aria-label="Loading episodes">
         {[0, 1, 2].map((index) => <div key={index} className="shimmer mb-2 h-20 rounded-ctl" />)}
       </div>}
@@ -82,7 +119,7 @@ export default function EpisodeList({
           const fraction = saved?.finished ? 1 : progressFraction(saved?.positionSeconds, saved?.durationSeconds ?? (item.runtime ? item.runtime * 60 : null));
           const marker = saved?.positionSeconds >= RESUME_MIN_SECONDS ? formatPlaybackTime(saved.positionSeconds) : null;
           const name = item.name || `Episode ${n}`;
-          const status = current ? "Selected" : saved?.finished ? "Watched" : marker ? `Resume ${marker}` : null;
+          const status = current ? "Current episode" : saved?.finished ? "Watched" : marker ? `Resume ${marker}` : null;
           return (
             <button key={item.id} className="booth-chapter" type="button" aria-current={current || undefined}
               aria-label={`${current ? "Selected" : marker && !saved?.finished ? "Resume" : "Play"} S${season} E${n}: ${name}${marker && !saved?.finished ? " at " + marker : ""}`}
@@ -94,20 +131,24 @@ export default function EpisodeList({
                 } else onNavigate(season, n);
               }}
               onKeyDown={(e) => {
-                if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                const keys: Record<string, number> = {
+                  ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowLeft: index - 1,
+                  Home: 0, End: episodes.length - 1,
+                };
+                const target = keys[e.key];
+                if (typeof target !== "number") return;
                 e.preventDefault();
-                const target = index + (e.key === "ArrowDown" ? 1 : -1);
                 (list.current?.children[target] as HTMLElement | undefined)?.focus();
               }}>
               <span className="booth-still">
                 <TmdbImage path={item.stillPath} alt="" size="w342" width={342} height={192}
                   className="size-full object-cover" fallback={<Play size={19} aria-hidden />} />
+                {status && <small>{saved?.finished && !current && <Check size={12} />}{status}</small>}
                 {fraction !== null && <span className="booth-tick"><span style={{ width: `${fraction * 100}%` }} /></span>}
               </span>
               <span className="booth-chapter-copy">
                 <strong>{n}. {name}</strong>
                 <span>{item.runtime ? `${item.runtime} min` : item.airDate?.slice(0, 10)}</span>
-                {status && <small>{saved?.finished && !current && <Check size={12} />}{status}</small>}
               </span>
             </button>
           );

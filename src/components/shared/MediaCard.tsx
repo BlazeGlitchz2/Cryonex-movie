@@ -14,7 +14,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   EXPO_IN,
   EXPO_OUT,
@@ -103,6 +103,7 @@ interface MediaCardProps {
 
 function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }: MediaCardProps) {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const queryClient = useQueryClient();
   const openDetail = useUIStore((state) => state.openDetail);
   const inWatchlist = useAppStore((state) =>
@@ -310,7 +311,7 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
             type="button"
             whileTap={{ scale: 0.94 }}
             transition={SPRING_SNAPPY}
-            onClick={() => navigate(watchPath)}
+            onClick={() => navigate(watchPath, { state: { from: pathname + search } })}
             title={playLabel} aria-label={playLabel}
             className="pointer-events-auto grid size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80"
           >
@@ -433,7 +434,7 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
                 type="button"
                 whileTap={{ scale: 0.94 }}
                 transition={SPRING_SNAPPY}
-                onClick={() => navigate(watchPath)}
+                onClick={() => navigate(watchPath, { state: { from: pathname + search } })}
                 className="grid size-9 max-lg:size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80 [@media(pointer:coarse)]:size-11"
                 title={playLabel} aria-label={playLabel}
               >

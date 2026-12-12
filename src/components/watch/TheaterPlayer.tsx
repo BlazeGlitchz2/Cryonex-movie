@@ -6,7 +6,10 @@ import { Signature } from "../shell/Signature";
 import { NativeTransport } from "./NativeTransport";
 import ServerBar from "./ServerBar";
 
+export type PlaybackState = "playing" | "paused" | null;
+
 interface TheaterPlayerProps {
+  onPlayback: (state: PlaybackState) => void;
   src: string;
   frameTitle: string;
   providerName: string;
@@ -28,7 +31,7 @@ const SANDBOX_FLAGS =
 // The parent keys this component to a single provider/episode/reload session.
 export default function TheaterPlayer({
   src, frameTitle, providerName, onSelectProvider, onNextServer, dimmed, wide,
-  onToggleWide, onToggleLights, sandboxed, resumeSeconds, onPositionReport, onReload,
+  onToggleWide, onToggleLights, sandboxed, resumeSeconds, onPositionReport, onReload, onPlayback,
 }: TheaterPlayerProps) {
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -79,6 +82,22 @@ export default function TheaterPlayer({
   }, [resumeSeconds, onPositionReport]);
 
   useEffect(() => {
+    if (!native) {
+      onPlayback(null);
+      return;
+    }
+    const sync = () => onPlayback(
+      native.ended ? null : !native.paused ? "playing" : native.currentTime > 0 ? "paused" : null,
+    );
+    const events = ["playing", "pause", "ended", "seeked"];
+    sync();
+    for (const name of events) native.addEventListener(name, sync);
+    return () => {
+      for (const name of events) native.removeEventListener(name, sync);
+    };
+  }, [native, onPlayback]);
+
+  useEffect(() => {
     const node = stage.current;
     const onError = () => setRefused(true);
     node?.addEventListener("fullscreenerror", onError);
@@ -90,7 +109,7 @@ export default function TheaterPlayer({
   }, []);
 
   return (
-    <div ref={stage} className="booth-projector" data-full={isFullscreen}>
+    <div ref={stage} className="booth-projector" data-full={isFullscreen} data-local={!!native && ready}>
       <div className="booth-frame" aria-busy={pending}>
         <iframe
           ref={frame}

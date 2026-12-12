@@ -1,260 +1,211 @@
-import { buildWatchPath, standardQueryOptions } from "../shared/catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Check, ChevronLeft, ChevronRight, Pause, Play, Plus, Star, Info, TrendingUp } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Clock, Play, Plus } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { EXPO_OUT } from "../../services/motion";
-import { RESUME_MIN_SECONDS } from "../../services/watchProgress";
+
 import { fetchMediaDetails, tmdbImageUrl } from "../../services/tmdb";
+import { formatPlaybackTime, formatTimeLeft, RESUME_MIN_SECONDS } from "../../services/watchProgress";
 import { useAppStore } from "../../store/useAppStore";
 import { useToastStore } from "../../store/useToastStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem } from "../../types/media";
-
+import { buildWatchPath, standardQueryOptions } from "../shared/catalogueUtils";
 import { TitleArt } from "../shared/TitleArt";
 import TmdbImage from "../shared/TmdbImage";
 import { useAverageColor } from "../watch/useAverageColor";
+import { formatRuntime, lineup, titleKey } from "./tonight";
+import "./discovery.css";
 
-const ROTATE_MS = 9_000;
-const keyFor = (item: MediaItem) => `${item.mediaType}-${item.id}`;
-
-function formatRuntime(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  return [hours && `${hours}h`, minutes % 60 && `${minutes % 60}m`].filter(Boolean).join(" ");
+function FinishTime({ seconds }: { seconds: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const update = () => { if (!document.hidden) setNow(Date.now()); };
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  const end = new Date(now + seconds * 1000);
+  return <span className="film-finish"><Clock size={15} aria-hidden />
+    Ends around {end.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+  </span>;
 }
 
-function Feature({ item, place }: { item: MediaItem; place: number }) {
-  const openDetail = useUIStore((state) => state.openDetail);
-  const saved = useAppStore((state) => state.isInWatchlist(item.id, item.mediaType));
-  const toggle = useAppStore((state) => state.toggleWatchlist);
-  const entry = useAppStore((state) =>
-    state.continueWatching.find((e) => e.id === item.id && e.mediaType === item.mediaType),
-  );
-  const toast = useToastStore((state) => state.pushToast);
+function Feature({ item }: { item: MediaItem }) {
+  const open = useUIStore((s) => s.openDetail);
+  const saved = useAppStore((s) => s.isInWatchlist(item.id, item.mediaType));
+  const toggle = useAppStore((s) => s.toggleWatchlist);
+  const entry = useAppStore((s) => s.continueWatching.find((e) => titleKey(item) === titleKey(e)));
+  const toast = useToastStore((s) => s.pushToast);
   const { data: details } = useQuery({
     queryKey: ["details", item.mediaType, item.id],
     queryFn: () => fetchMediaDetails(item.mediaType, item.id),
     ...standardQueryOptions,
   });
+  const film = item.mediaType === "movie";
+  const duration = details?.runtime;
   const seasons = details?.numberOfSeasons;
-  const duration = item.mediaType === "movie"
-    ? details?.runtime && formatRuntime(details.runtime)
-    : seasons && `${seasons} season${seasons === 1 ? "" : "s"}`;
-  const play = entry?.finished ? "Play again" : (entry?.positionSeconds ?? 0) >= RESUME_MIN_SECONDS ? "Resume" : "Play";
+  const resume = !entry?.finished && (entry?.positionSeconds ?? 0) >= RESUME_MIN_SECONDS;
+  const play = entry?.finished ? "Play again" : resume ? "Resume" : "Play";
+  const seconds = (resume ? entry?.durationSeconds : null) || (film && duration ? duration * 60 : 0);
+  const remaining = seconds - (resume ? entry?.positionSeconds ?? 0 : 0);
+  const episode = !film && entry?.season != null && entry.episode != null
+    ? "S" + entry.season + " E" + entry.episode : null;
   const meta = [
+    episode || (film ? "Movie" : "Series"),
     item.releaseYear,
-    duration,
-    details?.genres.slice(0, 2).map((g) => g.name).join(", "),
+    resume ? "Saved at " + formatPlaybackTime(entry?.positionSeconds)
+      : duration && duration > 0 ? formatRuntime(duration) + (film ? "" : " / ep")
+        : seasons ? seasons + (seasons === 1 ? " season" : " seasons") : null,
+    resume ? formatTimeLeft(entry?.positionSeconds, seconds) : details?.genres[0]?.name,
   ].filter(Boolean);
 
   return (
-    <div className="feature-copy">
-      <div className="feature-rank">
-        <TrendingUp size={18} aria-hidden />
-        <span>Trending #{place} this week</span>
-        <span>{item.mediaType === "movie" ? "Movie" : "Series"}</span>
-      </div>
+    <div className="film-lead">
       <TitleArt title={item.title} details={details} />
-      <div className="feature-meta">
-        {item.voteAverage > 0 && (
-          <span className="flex items-center gap-1 font-bold text-emerald" aria-label={`TMDB rating ${item.voteAverage.toFixed(1)} out of 10`}>
-            <Star size={14} className="fill-current" aria-hidden="true" />
-            {item.voteAverage.toFixed(1)}
-          </span>
-        )}
-        {meta.map((value) => <span key={value}>{value}</span>)}
+      <div className="film-facts">
+        {item.voteAverage > 0 && <span className="film-rating" aria-label={"TMDB rating " + item.voteAverage.toFixed(1) + " out of 10"}>{item.voteAverage.toFixed(1)}<span>/10</span></span>}
+        {meta.map((label) => <span key={label}>{label}</span>)}
       </div>
-      {item.overview && <p className="line-clamp-3">{item.overview}</p>}
-      <div className="feature-actions">
-        <Link
-          data-action="primary"
-          to={buildWatchPath(item.mediaType, item.id, entry?.season, entry?.episode)}
-          aria-label={`${play} ${item.title}`}
-          className="scope-play"
-        >
-          <Play size={18} className="fill-current" aria-hidden="true" />{play}
+      {(item.overview || details?.tagline) && <p>{item.overview || details?.tagline}</p>}
+      <div className="film-buttons">
+        <Link state={{ from: "/" }} data-action="primary" to={buildWatchPath(item.mediaType, item.id, entry?.season, entry?.episode)}
+          aria-label={play + " " + item.title + (episode ? " " + episode : "")}>
+          <Play size={18} fill="currentColor" aria-hidden />{play}
         </Link>
-        <button
-          data-action="secondary"
-          type="button"
-          onClick={() => openDetail({ id: item.id, mediaType: item.mediaType })}
-          aria-label={`More info about ${item.title}`}
-          className="scope-info"
-        >
-          <Info size={19} aria-hidden /> More info
-        </button>
-        <button
-          data-action="save"
-          type="button"
-          aria-pressed={saved}
-          aria-label={saved ? `Remove ${item.title} from watchlist` : `Add ${item.title} to watchlist`}
+        <button data-action="secondary" type="button" aria-pressed={saved}
+          aria-label={saved ? "Remove " + item.title + " from watchlist" : "Add " + item.title + " to watchlist"}
           onClick={() => {
             const { id, mediaType, title, overview, posterPath, backdropPath, voteAverage, releaseYear } = item;
             toggle({ id, mediaType, title, overview, posterPath, backdropPath, voteAverage, releaseYear });
             toast({ title: saved ? "Removed from My List" : "Saved to My List" });
-          }}
-          className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-black/25 transition-colors duration-250 hover:border-white active:scale-95"
-        >
-          {saved ? <Check size={20} aria-hidden="true" /> : <Plus size={20} aria-hidden="true" />}
+          }}>
+          {saved ? <Check size={19} aria-hidden /> : <Plus size={19} aria-hidden />}
+          {saved ? "Saved" : "My List"}
         </button>
+        <button data-action="quiet" type="button" onClick={() => open({ id: item.id, mediaType: item.mediaType })}
+          aria-label={"More info about " + item.title}>Details<ChevronRight size={16} aria-hidden /></button>
       </div>
+      {remaining > 0 && <FinishTime seconds={remaining} />}
     </div>
   );
 }
 
 interface BentoHeroProps {
   items: MediaItem[];
+  series: MediaItem[];
+  films: MediaItem[];
   loading: boolean;
   error: string | null;
   onRetry: () => void;
 }
 
-export function BentoHero({ items, loading, error, onRetry }: BentoHeroProps) {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [onScreen, setOnScreen] = useState(true);
+export function BentoHero({ items, series, films, loading, error, onRetry }: BentoHeroProps) {
+  const picks = lineup(items, series, films);
+  const [start, setStart] = useState(0);
+  const [selected, setSelected] = useState(0);
   const reduced = useReducedMotion();
-  const obscured = useUIStore((s) => Boolean(s.detail || s.commandOpen || s.sourcesOpen));
-  const stage = useRef<HTMLElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
-  const choices = items.slice(0, 5);
-  const count = choices.length;
-  const selected = count ? index % count : 0;
-  const active = choices[selected];
+  const rail = useRef<HTMLDivElement>(null);
+  const choices = picks.length ? Array.from({ length: loading ? 1 : Math.min(3, picks.length) },
+    (_, i) => picks[(start + i) % picks.length]) : [];
+  const current = choices[selected] ? selected : 0;
+  const active = choices[current]?.item;
   const art = active?.backdropPath || active?.posterPath;
   const tint = useAverageColor(art ? tmdbImageUrl(art, "w500") : null);
-  const rotating = count > 1 && onScreen && !paused && !hovered && !focused && !reduced && !obscured;
 
-  useEffect(() => {
-    const el = stage.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [count]);
-
-  useEffect(() => {
-    if (!rotating) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) setIndex((i) => (i + 1) % count);
-    }, ROTATE_MS);
-    return () => window.clearInterval(timer);
-  }, [rotating, count, selected]);
-
-  if (loading) return <div aria-label="Loading featured titles" className="feature-stage shimmer" />;
+  if (!active && loading) return <div className="film-stage shimmer" aria-busy aria-label="Loading featured titles" />;
   if (!active) return (
     <section className="scope-unavailable rounded-hero p-8 text-sm">
-      <h2 className="font-display text-xl font-bold">Featured titles are unavailable</h2>
-      <p className="mt-2 text-ink-dim">{error || "The catalogue has no featured titles right now."}</p>
-      <button data-action="primary" className="mt-4 h-11 rounded-lg bg-accent px-6 font-bold text-canvas" onClick={onRetry}>Try again</button>
+      <h1 className="font-display text-xl font-bold">Tonight’s picks are unavailable</h1>
+      <p className="mt-2 text-ink-dim">{error || "There are no featured titles right now."}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" data-action="primary" onClick={onRetry}>Try again</button>
+        <Link data-action="secondary" to="/my-list">Open My List</Link>
+      </div>
     </section>
   );
 
-  const move = (delta: number) => setIndex((selected + delta + count) % count);
+  const select = (index: number, focus = false) => {
+    const next = (index + choices.length) % choices.length;
+    setSelected(next);
+    const strip = rail.current;
+    const button = strip?.children[next] as HTMLButtonElement | undefined;
+    if (!strip || !button) return;
+    if (focus) button.focus({ preventScroll: true });
+    strip.scrollTo({ left: button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2, behavior: reduced ? "auto" : "smooth" });
+  };
 
   return (
-    <section
-      ref={stage}
-      aria-label="Featured this week"
-      aria-roledescription="carousel"
-      className="feature-stage"
-      onKeyDown={(event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-        event.preventDefault();
-        const frames = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".feature-strip button"));
-        const frame = frames.findIndex((button) => button === event.target);
-        const from = frame >= 0 ? frame : selected;
-        const next = (from + (event.key === "ArrowRight" ? 1 : -1) + count) % count;
-        setIndex(next);
-        if (frame >= 0) frames[next]?.focus({ preventScroll: true });
-      }}
-      onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovered(true); }}
-      onPointerLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}
-      onTouchStart={(e) => {
-        const pt = e.touches[0];
-        touch.current = e.touches.length === 1 ? { x: pt.clientX, y: pt.clientY } : null;
-      }}
-      onTouchEnd={(e) => {
-        if (!touch.current) return;
-        const pt = e.changedTouches[0];
-        const dx = pt.clientX - touch.current.x;
-        const dy = pt.clientY - touch.current.y;
-        if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) move(dx < 0 ? 1 : -1);
-        touch.current = null;
-      }}
-      onTouchCancel={() => { touch.current = null; }}
-    >
-      <AnimatePresence initial={false}>
-        <motion.div
-          key={keyFor(active)}
-          className="feature-art"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: reduced ? 0 : .65, ease: EXPO_OUT }}
-          aria-hidden="true"
-        >
-          {art && (
-            <TmdbImage
-              path={art}
-              size={active.backdropPath ? "w1280" : "w780"}
-              alt=""
-              width={active.backdropPath ? 1280 : 780}
-              height={active.backdropPath ? 720 : 1170}
-              fetchPriority="high"
-              fallback={<span />}
-              className={`size-full object-cover kenburns ${rotating ? "" : "kenburns-paused"}`}
-            />
-          )}
-        </motion.div>
-      </AnimatePresence>
-      <div className="feature-shade" aria-hidden="true" style={{ backgroundColor: tint ?? undefined }} />
-      <div className="feature-main">
-        <div aria-live={rotating ? "off" : "polite"} aria-atomic>
-          <Feature item={active} place={selected + 1} />
-        </div>
+    <section aria-label="Tonight’s picks" aria-roledescription="carousel"
+      className="film-stage" style={{ "--film-tint": tint ?? "var(--scope-ice)" } as CSSProperties}
+      onKeyDown={(e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const at = Array.from(rail.current?.children ?? []).indexOf(e.target as Element);
+        const base = at < 0 ? current : at;
+        const vertical = at >= 0 && window.matchMedia("(min-width: 1101px)").matches;
+        const to = e.key === "ArrowLeft" || (vertical && e.key === "ArrowUp") ? base - 1
+          : e.key === "ArrowRight" || (vertical && e.key === "ArrowDown") ? base + 1
+          : e.key === "Home" && at >= 0 ? 0 : e.key === "End" && at >= 0 ? choices.length - 1 : null;
+        if (to == null) return;
+        e.preventDefault();
+        select(to, at >= 0);
+      }}>
+      <h1 className="sr-only">Tonight’s picks</h1>
+      <div className="film-screen"
+        onTouchStart={(e) => {
+          const pt = e.touches[0];
+          touch.current = e.touches.length === 1 ? { x: pt.clientX, y: pt.clientY } : null;
+        }}
+        onTouchEnd={(e) => {
+          if (!touch.current) return;
+          const pt = e.changedTouches[0];
+          const dx = pt.clientX - touch.current.x;
+          const dy = pt.clientY - touch.current.y;
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) select(current + (dx < 0 ? 1 : -1));
+          touch.current = null;
+        }}
+        onTouchCancel={() => { touch.current = null; }}>
+        <AnimatePresence initial={false}>
+          <motion.div key={titleKey(active)} className="film-still" aria-hidden
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: reduced ? 0 : .24, ease: "easeInOut" }}>
+            {art && <TmdbImage path={art} size={active.backdropPath ? "w1280" : "w780"}
+              width={1280} height={720} fetchPriority="high" fallback={<span />} alt="" className="size-full object-cover" />}
+          </motion.div>
+        </AnimatePresence>
+        <Feature item={active} />
+        <span className="sr-only" aria-live="polite" aria-atomic>{active.title}. {choices[current].reason}</span>
       </div>
-      {count > 1 && (
-        <div className="feature-navigation">
-          <div className="feature-controls">
-            <span className="feature-counter" aria-hidden="true"><b>{String(selected + 1).padStart(2, "0")}</b> / {String(count).padStart(2, "0")}</span>
-            <button type="button" onClick={() => move(-1)} aria-label="Previous spotlight title"><ChevronLeft size={19} /></button>
-            {!reduced && (
-              <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Resume spotlight rotation" : "Pause spotlight rotation"}>
-                {paused ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}
-              </button>
-            )}
-            <button type="button" onClick={() => move(1)} aria-label="Next spotlight title"><ChevronRight size={19} /></button>
-          </div>
-          <div className="feature-strip" role="group" aria-label="Choose a featured title">
-            {choices.map((item, i) => (
-              <button
-                key={keyFor(item)}
-                type="button"
-                aria-pressed={selected === i}
-                aria-label={`Feature ${item.title}`}
-                title={item.title}
-                onClick={() => setIndex(i)}
-              >
-                <TmdbImage
-                  path={item.backdropPath ?? item.posterPath}
-                  size="w342"
-                  width={128}
-                  height={76}
-                  alt=""
-                  fallback={<span className="text-sm">{i + 1}</span>}
-                  className="object-cover"
-                />
-              </button>
-            ))}
-          </div>
+      {choices.length > 1 && <div className="film-selection">
+        <div className="film-selector">
+          <span aria-hidden>Tonight’s picks</span>
+          {picks.length > 3 && <div>
+            <button type="button" data-action="icon" aria-label="Previous picks" onClick={() => {
+              setStart((start - 3 + picks.length) % picks.length); select(0);
+            }}><ChevronLeft size={20} aria-hidden /></button>
+            <button type="button" data-action="icon" aria-label="More picks" onClick={() => {
+              setStart((start + 3) % picks.length); select(0);
+            }}><ChevronRight size={20} aria-hidden /></button>
+          </div>}
         </div>
-      )}
+        <div ref={rail} role="group" aria-label="Choose a featured title" className="film-frames">
+          {choices.map(({ item, reason }, i) =>
+            <button key={titleKey(item)} type="button" data-action="tile" aria-pressed={current === i}
+              aria-label={"Feature " + item.title + ", " + reason} title={item.title} onClick={() => select(i)}>
+              <span className="film-frame-image">
+                <TmdbImage path={item.backdropPath || item.posterPath} size="w342" alt=""
+                  className="size-full object-cover" width={342} height={192} />
+                {current === i && <Check size={20} strokeWidth={3} aria-hidden />}
+              </span>
+              <span className="film-label"><span>{reason}</span><strong>{item.title}</strong></span>
+            </button>
+          )}
+        </div>
+      </div>}
     </section>
   );
 }

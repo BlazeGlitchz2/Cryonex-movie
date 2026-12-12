@@ -1,5 +1,6 @@
+import { watchReturnPath } from "../components/shared/catalogueUtils";
 import { PlaybackMarker } from "../components/watch/PlaybackMarker";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import {
   Link,
@@ -30,7 +31,7 @@ import {
   RESUME_MIN_SECONDS,
 } from "../services/watchProgress";
 import TmdbImage from "../components/shared/TmdbImage";
-import TheaterPlayer from "../components/watch/TheaterPlayer";
+import TheaterPlayer, { type PlaybackState } from "../components/watch/TheaterPlayer";
 import EpisodeList from "../components/watch/EpisodeList";
 import { recordRecentServer } from "../services/recentServers";
 import { orderByPrimary } from "../services/serverOrder";
@@ -51,9 +52,37 @@ const TAB_LABELS: Record<TabKey, string> = {
   similar: "Similar",
 };
 
+function Synopsis({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const ref = useRef<HTMLParagraphElement>(null);
+  const id = useId();
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || open) return;
+    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => observer.disconnect();
+  }, [text, open]);
+
+  return (
+    <div className="booth-synopsis">
+      <p ref={ref} id={id} data-open={open}>{text}</p>
+      {(clipped || open) && (
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          {open ? "Show less" : "Full synopsis"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function WatchPage() {
   const params = useParams<{ id?: string; mediaType?: string }>();
   const location = useLocation();
+  const backTo = watchReturnPath(location.state?.from);
   const [searchParams, setSearchParams] = useSearchParams();
   const tabIdBase = useId();
 
@@ -83,7 +112,8 @@ export default function WatchPage() {
   const setSourcesOpen = useUIStore((state) => state.setSourcesOpen);
   const pushToast = useToastStore((state) => state.pushToast);
 
-  const [wideTheater, setWideTheater] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [playback, setPlayback] = useState<{ session: string; state: PlaybackState; keepGuide: boolean }>();
   const focusPlayer = useRef(false);
 
   useServerPreconnect(providers);
@@ -175,6 +205,20 @@ export default function WatchPage() {
     focusPlayer.current = false;
   }, [season, episode]);
 
+  const session = progress.sessionKey;
+  const state = playback?.session === session ? playback.state : null;
+  const onPlayback = useCallback((value: PlaybackState) => {
+    setPlayback((last) => last?.session === session && last.state === value
+      ? last : { session, state: value, keepGuide: false });
+  }, [session]);
+  const wideTheater = wide || (state === "playing" && !playback?.keepGuide);
+  const toggleWidth = () => {
+    if (state === "playing") {
+      setWide(false);
+      setPlayback({ session, state, keepGuide: wideTheater });
+    } else setWide(!wide);
+  };
+
   const playerSrc = activeProvider
     ? applyResumeParam(
         buildProviderUrl(activeProvider, mediaType, id, season, episode),
@@ -211,9 +255,10 @@ export default function WatchPage() {
     switchProvider(next.id);
   };
 
-  const ambientSource = details?.backdropPath ?? details?.posterPath ?? null;
+  const selectedEpisode = episodesQuery.data?.find((e) => e.episodeNumber === episode);
+  const ambientSource = selectedEpisode?.stillPath ?? details?.backdropPath ?? details?.posterPath ?? null;
   const ambientColor = useAverageColor(
-    ambientSource ? `${tmdbImageUrl(ambientSource, "w500")}?fac=1` : null,
+    ambientSource ? tmdbImageUrl(ambientSource, "w500") : null,
   );
 
   const nextTarget = useMemo(() => {
@@ -231,7 +276,9 @@ export default function WatchPage() {
     return nextSeason ? { season: nextSeason.seasonNumber, episode: 1 } : null;
   }, [mediaType, details, episodesQuery.data, season, episode]);
 
-  const selectedEpisode = episodesQuery.data?.find((e) => e.episodeNumber === episode);
+  const nextEpisode = nextTarget?.season === season
+    ? episodesQuery.data?.find((e) => e.episodeNumber === nextTarget.episode)
+    : undefined;
   const prior = episodesQuery.data?.filter((e) => e.episodeNumber < episode)
     .sort((a, b) => b.episodeNumber - a.episodeNumber)[0];
   const previousSeason = details?.seasons.filter((s) => s.seasonNumber < season &&
@@ -245,7 +292,7 @@ export default function WatchPage() {
     setSearchParams({
       season: String(nextSeason),
       episode: String(nextEpisode),
-    });
+    }, { state: { from: backTo } });
     document.getElementById("canvas-scroll")?.scrollTo({ top: 0 });
   };
 
@@ -316,6 +363,9 @@ export default function WatchPage() {
   const chapter = series ? `S${season} E${episode}` : null;
   const frameTitle = [`Watching ${details?.title || "this title"}`, chapter].filter(Boolean).join(", ");
   const headline = series ? selectedEpisode?.name || `Episode ${episode}` : details?.title;
+  const nextTitle = nextTarget
+    ? nextEpisode?.name || `Season ${nextTarget.season}, episode ${nextTarget.episode}`
+    : "No next episode";
   const information = details && (
     <div className="booth-information">
       {details.voteAverage > 0 && <span><Star size={13} fill="currentColor" aria-hidden />{details.voteAverage.toFixed(1)}</span>}
@@ -324,10 +374,14 @@ export default function WatchPage() {
   );
 
   return (
-    <div className="booth" data-dim={cinemaDim} data-wide={wideTheater} data-native={"__TAURI_INTERNALS__" in window}>
+    <div className="booth" data-dim={cinemaDim} data-playing={state === "playing"} data-wide={wideTheater} data-native={"__TAURI_INTERNALS__" in window}>
+      {details?.backdropPath && (
+        <TmdbImage path={details.backdropPath} size="w780" width={780} height={439} alt=""
+          className="booth-art" fallback={null} fetchPriority="low" />
+      )}
       {ambientColor && !cinemaDim && <div aria-hidden className="booth-wash" style={{ backgroundColor: ambientColor }} />}
       <header className="booth-head" data-tauri-drag-region>
-        <Link to="/" aria-label="Back to browse" title="Back to browse" className="booth-back">
+        <Link to={backTo} aria-label="Back to browse" title="Back to browse" className="booth-back">
           <ArrowLeft size={20} aria-hidden /><Signature />
         </Link>
         <div className="booth-heading">
@@ -369,7 +423,8 @@ export default function WatchPage() {
               onPositionReport={progress.reportPosition}
               dimmed={cinemaDim}
               wide={wideTheater}
-              onToggleWide={() => setWideTheater((wide) => !wide)}
+              onToggleWide={toggleWidth}
+              onPlayback={onPlayback}
               onToggleLights={toggleCinemaDim}
               sandboxed={!(compatibilityMode || (activeProvider.sandboxBypass ?? false))}
             />
@@ -380,6 +435,8 @@ export default function WatchPage() {
             </div>
           )}
 
+        </div>
+        <section className="booth-program" aria-label={series ? "Episode details" : "Movie details"}>
           {detailsQuery.isPending && <div role="status" className="shimmer mt-4 h-16 rounded-ctl" aria-label="Loading details" />}
           {detailsQuery.isError && <div role="alert" className="booth-notice">
             <p>Details couldn't load. {detailsQuery.error.message}</p>
@@ -388,26 +445,19 @@ export default function WatchPage() {
           </div>}
 
           <div className="booth-current">
-            <div>
-              {series && <span>{`Season ${season} · Episode ${episode}`}</span>}
-              <h2>{headline}</h2>
-              {!series && information}
-            </div>
-            {series && <div className="booth-steps" role="group" aria-label="Episode navigation">
-              <button type="button" className="booth-icon" aria-label="Previous Episode"
-                disabled={!previousTarget || episodesQuery.isPending}
-                title={previousTarget ? `Previous: S${previousTarget.season} E${previousTarget.episode}` : "No previous episode"}
-                onClick={() => previousTarget && navigateEpisode(previousTarget.season, previousTarget.episode)}>
-                <SkipBack size={17} fill="currentColor" aria-hidden />
-              </button>
-              <button type="button" className="booth-ctl booth-next" aria-label="Next Episode"
-                disabled={!nextTarget || episodesQuery.isPending}
-                title={nextTarget ? `Next: S${nextTarget.season} E${nextTarget.episode}` : "No next episode"}
-                onClick={() => nextTarget && navigateEpisode(nextTarget.season, nextTarget.episode)}>
-                <span>Next</span><SkipForward size={16} fill="currentColor" aria-hidden />
-              </button>
+            {series && <div className="booth-chapter-id">
+              <span>Season {season}</span>
+              <span>Episode {episode}</span>
+              {selectedEpisode?.runtime ? <span>{selectedEpisode.runtime} min</span> : null}
             </div>}
+            <h2 id="booth-title">{headline}</h2>
+            {!series && information}
+            {state === "paused" && <span className="booth-paused">Paused</span>}
           </div>
+          {series && selectedEpisode?.overview && (
+            <Synopsis key={progressKey} text={selectedEpisode.overview} />
+          )}
+          {!series && details?.tagline && <p className="booth-tagline">{details.tagline}</p>}
           {details && activeProvider && <PlaybackMarker
             key={`bookmark:${progress.sessionKey}`}
             requested={progress.resumeSeconds}
@@ -418,15 +468,31 @@ export default function WatchPage() {
             reload={progress.reload}
             save={progress.saveBookmark}
           />}
-          {series && selectedEpisode?.overview && (
-            <details className="booth-synopsis">
-              <summary>Episode synopsis</summary>
-              <p>{selectedEpisode.overview}</p>
-              {information}
-            </details>
+          {series && (
+            <div className="booth-steps" role="group" aria-label="Episode navigation">
+              <button type="button" className="booth-icon" aria-label="Previous Episode"
+                disabled={!previousTarget || episodesQuery.isPending}
+                title={previousTarget ? `Previous: S${previousTarget.season} E${previousTarget.episode}` : "No previous episode"}
+                onClick={() => previousTarget && navigateEpisode(previousTarget.season, previousTarget.episode)}>
+                <SkipBack size={17} fill="currentColor" aria-hidden />
+              </button>
+              <button type="button" className="booth-next" aria-label="Next Episode"
+                aria-describedby={tabIdBase + "-next"}
+                disabled={!nextTarget || episodesQuery.isPending}
+                title={nextTarget ? `Next: S${nextTarget.season} E${nextTarget.episode}` : "No next episode"}
+                onClick={() => nextTarget && navigateEpisode(nextTarget.season, nextTarget.episode)}>
+                {nextEpisode?.stillPath && (
+                  <TmdbImage path={nextEpisode.stillPath} size="w342" width={128} height={72} alt="" fallback={null} />
+                )}
+                <span>
+                  {nextTarget && <small>Up next · S{nextTarget.season} E{nextTarget.episode}</small>}
+                  <b id={tabIdBase + "-next"}>{episodesQuery.isPending ? "Loading episodes…" : nextTitle}</b>
+                </span>
+                <SkipForward size={18} fill="currentColor" aria-hidden />
+              </button>
+            </div>
           )}
-        </div>
-
+        </section>
         {details && <aside className="booth-rail" aria-label="Title guide">
           <div role="tablist" aria-label="About this title" className="booth-tabs">
             {tabs.map((tab, index) => (
@@ -450,7 +516,7 @@ export default function WatchPage() {
                 {details.posterPath && <TmdbImage path={details.posterPath} size="w342" alt="" width={342} height={513} />}
                 <div>
                   <h2>{details.title}</h2>
-                  {details.tagline && <p>{details.tagline}</p>}
+                  {information}
                 </div>
                 <p>{details.overview || "There’s no synopsis for this movie yet."}</p>
               </div>
