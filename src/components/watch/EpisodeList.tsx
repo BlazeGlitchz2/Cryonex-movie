@@ -78,7 +78,7 @@ export default function EpisodeList({
     `Season ${value}`;
 
   const nextInSeason = episodes?.find(
-    (episode) => episode.episodeNumber === activeEpisode + 1,
+    (episode) => episode.episodeNumber > activeEpisode,
   );
 
   const nextTarget = (() => {

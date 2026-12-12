@@ -56,7 +56,7 @@ export default function CastScroller({ cast }: { cast: CastMember[] }) {
       return;
     }
     const distance = Math.max(280, scroller.clientWidth * 0.8) * direction;
-    scroller.scrollBy({ left: distance, behavior: "smooth" });
+    scroller.scrollBy({ left: distance, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

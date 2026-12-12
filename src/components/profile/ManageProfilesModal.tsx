@@ -130,7 +130,7 @@ function ProfileEditor({
             {trimmed || "New profile"}
           </p>
           <p className="mt-0.5 text-xs text-ink-dim">
-            Live preview of the tile
+            Profile preview
           </p>
         </div>
       </div>
@@ -145,7 +145,7 @@ function ProfileEditor({
           onChange={(event) => setName(event.target.value)}
           onBlur={() => setTouchedName(true)}
           autoFocus
-          placeholder={isNew ? "Example: Sara" : "Example: Hamza"}
+          placeholder="Your name"
           className="mt-1 w-full rounded-ctl border border-hairline bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-dim max-lg:min-h-11 max-lg:text-base"
         />
         {touchedName && !valid && (
@@ -248,7 +248,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
   const deleteProfile = useProfileStore((state) => state.deleteProfile);
   const pushToast = useToastStore((state) => state.pushToast);
 
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editing, setEditing] = useState<Editing>(profiles.length ? null : "new");
 
   useEffect(() => {
     const previouslyFocused =
@@ -267,7 +267,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
       }
       event.preventDefault();
       // editing first: Escape backs out to the grid, then closes the modal
-      if (editing !== null) {
+      if (editing !== null && profiles.length > 0) {
         setEditing(null);
         closeRef.current?.focus();
         return;
@@ -282,7 +282,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
       }
       previouslyFocused?.focus();
     };
-  }, [onClose, editing]);
+  }, [onClose, editing, profiles.length]);
 
   const onPanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Tab") {
@@ -457,7 +457,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
                   initialColor={editingProfile?.color ?? "crimson"}
                   isNew={isNew}
                   isLast={profiles.length <= 1}
-                  onBack={finishEditing}
+                  onBack={profiles.length ? finishEditing : onClose}
                   onSubmit={(name, color) => {
                     if (editingProfile) {
                       renameProfile(editingProfile.id, name);

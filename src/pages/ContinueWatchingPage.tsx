@@ -1,3 +1,6 @@
+import { buildWatchPath } from "../components/shared/catalogueUtils";
+import { SavedEpisodes } from "../components/shared/SavedEpisodes";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Play, RotateCcw, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -10,7 +13,7 @@ import {
 } from "../services/watchProgress";
 import { useAppStore } from "../store/useAppStore";
 import { useToastStore } from "../store/useToastStore";
-import { buildWatchPath } from "../components/shared/MediaCard";
+
 import TmdbImage from "../components/shared/TmdbImage";
 import { EXPO_OUT, SPRING_SNAPPY } from "../services/motion";
 
@@ -18,7 +21,9 @@ const STAGGER_STEP = 0.032;
 const STAGGER_CAP = 6;
 
 export function ContinueWatchingPage() {
-  const entries = useAppStore((state) => state.continueWatching);
+  const history = useAppStore((state) => state.continueWatching);
+  const [filter, setFilter] = useState("all");
+  const entries = history.filter((entry) => filter === "all" || (filter === "finished" ? entry.finished : !entry.finished));
   const removeFromContinueWatching = useAppStore(
     (state) => state.removeFromContinueWatching,
   );
@@ -30,9 +35,9 @@ export function ContinueWatchingPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="px-4 pb-10 pt-6 sm:px-6 lg:px-8">
-      <div className="flex items-baseline gap-3">
-        <h1 className="font-display text-2xl font-extrabold text-ink">
+    <div className="scope-catalogue">
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h1 className="catalogue-title">
           Continue Watching
         </h1>
         {entries.length > 0 && (
@@ -42,7 +47,23 @@ export function ContinueWatchingPage() {
         )}
       </div>
 
-      {entries.length === 0 && (
+      {history.length > 0 && (
+        <>
+          <div className="catalogue-tabs mt-4" role="group" aria-label="Viewing status">
+            {["All", "In progress", "Finished"].map((name) => (
+              <button type="button" key={name} aria-pressed={filter === name.toLowerCase()} onClick={() => setFilter(name.toLowerCase())}>
+                {name}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-dim">
+            Open a show's saved episodes to pick up an earlier one. If a source starts over, skip to the saved time.
+          </p>
+          {entries.length === 0 && <p className="mt-5 text-sm text-ink-dim">No matching titles. <button type="button" className="font-semibold text-ink underline" onClick={() => setFilter("all")}>Show all</button></p>}
+        </>
+      )}
+
+      {history.length === 0 && (
         <div className="mt-6 max-w-md">
           <p className="text-sm leading-relaxed text-ink-dim">
             Nothing in progress yet. Play a title and it appears here with
@@ -58,7 +79,7 @@ export function ContinueWatchingPage() {
       )}
 
       {entries.length > 0 && (
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {entries.map((entry, index) => {
             const subtitle =
               entry.mediaType === "tv" &&
@@ -114,7 +135,7 @@ export function ContinueWatchingPage() {
                       ),
                     )
                   }
-                  aria-label={`Continue ${entry.title}. ${resumeLine}`}
+                  aria-label={`Continue ${entry.title}. ${subtitle}. ${resumeLine}`}
                   className="material-card hairline-hover block w-full overflow-hidden rounded-hero text-left"
                 >
                   <div className="relative aspect-video w-full bg-surface-2">
@@ -177,6 +198,13 @@ export function ContinueWatchingPage() {
                     </div>
                   </div>
                 </button>
+                {entry.mediaType === "tv" && (
+                  <SavedEpisodes
+                    tvId={entry.id}
+                    title={entry.title}
+                    onResume={(season, episode) => navigate(buildWatchPath("tv", entry.id, season, episode))}
+                  />
+                )}
                 <div className="absolute right-2.5 top-2.5 z-10 flex gap-1.5">
                   {(entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS ||
                   entry.finished ? (

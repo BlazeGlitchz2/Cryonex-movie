@@ -1,13 +1,11 @@
-import { useEffect } from "react";
+import { queryErrorMessage, standardQueryOptions } from "../components/shared/catalogueUtils";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { SceneRail } from "../components/shared/SceneRail";
+import { Top10Row } from "../components/home/Top10Row";
 import { BentoHero } from "../components/home/BentoHero";
 import { ContinueWatchingRow } from "../components/home/ContinueWatchingRow";
-import { Top10Row } from "../components/home/Top10Row";
-import {
-  MediaRow,
-  queryErrorMessage,
-  standardQueryOptions,
-} from "../components/shared/MediaRow";
+import { MediaRow } from "../components/shared/MediaRow";
 import { preloadImages } from "../services/imageRetry";
 import {
   fetchMediaDetails,
@@ -21,7 +19,6 @@ import {
 import { useAppStore } from "../store/useAppStore";
 
 const HERO_TRENDING_COUNT = 5;
-const TOP10_COUNT = 10;
 
 const LAUNCH_ROW_BASE = 0.08;
 const LAUNCH_ROW_STEP = 0.05;
@@ -52,6 +49,8 @@ export function HomePage() {
     queryFn: fetchTopRatedTv,
     ...standardQueryOptions,
   });
+  const [category, setCategory] = useState<"movie" | "tv">("movie");
+  const popular = category === "movie" ? popularMovies : popularSeries;
   const continueWatching = useAppStore((state) => state.continueWatching);
   const newestWatched = continueWatching[0];
   const becauseQuery = useQuery({
@@ -75,86 +74,75 @@ export function HomePage() {
     }
     preloadImages([
       ...items
-        .slice(0, 3)
+        .slice(0, HERO_TRENDING_COUNT)
         .map((item) =>
           item.backdropPath ? tmdbImageUrl(item.backdropPath, "w1280") : null,
-        ),
-      ...items
-        .slice(3, 5)
-        .map((item) =>
-          item.backdropPath ? tmdbImageUrl(item.backdropPath, "w780") : null,
-        ),
-      ...items
-        .slice(0, HERO_TRENDING_COUNT + 7)
-        .map((item) =>
-          item.posterPath ? tmdbImageUrl(item.posterPath, "w500") : null,
         ),
     ]);
   }, [trending.data]);
 
   return (
-    <div className="space-y-8 px-4 pb-10 pt-6 sm:px-6 lg:px-8">
+    <div className="scope-screen">
+      <h1 className="sr-only">Featured this week</h1>
       <BentoHero
         items={trending.data ?? []}
         loading={trending.isLoading}
         error={queryErrorMessage(trending.error)}
+        onRetry={() => void trending.refetch()}
       />
-      <ContinueWatchingRow />
-      <Top10Row
-        title="Top 10 Movies Today"
-        items={(trending.data ?? [])
-          .filter((item) => item.mediaType === "movie")
-          .slice(0, TOP10_COUNT)}
-        loading={trending.isLoading}
-        error={queryErrorMessage(trending.error)}
-        entranceDelay={LAUNCH_ROW_BASE}
-      />
-      {newestWatched && (
-        <MediaRow
-          title={`Because you watched ${newestWatched.title}`}
-          items={becauseQuery.data?.similar ?? []}
-          loading={becauseQuery.isLoading}
-          error={queryErrorMessage(becauseQuery.error)}
-          hideWhenEmpty
-          entranceDelay={LAUNCH_ROW_BASE + LAUNCH_ROW_STEP}
+      <div className="scope-shelves">
+        <ContinueWatchingRow />
+        <SceneRail
+          title="Popular now"
+          items={popular.data ?? []}
+          loading={popular.isLoading}
+          error={queryErrorMessage(popular.error)}
+          onRetry={() => void popular.refetch()}
+          actionTo={category === "movie" ? "/movies" : "/series"}
+          ranked
+        >
+          <div role="group" aria-label="Popular now" className="scope-pick">
+            <button type="button" aria-pressed={category === "movie"} onClick={() => setCategory("movie")}>Movies</button>
+            <button type="button" aria-pressed={category === "tv"} onClick={() => setCategory("tv")}>TV shows</button>
+          </div>
+        </SceneRail>
+        <Top10Row
+          title="Top-rated movies"
+          items={topRatedMovies.data ?? []}
+          loading={topRatedMovies.isLoading}
+          error={queryErrorMessage(topRatedMovies.error)}
+          onRetry={() => void topRatedMovies.refetch()}
+          actionTo="/movies?collection=top"
+          entranceDelay={LAUNCH_ROW_BASE}
         />
-      )}
-      <MediaRow
-        title="Trending Now"
-        items={(trending.data ?? []).slice(HERO_TRENDING_COUNT)}
-        loading={trending.isLoading}
-        error={queryErrorMessage(trending.error)}
-        entranceDelay={LAUNCH_ROW_BASE + LAUNCH_ROW_STEP * 2}
-        actionTo="/new"
-      />
-      <MediaRow
-        title="Popular Movies"
-        items={popularMovies.data ?? []}
-        loading={popularMovies.isLoading}
-        error={queryErrorMessage(popularMovies.error)}
-        actionTo="/movies"
-      />
-      <MediaRow
-        title="Popular Series"
-        items={popularSeries.data ?? []}
-        loading={popularSeries.isLoading}
-        error={queryErrorMessage(popularSeries.error)}
-        actionTo="/series"
-      />
-      <MediaRow
-        title="Top Rated Movies"
-        items={topRatedMovies.data ?? []}
-        loading={topRatedMovies.isLoading}
-        error={queryErrorMessage(topRatedMovies.error)}
-        actionTo="/movies"
-      />
-      <MediaRow
-        title="Top Rated Series"
-        items={topRatedSeries.data ?? []}
-        loading={topRatedSeries.isLoading}
-        error={queryErrorMessage(topRatedSeries.error)}
-        actionTo="/series"
-      />
+        {newestWatched && (
+          <MediaRow
+            title={`Because you watched ${newestWatched.title}`}
+            items={becauseQuery.data?.similar ?? []}
+            loading={becauseQuery.isLoading}
+            error={queryErrorMessage(becauseQuery.error)}
+            onRetry={() => void becauseQuery.refetch()}
+            hideWhenEmpty
+            entranceDelay={LAUNCH_ROW_BASE + LAUNCH_ROW_STEP}
+          />
+        )}
+        <SceneRail
+          title="More from this week"
+          items={(trending.data ?? []).slice(HERO_TRENDING_COUNT)}
+          loading={trending.isLoading}
+          error={queryErrorMessage(trending.error)}
+          onRetry={() => void trending.refetch()}
+          actionTo="/new"
+        />
+        <MediaRow
+          title="Top-rated series"
+          items={topRatedSeries.data ?? []}
+          loading={topRatedSeries.isLoading}
+          error={queryErrorMessage(topRatedSeries.error)}
+          onRetry={() => void topRatedSeries.refetch()}
+          actionTo="/series?collection=top"
+        />
+      </div>
     </div>
   );
 }

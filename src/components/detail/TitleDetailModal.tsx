@@ -1,3 +1,4 @@
+import { buildWatchPath, queryErrorMessage, standardQueryOptions } from "../shared/catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Variants } from "framer-motion";
@@ -7,10 +8,9 @@ import {
   ChevronDown,
   Play,
   Plus,
-  RotateCcw,
+  ArrowLeft,
+  Clapperboard,
   Star,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import {
@@ -52,15 +52,13 @@ import type {
   Season,
   Video,
 } from "../../types/media";
-import { buildWatchPath } from "../shared/MediaCard";
-import {
-  queryErrorMessage,
-  standardQueryOptions,
-} from "../shared/MediaRow";
+
+import { TitleArt } from "../shared/TitleArt";
+import CastScroller from "../watch/CastScroller";
+import { SavedEpisodes } from "../shared/SavedEpisodes";
 import { ServerDropdown } from "../shared/ServerDropdown";
 import TmdbImage from "../shared/TmdbImage";
 
-const TRAILER_DELAY_MS = 1200;
 const FLOATING_CONTROL =
   "grid size-10 shrink-0 place-items-center rounded-full border-2 border-white/50 bg-black/60 text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white hover:bg-black/80 max-lg:size-11 [@media(pointer:coarse)]:size-11";
 
@@ -165,17 +163,18 @@ function EpisodeRow({
       whileHover={{ y: -3, transition: SPRING_CARD }}
       className="material-card group flex w-full gap-3 rounded-card p-2.5 text-left transition-colors duration-250 ease-in-out hover:border-white/15"
     >
-      <div className="relative aspect-video w-[140px] shrink-0 overflow-hidden rounded-ctl bg-surface-2">
+      <div className="relative aspect-video w-[32%] max-w-[140px] shrink-0 self-start overflow-hidden rounded-ctl bg-surface-2">
         {episode.stillPath ? (
           <TmdbImage
-            // tmdb.ts exposes no w300 size; w500 is the smallest allowed.
             path={episode.stillPath}
-            size="w500"
+            size="w342"
+            width={342}
+            height={192}
             alt=""
             className="h-full w-full object-cover transition-transform duration-350 ease-[cubic-bezier(0.4,0,0.2,1)] group-hover:scale-[1.04]"
           />
         ) : (
-          <div className="shimmer h-full w-full" aria-hidden="true" />
+          <div className="grid size-full place-items-center text-sm text-ink-dim" aria-hidden="true">E{episode.episodeNumber}</div>
         )}
         <div
           aria-hidden="true"
@@ -246,8 +245,10 @@ function EpisodesSection({
 }) {
   const episodeProgress = useAppStore((state) => state.episodeProgress);
   const seasonSelectId = useId();
+  const latest = useAppStore((state) => state.continueWatching.find((entry) => entry.mediaType === "tv" && entry.id === tvId));
   const [selectedSeason, setSelectedSeason] = useState(
-    seasons[0]?.seasonNumber ?? 1,
+    seasons.find((s) => s.seasonNumber === latest?.season)?.seasonNumber ??
+      seasons.find((s) => s.seasonNumber > 0)?.seasonNumber ?? seasons[0]?.seasonNumber ?? 1,
   );
 
   const episodesQuery = useQuery({
@@ -259,7 +260,7 @@ function EpisodesSection({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-display text-base font-semibold text-ink">
           Episodes
         </h3>
@@ -372,7 +373,7 @@ function SimilarCard({
   return (
     <motion.div
       whileHover={{ y: -3, transition: SPRING_CARD }}
-      className="material-card group relative overflow-hidden rounded-card text-left transition-colors duration-250 ease-in-out hover:border-white/15"
+      className="detail-related group relative overflow-hidden rounded-card text-left transition-colors duration-250 ease-in-out hover:border-white/15"
     >
       <button
         type="button"
@@ -396,7 +397,7 @@ function SimilarCard({
             </span>
           </div>
         )}
-        <div className="p-3">
+        <div className="pt-2.5">
           <div className="flex items-baseline justify-between gap-2">
             <p className="truncate text-sm font-semibold text-ink">
               {tile.title}
@@ -458,7 +459,7 @@ function SimilarGrid({
   // 12 tiles keeps the modal scroll finite; TMDB returns up to 20
   const tiles = items.slice(0, 12);
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
       {tiles.map((tile) => (
         <SimilarCard
           key={`${tile.mediaType}-${tile.id}`}
@@ -471,34 +472,19 @@ function SimilarGrid({
 }
 
 function DetailFacts({ details }: { details: MediaDetails }) {
+  const duration = details.mediaType === "movie"
+    ? details.runtime && formatRuntime(details.runtime)
+    : details.numberOfSeasons && `${details.numberOfSeasons} season${details.numberOfSeasons === 1 ? "" : "s"}`;
   return (
-    <aside className="space-y-2.5 text-xs leading-relaxed">
-      {details.cast.length > 0 && (
-        <p>
-          <span className="text-ink-dim">Cast: </span>
-          <span className="text-ink">
-            {details.cast
-              .slice(0, 5)
-              .map((member) => member.name)
-              .join(", ")}
-          </span>
-        </p>
-      )}
-      {details.genres.length > 0 && (
-        <p>
-          <span className="text-ink-dim">Genres: </span>
-          <span className="text-ink">
-            {details.genres.map((genre) => genre.name).join(", ")}
-          </span>
-        </p>
-      )}
-      {details.status && (
-        <p>
-          <span className="text-ink-dim">Status: </span>
-          <span className="text-ink">{details.status}</span>
-        </p>
-      )}
-    </aside>
+    <div className="detail-meta">
+      {details.voteAverage > 0 && <span className="inline-flex items-center gap-1.5 font-semibold text-emerald">
+        <Star size={14} className="fill-current" aria-hidden />
+        {details.voteAverage.toFixed(1)}
+      </span>}
+      {details.releaseYear && <span>{details.releaseYear}</span>}
+      {!!duration && <span>{duration}</span>}
+      {details.genres.length > 0 && <span>{details.genres.map((genre) => genre.name).join(" · ")}</span>}
+    </div>
   );
 }
 
@@ -533,10 +519,12 @@ function DetailBody({
   details,
   onPlayEpisode,
   onOpenSimilar,
+  onServerChange,
 }: {
   details: MediaDetails;
   onPlayEpisode: (season: number, episode: number) => void;
   onOpenSimilar: (item: MediaItem) => void;
+  onServerChange: (open: boolean) => void;
 }) {
   return (
     <motion.div
@@ -545,61 +533,20 @@ function DetailBody({
       animate="show"
       className="space-y-8"
     >
-      <div className="grid max-lg:grid-cols-1 max-lg:gap-6 lg:grid-cols-12 lg:gap-8">
-        <motion.div
-          variants={sectionRise}
-          className="col-span-8 space-y-4 max-lg:col-span-1 lg:col-span-8"
-        >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="flex items-center gap-1.5 rounded-full border border-hairline bg-white/5 px-3 py-1 text-xs">
-              <Star
-                size={12}
-                aria-hidden="true"
-                className="fill-current text-emerald"
-              />
-              {/* emerald reserved for the real TMDB score */}
-              <span className="font-semibold text-emerald">
-                {details.voteAverage.toFixed(1)}
-              </span>
-            </span>
-            {details.releaseYear !== null && (
-              <span className="rounded-full border border-hairline bg-white/5 px-3 py-1 text-xs text-ink">
-                {details.releaseYear}
-              </span>
-            )}
-            {details.mediaType === "movie" && details.runtime !== null && (
-              <span className="rounded-full border border-hairline bg-white/5 px-3 py-1 text-xs text-ink">
-                {formatRuntime(details.runtime)}
-              </span>
-            )}
-            {details.mediaType === "tv" && details.numberOfSeasons > 0 && (
-              <span className="rounded-full border border-hairline bg-white/5 px-3 py-1 text-xs text-ink">
-                {details.numberOfSeasons}{" "}
-                {details.numberOfSeasons === 1 ? "season" : "seasons"}
-              </span>
-            )}
-            {details.genres.length > 0 && (
-              <span className="text-xs text-ink-dim">
-                {details.genres.map((genre) => genre.name).join(" · ")}
-              </span>
-            )}
-          </div>
-          {details.overview && (
-            <p className="text-sm leading-relaxed text-white/85">
-              {details.overview}
-            </p>
-          )}
-        </motion.div>
-        <motion.div
-          variants={sectionRise}
-          className="col-span-4 max-lg:col-span-1 lg:col-span-4"
-        >
-          <DetailFacts details={details} />
-        </motion.div>
-      </div>
+      <motion.div variants={sectionRise} className="detail-summary">
+        <div>
+          {details.tagline && <h3>{details.tagline}</h3>}
+          {details.overview && <p>{details.overview}</p>}
+        </div>
+        <div className="detail-source">
+          {details.status && <span>{details.status}</span>}
+          <ServerDropdown side="top" align="end" triggerVariant="overlay" onOpenChange={onServerChange} />
+        </div>
+      </motion.div>
 
       {details.mediaType === "tv" && details.seasons.length > 0 && (
         <motion.section variants={sectionRise}>
+          <SavedEpisodes tvId={details.id} title={details.title} onResume={onPlayEpisode} />
           <EpisodesSection
             tvId={details.id}
             seasons={details.seasons}
@@ -608,6 +555,12 @@ function DetailBody({
         </motion.section>
       )}
 
+      {!!details.cast.length && (
+        <motion.section className="detail-cast" variants={sectionRise}>
+          <h3>Cast</h3>
+          <CastScroller cast={details.cast} />
+        </motion.section>
+      )}
       {details.similar.length > 0 && (
         <motion.section variants={sectionRise}>
           <h3 className="font-display text-base font-semibold text-ink">
@@ -635,6 +588,8 @@ function DetailOverlay({
 
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [trail, setTrail] = useState<DetailTarget[]>([]);
 
   const detailsQuery = useQuery({
     queryKey: ["details", item.mediaType, item.id],
@@ -672,35 +627,10 @@ function DetailOverlay({
 
   const trailerKey = details ? pickTrailer(details.videos) : null;
   const [trailerLiveKey, setTrailerLiveKey] = useState<string | null>(null);
-  const [mutedState, setMutedState] = useState<{
-    key: string;
-    muted: boolean;
-  }>({ key: itemKey, muted: true });
-  // key bump remounts the iframe, the only reliable way to restart an embed
-  const [frameState, setFrameState] = useState<{
-    key: string;
-    count: number;
-  }>({ key: itemKey, count: 0 });
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
-
-  const trailerLive = trailerLiveKey === `${itemKey}:${trailerKey ?? ""}`;
-  const muted = mutedState.key === itemKey ? mutedState.muted : true;
-  const trailerFrameKey = frameState.key === itemKey ? frameState.count : 0;
-
-  useEffect(() => {
-    if (!trailerKey) return;
-    const activeTrailerKey = `${itemKey}:${trailerKey}`;
-    const timer = window.setTimeout(
-      () => setTrailerLiveKey(activeTrailerKey),
-      TRAILER_DELAY_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [trailerKey, itemKey]);
-
+  const trailerLive = !!trailerKey && trailerLiveKey === itemKey;
   const trailerSrc = trailerKey
-    ? `https://www.youtube-nocookie.com/embed/${trailerKey}?autoplay=1&mute=${
-        muted ? "1" : "0"
-      }&controls=0&loop=1&playlist=${trailerKey}&modestbranding=1&rel=0`
+    ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailerKey)}?autoplay=1&mute=1&controls=1&rel=0`
     : null;
 
   useEffect(() => {
@@ -732,27 +662,32 @@ function DetailOverlay({
         return;
       }
       event.preventDefault();
+      if (trailerLive) {
+        setTrailerLiveKey(null);
+        return;
+      }
       onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, serverMenuOpen]);
+  }, [onClose, serverMenuOpen, trailerLive]);
 
   useEffect(() => {
     // in-place swaps unmount the control that had focus, so park it on the persistent close button
-    closeRef.current?.focus();
+    bodyRef.current?.scrollTo(0, 0);
+    closeRef.current?.focus({ preventScroll: true });
   }, [item.id, item.mediaType]);
 
   const onPanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Tab") {
+    if (event.key !== "Tab" || serverMenuOpen) {
       return;
     }
     event.preventDefault();
     const focusables = Array.from(
       panelRef.current?.querySelectorAll<HTMLElement>(
-        "button, input, select, [href]",
+        "button, input, select, summary, iframe, [href], [tabindex='0']",
       ) ?? [],
-    ).filter((el) => !el.hasAttribute("disabled"));
+    ).filter((el) => !el.hasAttribute("disabled") && el.getClientRects().length > 0);
     if (focusables.length === 0) {
       return;
     }
@@ -773,12 +708,8 @@ function DetailOverlay({
 
   const playNow = useCallback(() => {
     onClose();
-    navigate(
-      item.mediaType === "movie"
-        ? `/watch/movie/${item.id}`
-        : `/watch/tv/${item.id}`,
-    );
-  }, [item.id, item.mediaType, navigate, onClose]);
+    navigate(buildWatchPath(item.mediaType, item.id, continueEntry?.season, continueEntry?.episode));
+  }, [item.id, item.mediaType, continueEntry?.season, continueEntry?.episode, navigate, onClose]);
 
   const playEpisode = useCallback(
     (season: number, episode: number) => {
@@ -790,14 +721,16 @@ function DetailOverlay({
 
   const openSimilar = useCallback(
     (tile: MediaItem) => {
+      setTrailerLiveKey(null);
+      setTrail((history) => [...history, item]);
       openDetail({ id: tile.id, mediaType: tile.mediaType });
     },
-    [openDetail],
+    [openDetail, item],
   );
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/75 backdrop-blur-md max-lg:flex max-lg:flex-col max-lg:justify-end max-lg:overflow-hidden"
+      className="fixed inset-0 z-50 grid place-items-center overflow-hidden overscroll-contain bg-black/75 backdrop-blur-md"
       variants={BACKDROP_FADE}
       initial="initial"
       animate="animate"
@@ -808,7 +741,7 @@ function DetailOverlay({
         }
       }}
     >
-      <div className="relative mx-auto my-[4vh] w-full max-w-[850px] px-4 max-lg:my-0 max-lg:max-w-none max-lg:px-0">
+      <div className="detail-frame">
         <AnimatePresence initial={false}>
           {ambientColor && (
             <motion.div
@@ -833,7 +766,7 @@ function DetailOverlay({
           role="dialog"
           aria-modal="true"
           aria-label={details ? details.title : "Title details"}
-          className="material-modal relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[24px] shadow-2xl max-lg:h-[96dvh] max-lg:max-h-[96dvh] max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:pb-[env(safe-area-inset-bottom,0px)]"
+          className="material-modal detail-sheet"
           variants={dialogVariants(true)}
           initial="initial"
           animate="animate"
@@ -850,239 +783,185 @@ function DetailOverlay({
             <X size={20} aria-hidden="true" />
           </button>
 
-          <div className="relative aspect-video max-h-[440px] min-h-[240px] shrink-0 overflow-hidden">
-            <div
-              className={`absolute inset-0 ${
-                detailsQuery.isPending ? "shimmer" : "bg-surface-2"
-              }`}
+          {trail.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setTrailerLiveKey(null);
+                openDetail(trail[trail.length - 1]);
+                setTrail((history) => history.slice(0, -1));
+              }}
+              aria-label="Back to previous title"
+              className={`${FLOATING_CONTROL} absolute left-4 top-4 z-30`}
             >
-              <AnimatePresence initial={false}>
-                {backdropUrl && (
-                  <motion.div
-                    key={itemKey}
-                    className="absolute inset-0"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.38, ease: EXPO_OUT }}
-                  >
-                    <TmdbImage
-                      src={backdropUrl}
-                      alt=""
-                      width={1280}
-                      height={720}
-                      fetchPriority="high"
-                      className="h-full w-full object-cover"
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-              <AnimatePresence>
-                {trailerLive && trailerSrc && (
-                  <motion.div
-                    className="pointer-events-none absolute inset-0 bg-surface-2"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.65, ease: EXPO_OUT }}
-                  >
-                    {/* scale crops the YouTube letterbox chrome away at the
-                        edges; no sandbox here on purpose: WKWebView throws
-                        "Video player configuration error" for sandboxed YT
-                        frames, and the host is fixed to youtube-nocookie */}
-                    <iframe
-                      key={trailerFrameKey}
-                      src={trailerSrc}
-                      title="Trailer"
-                      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      className="h-full w-full scale-[1.15]"
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-[linear-gradient(to_top,#141413_4%,rgba(20,20,19,0.6)_35%,transparent_100%)]"
-            />
-
-            <AnimatePresence initial={false}>
-              <motion.div
-                key={itemKey}
-                className="absolute inset-0 z-10"
-                exit={{ opacity: 0, transition: { duration: 0.18, ease: EXPO_IN } }}
+              <ArrowLeft size={20} aria-hidden />
+            </button>
+          )}
+          <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="detail-stage">
+              <div
+                className={`absolute inset-0 ${
+                  detailsQuery.isPending ? "shimmer" : "bg-surface-2"
+                }`}
               >
-                {detailsQuery.isPending ? (
-                  <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 p-6 max-lg:p-4">
-                    <div
-                      className="shimmer h-10 w-56 rounded-ctl"
-                      aria-hidden="true"
-                    />
-                    <div className="flex items-center gap-3">
-                      <div
-                        className="shimmer h-10 w-32 rounded-xl"
-                        aria-hidden="true"
-                      />
-                      <div
-                        className="shimmer h-10 w-36 rounded-full"
-                        aria-hidden="true"
-                      />
-                      <div
-                        className="shimmer size-10 rounded-full"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  </div>
-                ) : details ? (
-                  <div className="absolute inset-x-0 bottom-0 flex flex-col gap-4 p-6 max-lg:p-4">
+                <AnimatePresence initial={false}>
+                  {backdropUrl && (
                     <motion.div
-                      className="flex min-h-14 items-end"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.36, ease: EXPO_OUT }}
+                      key={itemKey}
+                      className="absolute inset-0"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.38, ease: EXPO_OUT }}
                     >
-                      {details.titleLogos[0] ? (
-                        <TmdbImage
-                          path={details.titleLogos[0].filePath}
-                          size="w500"
-                          alt={details.title}
-                          transparent
-                          fallback={
-                            <h2 className="max-w-[300px] font-display text-3xl font-extrabold leading-tight text-ink drop-shadow-[0_4px_24px_rgba(7,8,10,0.7)] max-lg:text-2xl">
-                              {details.title}
-                            </h2>
-                          }
-                          className="max-h-14 max-w-[300px] w-auto object-contain drop-shadow-[0_4px_24px_rgba(7,8,10,0.7)]"
-                        />
-                      ) : (
-                        <h2 className="max-w-[300px] font-display text-3xl font-extrabold leading-tight text-ink drop-shadow-[0_4px_24px_rgba(7,8,10,0.7)] max-lg:text-2xl">
-                          {details.title}
-                        </h2>
-                      )}
+                      <TmdbImage
+                        src={backdropUrl}
+                        alt=""
+                        width={1280}
+                        height={720}
+                        fetchPriority="high"
+                        className="h-full w-full object-cover"
+                      />
                     </motion.div>
-                    <motion.div
-                      variants={controlsStagger}
-                      initial="hidden"
-                      animate="show"
-                      className="flex flex-wrap items-center gap-3"
-                    >
-                      <motion.div variants={controlsRise}>
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.96 }}
-                          transition={SPRING_SNAPPY}
-                          onClick={playNow}
-                          className="flex items-center gap-2 rounded-xl bg-white px-5 py-2 text-base font-bold text-black transition-colors duration-250 ease-in-out hover:bg-white/80 max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
-                        >
-                          <Play size={18} aria-hidden="true" />
-                          {playLabel}
-                          {playLabel.startsWith("Resume") && playTimeLeft && (
-                            <span className="text-sm font-medium text-black/60">
-                              {playTimeLeft}
-                            </span>
-                          )}
-                        </motion.button>
-                      </motion.div>
-                      <motion.div variants={controlsRise}>
-                        <ServerDropdown
-                          side="top"
-                          align="start"
-                          triggerVariant="overlay"
-                          onOpenChange={setServerMenuOpen}
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <div
+                aria-hidden="true"
+                className="detail-shade"
+              />
+
+              <AnimatePresence initial={false}>
+                <motion.div
+                  key={itemKey}
+                  className="relative z-10"
+                  exit={{ opacity: 0, transition: { duration: 0.18, ease: EXPO_IN } }}
+                >
+                  {detailsQuery.isPending ? (
+                    <div className="flex flex-col gap-3 p-6 max-lg:p-4">
+                      <div
+                        className="shimmer h-10 w-56 rounded-ctl"
+                        aria-hidden="true"
+                      />
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="shimmer h-10 w-32 rounded-xl"
+                          aria-hidden="true"
                         />
+                        <div
+                          className="shimmer h-10 w-36 rounded-full"
+                          aria-hidden="true"
+                        />
+                        <div
+                          className="shimmer size-10 rounded-full"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </div>
+                  ) : details ? (
+                    <div className="detail-action-group">
+                      <motion.div
+                        className="flex min-h-14 items-end"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.36, ease: EXPO_OUT }}
+                      >
+                        <TitleArt title={details.title} details={details} />
                       </motion.div>
-                      <motion.div variants={controlsRise}>
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.94 }}
-                          transition={SPRING_SNAPPY}
-                          onClick={() =>
-                            toggleWatchlist({
-                              id: details.id,
-                              mediaType: details.mediaType,
-                              title: details.title,
-                              overview: details.overview,
-                              posterPath: details.posterPath,
-                              backdropPath: details.backdropPath,
-                              voteAverage: details.voteAverage,
-                              releaseYear: details.releaseYear,
-                            })
-                          }
-                          aria-pressed={inWatchlist}
-                          aria-label={
-                            inWatchlist
-                              ? `Remove ${details.title} from watchlist`
-                              : `Add ${details.title} to watchlist`
-                          }
-                          className="grid size-10 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-in-out hover:border-white max-lg:size-11 [@media(pointer:coarse)]:size-11"
-                        >
-                          {inWatchlist ? (
-                            <Check size={20} aria-hidden="true" />
-                          ) : (
-                            <Plus size={20} aria-hidden="true" />
-                          )}
-                        </motion.button>
-                      </motion.div>
-                      {trailerKey && (
+                      <DetailFacts details={details} />
+                      <motion.div
+                        variants={controlsStagger}
+                        initial="hidden"
+                        animate="show"
+                        className="detail-actions"
+                      >
+                        <motion.div variants={controlsRise}>
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.96 }}
+                            transition={SPRING_SNAPPY}
+                            onClick={playNow}
+                            className="scope-play"
+                          >
+                            <Play size={18} fill="currentColor" aria-hidden="true" />
+                            {playLabel}
+                            {continueEntry?.season != null && continueEntry.episode != null && (
+                              <span className="text-xs font-semibold">S{continueEntry.season} E{continueEntry.episode}</span>
+                            )}
+                            {playLabel.startsWith("Resume") && playTimeLeft && (
+                              <span className="hidden text-sm font-medium text-black/65 sm:inline">
+                                {playTimeLeft}
+                              </span>
+                            )}
+                          </motion.button>
+                        </motion.div>
                         <motion.div variants={controlsRise}>
                           <motion.button
                             type="button"
                             whileTap={{ scale: 0.94 }}
                             transition={SPRING_SNAPPY}
-                            onClick={() => {
-                              if (trailerKey) {
-                                setTrailerLiveKey(`${itemKey}:${trailerKey}`);
-                              }
-                              setFrameState((prev) => ({
-                                key: itemKey,
-                                count:
-                                  prev.key === itemKey ? prev.count + 1 : 1,
-                              }));
-                            }}
-                            aria-label="Replay trailer"
-                            className="flex items-center gap-2 rounded-xl border border-white/15 bg-black/60 px-4 py-2 text-sm font-semibold text-ink backdrop-blur-md transition-colors duration-250 ease-in-out hover:border-white/30 hover:bg-black/80 max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
+                            onClick={() =>
+                              toggleWatchlist({
+                                id: details.id,
+                                mediaType: details.mediaType,
+                                title: details.title,
+                                overview: details.overview,
+                                posterPath: details.posterPath,
+                                backdropPath: details.backdropPath,
+                                voteAverage: details.voteAverage,
+                                releaseYear: details.releaseYear,
+                              })
+                            }
+                            aria-pressed={inWatchlist}
+                            aria-label={
+                              inWatchlist
+                                ? `Remove ${details.title} from watchlist`
+                                : `Add ${details.title} to watchlist`
+                            }
+                            className="grid size-10 place-items-center rounded-full border-2 border-white/50 bg-white/5 text-ink transition-colors duration-250 ease-in-out hover:border-white max-lg:size-11 [@media(pointer:coarse)]:size-11"
                           >
-                            <RotateCcw size={16} aria-hidden="true" />
-                            Replay trailer
+                            {inWatchlist ? (
+                              <Check size={20} aria-hidden="true" />
+                            ) : (
+                              <Plus size={20} aria-hidden="true" />
+                            )}
                           </motion.button>
                         </motion.div>
-                      )}
-                    </motion.div>
-                  </div>
-                ) : null}
-                {trailerLive && (
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    transition={SPRING_SNAPPY}
-                    onClick={() =>
-                      setMutedState((prev) => ({
-                        key: itemKey,
-                        muted: prev.key === itemKey ? !prev.muted : false,
-                      }))
-                    }
-                    aria-pressed={!muted}
-                    aria-label={muted ? "Unmute trailer" : "Mute trailer"}
-                    className={`${FLOATING_CONTROL} absolute bottom-6 right-6 z-20`}
-                  >
-                    {muted ? (
-                      <VolumeX size={18} aria-hidden="true" />
-                    ) : (
-                      <Volume2 size={18} aria-hidden="true" />
-                    )}
-                  </motion.button>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                        {trailerKey && (
+                          <motion.div variants={controlsRise}>
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.94 }}
+                              transition={SPRING_SNAPPY}
+                              onClick={() => setTrailerLiveKey(trailerLive ? null : itemKey)}
+                              aria-expanded={trailerLive}
+                              className="scope-info"
+                            >
+                              <Clapperboard size={16} aria-hidden="true" />
+                              {trailerLive ? "Hide trailer" : "Trailer"}
+                            </motion.button>
+                          </motion.div>
+                        )}
+                      </motion.div>
+                    </div>
+                  ) : null}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+            {trailerLive && trailerSrc && (
+              <iframe
+                src={trailerSrc}
+                title={`Trailer for ${details?.title}`}
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                referrerPolicy="strict-origin-when-cross-origin"
+                className="aspect-video w-full bg-black"
+              />
+            )}
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
                 key={itemKey}
-                className="px-8 py-5 max-lg:px-4 max-lg:py-4"
+                className="detail-content"
                 exit={{ opacity: 0, transition: { duration: 0.18, ease: EXPO_IN } }}
               >
                 {detailsQuery.isPending && <DetailBodySkeleton />}
@@ -1107,6 +986,7 @@ function DetailOverlay({
                     details={details}
                     onPlayEpisode={playEpisode}
                     onOpenSimilar={openSimilar}
+                    onServerChange={setServerMenuOpen}
                   />
                 )}
               </motion.div>

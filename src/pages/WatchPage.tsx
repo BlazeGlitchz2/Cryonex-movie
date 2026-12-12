@@ -1,3 +1,4 @@
+import { PlaybackMarker } from "../components/watch/PlaybackMarker";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import {
@@ -97,7 +98,6 @@ export default function WatchPage() {
     typeof window !== "undefined" &&
     window.matchMedia("(any-pointer: coarse)").matches;
   const [wideTheater, setWideTheater] = useState(isCoarsePointer);
-  const [playerReload, setPlayerReload] = useState(0);
 
   useServerPreconnect(providers);
 
@@ -112,15 +112,15 @@ export default function WatchPage() {
   const rawSeason = searchParams.get("season");
   const rawEpisode = searchParams.get("episode");
   const season =
-    rawSeason !== null && Number.isFinite(Number(rawSeason))
+    rawSeason !== null && /^\d+$/.test(rawSeason) && Number.isSafeInteger(Number(rawSeason))
       ? Math.max(0, Number(rawSeason))
       : (resumeEntry?.season ?? 1);
   const episode =
-    rawEpisode !== null && Number.isFinite(Number(rawEpisode))
+    rawEpisode !== null && /^\d+$/.test(rawEpisode) && Number.isSafeInteger(Number(rawEpisode))
       ? Math.max(1, Number(rawEpisode))
-      : (resumeEntry?.episode ?? 1);
+      : (resumeEntry?.season === season ? resumeEntry.episode ?? 1 : 1);
 
-  const validId = Number.isFinite(id) && id > 0;
+  const validId = Number.isSafeInteger(id) && id > 0;
 
   const detailsQuery = useQuery({
     queryKey: ["details", mediaType, id],
@@ -204,8 +204,7 @@ export default function WatchPage() {
         providers.find((provider) => provider.id === providerId)?.name ??
         "the new server";
       pushToast({
-        title: `Resumed on ${name} at ${formatPlaybackTime(position)}`,
-        tone: "success",
+        title: `Requested ${formatPlaybackTime(position)} on ${name}`,
       });
     }
   };
@@ -230,15 +229,15 @@ export default function WatchPage() {
     if (mediaType !== "tv" || !details || !episodesQuery.data) {
       return null;
     }
-    if (episodesQuery.data.some((item) => item.episodeNumber === episode + 1)) {
-      return { season, episode: episode + 1 };
-    }
-    const nextSeason = details.seasons.find(
-      (item) => item.seasonNumber === season + 1 && item.episodeCount > 0,
-    );
-    return nextSeason
-      ? { season: nextSeason.seasonNumber, episode: 1 }
-      : null;
+    if (!episodesQuery.data.some((item) => item.episodeNumber === episode)) return null;
+    const next = episodesQuery.data
+      .filter((item) => item.episodeNumber > episode)
+      .sort((a, b) => a.episodeNumber - b.episodeNumber)[0];
+    if (next) return { season, episode: next.episodeNumber };
+    const nextSeason = details.seasons
+      .filter((item) => item.seasonNumber > season && item.episodeCount > 0)
+      .sort((a, b) => a.seasonNumber - b.seasonNumber)[0];
+    return nextSeason ? { season: nextSeason.seasonNumber, episode: 1 } : null;
   }, [mediaType, details, episodesQuery.data, season, episode]);
 
   const navigateEpisode = (nextSeason: number, nextEpisode: number) => {
@@ -382,7 +381,7 @@ export default function WatchPage() {
           onToggleCinemaDim={toggleCinemaDim}
           wideTheater={wideTheater}
           onToggleWideTheater={() => setWideTheater((wide) => !wide)}
-          onReloadStream={() => setPlayerReload((value) => value + 1)}
+          onReloadStream={progress.reload}
           extra={
             nextTarget ? (
               <motion.button
@@ -404,7 +403,7 @@ export default function WatchPage() {
       <div className="mx-auto w-full">
         {orderedProviders.length > 1 && (
           <div className="mt-1.5 flex items-center gap-2">
-            <span className="shrink-0 pl-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-dim">
+            <span className="shrink-0 pl-1 text-xs font-semibold text-ink-dim">
               Servers
             </span>
             <div
@@ -457,14 +456,14 @@ export default function WatchPage() {
               ) : (
                 <>
                   <span className="font-semibold">
-                    Resume at {formatPlaybackTime(resumeInfo?.seconds ?? 0)}
+                    Resume requested at {formatPlaybackTime(resumeInfo?.seconds ?? 0)}.
                   </span>{" "}
                   <span className="text-ink-dim">
                     {resumeTimeLeft ? `${resumeTimeLeft} · ` : ""}
                     {resumeProviderName
                       ? `saved from ${resumeProviderName}`
                       : "saved on this device"}
-                    {" · "}now playing on {activeProvider.name}
+                    . If {activeProvider.name} starts over, skip to the saved time.
                   </span>
                 </>
               )}
@@ -473,7 +472,6 @@ export default function WatchPage() {
               type="button"
               onClick={() => {
                 progress.restartFromBeginning();
-                setPlayerReload((value) => value + 1);
               }}
               className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-white/[0.06] px-3.5 text-xs font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:bg-white/15 [@media(any-pointer:coarse)]:min-h-11"
             >
@@ -508,10 +506,12 @@ export default function WatchPage() {
         <div className="mt-2 [@media(any-pointer:coarse)]:mt-1.5">
           {activeProvider ? (
             <TheaterPlayer
+              key={progress.sessionKey}
+              onReload={progress.reload}
               src={playerSrc}
               frameTitle={frameTitle}
               providerName={activeProvider.name}
-              reloadSignal={playerReload + progress.restartNonce}
+              reloadSignal={progress.restartNonce}
               alternates={orderedProviders
                 .filter((provider) => provider.id !== activeProvider.id)
                 .slice(0, 4)
@@ -546,15 +546,15 @@ export default function WatchPage() {
             </div>
           )}
         </div>
-        {progress.lastSavedAt !== null && (
-          <p className="mt-1.5 pl-1 text-[11px] text-ink-dim" role="status">
-            Progress saved on this device at{" "}
-            {new Date(progress.lastSavedAt).toLocaleTimeString([], {
-              hour: "numeric",
-              minute: "2-digit",
-            })}
-            . Switching servers keeps your place.
-          </p>
+        {details && activeProvider && (
+          <PlaybackMarker
+            key={progress.sessionKey}
+            episode={mediaType === "tv" ? `S${season} E${episode}` : null}
+            status={progress.status}
+            saved={progress.savedSeconds}
+            duration={durationHintSeconds}
+            save={progress.saveBookmark}
+          />
         )}
       </div>
 
@@ -612,7 +612,7 @@ export default function WatchPage() {
               className="flex flex-wrap items-start justify-between gap-3"
             >
               <div className="min-w-0 flex-1">
-                <h1 className="font-display text-xl font-bold text-ink sm:text-2xl lg:text-3xl">
+                <h1 className="catalogue-title">
                   {details.title || "Unknown title"}
                 </h1>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-sm text-ink-dim">

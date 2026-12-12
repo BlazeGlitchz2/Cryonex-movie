@@ -8,7 +8,7 @@ import {
   Home,
   Menu,
   Monitor,
-  Plus,
+  Bookmark,
   Search,
   Settings2,
 } from "lucide-react";
@@ -56,7 +56,7 @@ const SHEET_LIBRARY: SheetItem[] = [
 
 function SheetGroupLabel({ children }: { children: string }) {
   return (
-    <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-dim">
+    <p className="px-3 pb-1 pt-2 text-xs font-semibold text-ink-dim">
       {children}
     </p>
   );
@@ -131,7 +131,7 @@ export function BottomNav() {
     // a child-sized box instead of a viewport cover
     <nav
       aria-label="Primary"
-      className={`material-dock dock-bottom fixed inset-x-0 mx-auto flex w-[calc(100%-2rem)] max-w-lg items-stretch gap-1 rounded-[24px] p-1.5 md:max-w-xl md:gap-1.5 md:p-2 ${
+      className={`scope-mobile material-dock dock-bottom fixed inset-x-0 mx-auto flex w-[calc(100%-2rem)] max-w-lg items-stretch gap-1 rounded-[24px] p-1.5 md:max-w-xl md:gap-1.5 md:p-2 ${
         browseOpen ? "z-[45]" : "z-40"
       }`}
     >
@@ -204,7 +204,7 @@ export function BottomNav() {
               />
             )}
             <TabIcon active={isActive && !recentMode}>
-              <Plus size={20} />
+              <Bookmark size={20} />
               <span className="text-[10px] font-medium md:text-[11px]">My List</span>
             </TabIcon>
           </>

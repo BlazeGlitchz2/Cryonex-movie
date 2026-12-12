@@ -11,14 +11,6 @@ import {
 import type { MediaItem } from "../../types/media";
 import { DwellSlot, MediaCard } from "./MediaCard";
 
-export const standardQueryOptions = {
-  staleTime: 5 * 60_000,
-  refetchOnWindowFocus: false,
-} as const;
-
-export const queryErrorMessage = (error: unknown): string | null =>
-  error instanceof Error ? error.message : null;
-
 const STAGGER_STEP = 0.032;
 const STAGGER_CAP = 6;
 const LAUNCH_WINDOW_MS = 1200;
@@ -31,17 +23,19 @@ interface MediaRowProps {
   hideWhenEmpty?: boolean;
   entranceDelay?: number;
   actionTo?: string;
+  ranked?: boolean;
+  onRetry?: () => void;
 }
 
 function RowHeader({ title, actionTo }: { title: string; actionTo?: string }) {
   const inner = (
     <>
       <span>{title}</span>
-      <ChevronRight
+      {actionTo && <ChevronRight
         size={16}
         aria-hidden="true"
         className="text-ink-dim transition-transform duration-250 ease-in-out group-hover/hdr:translate-x-0.5 group-hover/hdr:text-ink"
-      />
+      />}
     </>
   );
 
@@ -73,6 +67,8 @@ export function MediaRow({
   hideWhenEmpty = true,
   entranceDelay = 0,
   actionTo,
+  ranked = false,
+  onRetry,
 }: MediaRowProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [canLeft, setCanLeft] = useState(false);
@@ -109,10 +105,13 @@ export function MediaRow({
       }
     };
     update();
+    const observer = new ResizeObserver(scheduleUpdate);
+    observer.observe(el);
     el.addEventListener("scroll", scheduleUpdate, { passive: true });
     window.addEventListener("resize", scheduleUpdate);
     return () => {
       if (raf !== 0) cancelAnimationFrame(raf);
+      observer.disconnect();
       el.removeEventListener("scroll", scheduleUpdate);
       window.removeEventListener("resize", scheduleUpdate);
     };
@@ -121,24 +120,14 @@ export function MediaRow({
   const scrollToCard = (direction: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
-    const cards = Array.from(el.children).filter(
-      (child): child is HTMLElement => child instanceof HTMLElement,
-    );
-    const target =
-      direction === 1
-        ? cards.find(
-            (card) => card.offsetLeft > el.scrollLeft + el.clientWidth * 0.5,
-          )
-        : cards
-            .filter(
-              (card) =>
-                card.offsetLeft < el.scrollLeft - el.clientWidth * 0.5,
-            )
-            .pop();
-    target?.scrollIntoView({
-      behavior: "smooth",
-      inline: "start",
-      block: "nearest",
+    const first = el.children[0] as HTMLElement | undefined;
+    const second = el.children[1] as HTMLElement | undefined;
+    if (!first || !second) return;
+    const stride = second.offsetLeft - first.offsetLeft;
+    const perPage = Math.max(1, Math.floor(el.clientWidth / stride));
+    el.scrollBy({
+      left: direction * perPage * stride,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   };
 
@@ -147,8 +136,10 @@ export function MediaRow({
       <section>
         <RowHeader title={title} actionTo={actionTo} />
         <p className="mt-3 text-sm text-ink-dim">
-          Could not load {title.toLowerCase()}. {error} Check your connection
-          and reload the page.
+          {error}{" "}
+          {onRetry ? (
+            <button type="button" onClick={onRetry} className="font-semibold text-ink underline underline-offset-2">Try again</button>
+          ) : "Check your connection and reload the page."}
         </p>
       </section>
     );
@@ -203,7 +194,7 @@ export function MediaRow({
                   duration: 0.32,
                   ease: EXPO_OUT,
                 }}
-                className="snap-start"
+                className="snap-start shrink-0"
               >
                 <motion.div
                   animate={{
@@ -218,6 +209,8 @@ export function MediaRow({
                 >
                   <MediaCard
                     item={item}
+                    caption
+                    rank={ranked ? index + 1 : undefined}
                     className="w-[140px] shrink-0 sm:w-[152px] md:w-[164px] lg:w-40"
                   />
                 </motion.div>

@@ -1,3 +1,4 @@
+import { buildWatchPath, standardQueryOptions } from "../shared/catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -29,8 +30,7 @@ import {
   RESUME_MIN_SECONDS,
 } from "../../services/watchProgress";
 import { useAppStore } from "../../store/useAppStore";
-import { buildWatchPath } from "../shared/MediaCard";
-import { standardQueryOptions } from "../shared/MediaRow";
+
 import TmdbImage from "../shared/TmdbImage";
 
 // dock transport grows to 44px targets on coarse pointers

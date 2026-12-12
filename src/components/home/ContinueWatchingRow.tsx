@@ -1,3 +1,4 @@
+import { buildWatchPath } from "../shared/catalogueUtils";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Play, RotateCcw, X } from "lucide-react";
@@ -12,7 +13,7 @@ import {
 } from "../../services/watchProgress";
 import { useAppStore } from "../../store/useAppStore";
 import { useToastStore } from "../../store/useToastStore";
-import { buildWatchPath } from "../shared/MediaCard";
+
 import TmdbImage from "../shared/TmdbImage";
 
 const STAGGER_STEP = 0.032;
@@ -158,7 +159,7 @@ export function ContinueWatchingRow() {
                       ),
                     )
                   }
-                  aria-label={`Continue ${entry.title}. ${resumeLine}`}
+                  aria-label={`Continue ${entry.title}. ${label}. ${resumeLine}`}
                   className="material-card hairline-hover block w-full overflow-hidden rounded-hero text-left"
                 >
                   <div className="relative aspect-video w-full bg-surface-2">

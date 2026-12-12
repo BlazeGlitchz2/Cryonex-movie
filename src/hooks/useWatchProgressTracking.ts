@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useAppStore } from "../store/useAppStore";
-import type { EpisodeProgressEntry } from "../types/media";
+import { useProfileStore } from "../store/useProfileStore";
 import type { MediaType } from "../types/media";
 import {
   clampPosition,
   episodeProgressKey,
   isFinishedPosition,
+  MAX_PLAYBACK_SECONDS,
+  RESUME_MIN_SECONDS,
 } from "../services/watchProgress";
+import type { PlaybackEvent } from "../services/watchProgress";
 
 export interface WatchProgressInput {
   mediaType: MediaType;
@@ -20,284 +23,215 @@ export interface WatchProgressInput {
   durationHintSeconds: number | null;
 }
 
-interface SessionMeta {
-  key: string;
-  id: number;
-  mediaType: MediaType;
-  season: number | null;
-  episode: number | null;
-  title: string;
-  posterPath: string | null;
-  backdropPath: string | null;
-  providerId: string;
-  durationHintSeconds: number | null;
-}
-
-interface Session {
-  meta: SessionMeta;
-  baseSeconds: number;
-  startedAtMs: number;
-  lastSavedSeconds: number;
-  lastSavedFinished: boolean;
-}
-
-interface AppliedResume {
-  sessionKey: string;
-  seconds: number;
-  finished: boolean;
-  providerId: string | null;
-  nonce: number;
+interface Snapshot {
+  status: "waiting" | "tracking" | "manual" | "finished" | "error";
+  savedSeconds: number;
+  lastSavedAt: number | null;
 }
 
 const SAVE_INTERVAL_MS = 5000;
-const SAVE_MIN_DELTA_SECONDS = 5;
 
-function seedProgress(
-  mediaType: MediaType,
-  id: number,
-  season: number | null,
-  episode: number | null,
-): EpisodeProgressEntry | null {
-  const state = useAppStore.getState();
+function validDuration(seconds?: number | null): number | null {
+  return seconds && seconds > 0 && seconds <= MAX_PLAYBACK_SECONDS ? seconds : null;
+}
+
+// A provider change carries this episode's last position, but never its listeners.
+export function createWatchSession(input: WatchProgressInput, profileId: string | null) {
+  const { mediaType, id, season, episode, providerId } = input;
   const key = episodeProgressKey(mediaType, id, season, episode);
-  const saved = state.episodeProgress[key];
-  if (saved) {
-    return saved;
-  }
-  const entry = state.continueWatching.find(
-    (item) =>
-      item.id === id &&
-      item.mediaType === mediaType &&
-      item.season === season &&
-      item.episode === episode,
+  const store = useAppStore.getState();
+  let ownedEntry = store.episodeProgress[key];
+  const saved = ownedEntry ?? store.continueWatching.find(
+    (item) => item.id === id && item.mediaType === mediaType &&
+      (mediaType === "movie" || ((item.season ?? 1) === season && (item.episode ?? 1) === episode)),
   );
-  if (!entry) {
-    return null;
+  let duration = validDuration(saved?.durationSeconds);
+  let position = Math.floor(clampPosition(saved?.positionSeconds ?? 0, duration));
+  const wasFinished = saved?.finished ?? isFinishedPosition(position, duration);
+  const resumeSeconds = wasFinished || position < RESUME_MIN_SECONDS ? 0 : position;
+  let guard = resumeSeconds;
+  let finished = wasFinished;
+  let dirty = false;
+  let manual = false;
+  let locked = false;
+  let meta = input;
+  let notify: (() => void) | null = null;
+  let snapshot: Snapshot = {
+    status: wasFinished ? "finished" : "waiting",
+    savedSeconds: position,
+    lastSavedAt: null,
+  };
+
+  function current() {
+    return notify && !locked && profileId && providerId &&
+      useProfileStore.getState().activeProfileId === profileId &&
+      useAppStore.getState().episodeProgress[key] === ownedEntry;
   }
+
+  function failed() {
+    if (snapshot.status !== "error") {
+      snapshot = { ...snapshot, status: "error" };
+      notify?.();
+    }
+    return false;
+  }
+
+  function flush(force = false): boolean {
+    if (!dirty || !current() || !profileId) return false;
+    const title = meta.title || saved?.title;
+    if (!title) return false;
+    const now = Date.now();
+    if (!force && snapshot.lastSavedAt !== null && now - snapshot.lastSavedAt < SAVE_INTERVAL_MS) {
+      return false;
+    }
+    try {
+      useAppStore.getState().recordProgress({
+        profileId, id, mediaType, season, episode, providerId, title,
+        posterPath: meta.posterPath,
+        backdropPath: meta.backdropPath,
+        positionSeconds: position,
+        durationSeconds: duration ?? validDuration(meta.durationHintSeconds),
+        finished,
+      });
+    } catch {
+      // Zustand updates memory before localStorage; allow a retry after a quota error.
+      ownedEntry = useAppStore.getState().episodeProgress[key];
+      return failed();
+    }
+    ownedEntry = useAppStore.getState().episodeProgress[key];
+    dirty = false;
+    snapshot = {
+      status: finished ? "finished" : manual ? "manual" : "tracking",
+      savedSeconds: position,
+      lastSavedAt: now,
+    };
+    notify?.();
+    return true;
+  }
+
+  function reportPosition(
+    seconds: number,
+    reportedDuration: number | null,
+    event: PlaybackEvent = "timeupdate",
+  ): boolean {
+    if (!current() || document.visibilityState === "hidden" || manual ||
+        !Number.isFinite(seconds) || seconds < 1 || seconds > MAX_PLAYBACK_SECONDS) return false;
+    // An embed may play from zero before (or instead of) accepting the seek.
+    if (seconds < guard - 2) return false;
+    guard = 0;
+    const nextDuration = validDuration(reportedDuration) ?? duration;
+    const next = Math.floor(seconds);
+    const nextFinished = event === "ended" ||
+      isFinishedPosition(next, nextDuration ?? validDuration(meta.durationHintSeconds));
+    if (finished && (nextFinished || snapshot.lastSavedAt !== null || next < RESUME_MIN_SECONDS)) {
+      return true;
+    }
+    dirty ||= next !== position || duration !== nextDuration || nextFinished !== finished ||
+      snapshot.lastSavedAt === null;
+    duration = nextDuration;
+    position = next;
+    const changed = finished !== nextFinished;
+    finished = nextFinished;
+    flush(changed || event !== "timeupdate");
+    return true;
+  }
+
+  function saveBookmark(seconds: number): boolean {
+    const limit = duration ?? validDuration(meta.durationHintSeconds) ?? MAX_PLAYBACK_SECONDS;
+    if (!current() || !Number.isFinite(seconds) || seconds < RESUME_MIN_SECONDS ||
+        seconds > limit || !(meta.title || saved?.title)) return false;
+    position = Math.floor(seconds);
+    manual = dirty = true;
+    // An explicit bookmark during the credits is still a request to return there.
+    finished = position === limit;
+    return flush(true);
+  }
+
+  function clear(): boolean {
+    if (!current()) return false;
+    try {
+      useAppStore.getState().clearEpisodeProgress(id, mediaType, season, episode);
+    } catch {
+      ownedEntry = useAppStore.getState().episodeProgress[key];
+      return failed();
+    }
+    locked = true;
+    return true;
+  }
+
+  function subscribe(listener: () => void) {
+    notify = listener;
+    const save = () => flush(true);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") save();
+    };
+    const timer = window.setInterval(() => flush(), SAVE_INTERVAL_MS);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", save);
+    window.addEventListener("beforeunload", save);
+    return () => {
+      save();
+      notify = null;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", save);
+      window.removeEventListener("beforeunload", save);
+    };
+  }
+
   return {
-    id: entry.id,
-    mediaType: entry.mediaType,
-    title: entry.title,
-    season: entry.season,
-    episode: entry.episode,
-    positionSeconds: entry.positionSeconds ?? 0,
-    durationSeconds: entry.durationSeconds ?? null,
-    providerId: entry.providerId ?? null,
-    finished: entry.finished ?? false,
-    lastWatchedAt: entry.lastWatchedAt,
+    resumeSeconds,
+    providerId: saved?.providerId ?? null,
+    subscribe,
+    getSnapshot: () => snapshot,
+    getCurrentPosition: () => finished ? 0 : position,
+    updateMetadata: (next: WatchProgressInput) => {
+      meta = next;
+      if (dirty && !snapshot.lastSavedAt) flush();
+    },
+    flush,
+    clear,
+    reportPosition,
+    saveBookmark,
   };
 }
 
-// Tracks one viewing session per episode and server. Position advances with
-// the session clock and resets to the embed's own reported time whenever a
-// report arrives, so servers that post progress stay exact and the rest
-// stay a close estimate. Switching server or episode flushes the old
-// session first, then seeds the new one from the saved position, which is
-// what carries resume time across servers.
 export function useWatchProgressTracking(input: WatchProgressInput) {
+  const profileId = useProfileStore((state) => state.activeProfileId);
+  const [restartNonce, setRestartNonce] = useState(0);
   const { mediaType, id, season, episode, providerId } = input;
   const key = episodeProgressKey(mediaType, id, season, episode);
-  const sessionKey = `${key}::${providerId ?? "none"}`;
-
-  const clearEpisodeProgress = useAppStore(
-    (state) => state.clearEpisodeProgress,
-  );
-
-  const [applied, setApplied] = useState<AppliedResume>(() => {
-    const saved = seedProgress(mediaType, id, season, episode);
-    return {
-      sessionKey,
-      seconds: saved && !saved.finished ? (saved.positionSeconds ?? 0) : 0,
-      finished: saved?.finished ?? false,
-      providerId: saved?.providerId ?? null,
-      nonce: 0,
-    };
-  });
-  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
-  const [restartNonce, setRestartNonce] = useState(0);
-
-  const sessionRef = useRef<Session | null>(null);
-  const inputRef = useRef(input);
-  inputRef.current = input;
-
-  const computePosition = useCallback((session: Session, now: number) => {
-    const duration =
-      session.meta.durationHintSeconds ??
-      seedProgress(
-        session.meta.mediaType,
-        session.meta.id,
-        session.meta.season,
-        session.meta.episode,
-      )?.durationSeconds ??
-      null;
-    const elapsed = Math.max(0, (now - session.startedAtMs) / 1000);
-    const position = clampPosition(session.baseSeconds + elapsed, duration);
-    return { position, duration, finished: isFinishedPosition(position, duration) };
-  }, []);
-
-  const flush = useCallback(
-    (force = false) => {
-      const session = sessionRef.current;
-      if (!session) {
-        return;
-      }
-      const { position, duration, finished } = computePosition(session, Date.now());
-      const moved = Math.abs(position - session.lastSavedSeconds) >= SAVE_MIN_DELTA_SECONDS;
-      if (!force && !moved && finished === session.lastSavedFinished) {
-        return;
-      }
-      session.lastSavedSeconds = position;
-      session.lastSavedFinished = finished;
-      useAppStore.getState().recordProgress({
-        id: session.meta.id,
-        mediaType: session.meta.mediaType,
-        title: session.meta.title,
-        posterPath: session.meta.posterPath,
-        backdropPath: session.meta.backdropPath,
-        season: session.meta.season,
-        episode: session.meta.episode,
-        positionSeconds: Math.floor(position),
-        durationSeconds: duration,
-        providerId: session.meta.providerId,
-        finished,
-      });
-      setLastSavedAt(Date.now());
-    },
-    [computePosition],
-  );
-
-  const getCurrentPosition = useCallback(() => {
-    const session = sessionRef.current;
-    if (!session) {
-      return applied.seconds;
-    }
-    return computePosition(session, Date.now()).position;
-  }, [applied.seconds, computePosition]);
-
-  // Keep the live duration hint (episode runtime, then reported duration)
-  // flowing into the active session without resetting its clock.
-  useEffect(() => {
-    const session = sessionRef.current;
-    if (session && session.meta.key === key && input.durationHintSeconds) {
-      session.meta.durationHintSeconds = input.durationHintSeconds;
-    }
-  }, [key, input.durationHintSeconds]);
-
-  useEffect(() => {
-    if (!input.title || !providerId) {
-      return;
-    }
-    const saved = seedProgress(mediaType, id, season, episode);
-    const baseSeconds =
-      saved && !saved.finished ? clampPosition(saved.positionSeconds ?? 0, saved.durationSeconds) : 0;
-    const meta: SessionMeta = {
-      key,
-      id,
-      mediaType,
-      season,
-      episode,
-      title: input.title,
-      posterPath: input.posterPath,
-      backdropPath: input.backdropPath,
-      providerId,
-      durationHintSeconds: input.durationHintSeconds,
-    };
-    sessionRef.current = {
-      meta,
-      baseSeconds,
-      startedAtMs: Date.now(),
-      lastSavedSeconds: baseSeconds,
-      lastSavedFinished: saved?.finished ?? false,
-    };
-    setApplied({
-      sessionKey,
-      seconds: baseSeconds,
-      finished: saved?.finished ?? false,
-      providerId: saved?.providerId ?? null,
-      nonce: 0,
-    });
-    flush(true);
-    return () => {
-      flush(true);
-      sessionRef.current = null;
-    };
-    // input.title gates the session: tracking starts once details land.
-    // A later title change for the same episode only refreshes meta above.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionKey, input.title]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => flush(), SAVE_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [flush]);
-
-  useEffect(() => {
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        flush(true);
-      }
-    };
-    const onPageHide = () => flush(true);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", onPageHide);
-    window.addEventListener("beforeunload", onPageHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", onPageHide);
-      window.removeEventListener("beforeunload", onPageHide);
-    };
-  }, [flush]);
-
-  const reportPosition = useCallback(
-    (positionSeconds: number, durationSeconds: number | null) => {
-      const session = sessionRef.current;
-      if (!session) {
-        return;
-      }
-      const duration = durationSeconds ?? session.meta.durationHintSeconds;
-      session.baseSeconds = clampPosition(positionSeconds, duration);
-      session.startedAtMs = Date.now();
-      if (durationSeconds) {
-        session.meta.durationHintSeconds = durationSeconds;
-      }
-      flush();
-    },
-    [flush],
-  );
-
-  const restartFromBeginning = useCallback(() => {
-    clearEpisodeProgress(id, mediaType, season, episode);
-    const session = sessionRef.current;
-    if (session && session.meta.key === key) {
-      session.baseSeconds = 0;
-      session.startedAtMs = Date.now();
-      session.lastSavedSeconds = 0;
-      session.lastSavedFinished = false;
-    }
-    setApplied((current) => ({
-      sessionKey,
-      seconds: 0,
-      finished: false,
-      providerId: current.providerId,
-      nonce: current.nonce + 1,
-    }));
-    setRestartNonce((nonce) => nonce + 1);
-  }, [clearEpisodeProgress, id, mediaType, season, episode, key, sessionKey]);
-
-  const resumeForSession =
-    applied.sessionKey === sessionKey
-      ? { seconds: applied.seconds, finished: applied.finished, providerId: applied.providerId }
-      : null;
+  const sessionKey = JSON.stringify([profileId, key, providerId, restartNonce]);
+  // Metadata can arrive later. Only a different episode, profile, provider or reload starts a frame.
+  const [frame, setFrame] = useState(() => ({ key: sessionKey, session: createWatchSession(input, profileId) }));
+  let session = frame.session;
+  if (frame.key !== sessionKey) {
+    session = createWatchSession(input, profileId);
+    setFrame({ key: sessionKey, session });
+  }
+  const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  useLayoutEffect(() => session.updateMetadata(input), [session, input]);
 
   return {
+    ...snapshot,
     sessionKey,
-    resumeSeconds: resumeForSession?.seconds ?? 0,
-    resumeInfo: resumeForSession,
+    resumeSeconds: session.resumeSeconds,
+    resumeInfo: {
+      seconds: session.resumeSeconds,
+      finished: snapshot.status === "finished",
+      providerId: session.providerId,
+    },
     restartNonce,
-    restartFromBeginning,
-    reportPosition,
-    flush,
-    getCurrentPosition,
-    lastSavedAt,
+    restartFromBeginning: () => {
+      if (session.clear()) setRestartNonce((n) => n + 1);
+    },
+    reload: () => {
+      session.flush(true);
+      setRestartNonce((n) => n + 1);
+    },
+    reportPosition: session.reportPosition,
+    saveBookmark: session.saveBookmark,
+    flush: session.flush,
+    getCurrentPosition: session.getCurrentPosition,
   };
 }

@@ -1,3 +1,4 @@
+import { standardQueryOptions } from "../shared/catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { AnimatePresence, motion } from "framer-motion";
@@ -18,10 +19,11 @@ import {
   fetchTrendingAll,
   searchMulti,
 } from "../../services/tmdb";
+import { useAppStore } from "../../store/useAppStore";
 import { useSearchHistoryStore } from "../../store/useSearchHistoryStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem } from "../../types/media";
-import { standardQueryOptions } from "../shared/MediaRow";
+
 import TmdbImage from "../shared/TmdbImage";
 
 // AppShell owns the same query; matching it keeps one nav/chrome breakpoint contract
@@ -65,13 +67,12 @@ function PosterThumb({ item }: { item: MediaItem }) {
   }
   return (
     <TmdbImage
-      // tmdb.ts exposes no thumb size; w500 is the smallest allowed.
       path={item.posterPath}
-      size="w500"
+      size="w342"
       alt=""
       width={36}
       height={56}
-      className="h-14 w-9 shrink-0 rounded-ctl border border-hairline object-cover"
+      className="h-[66px] w-11 shrink-0 rounded-lg border border-hairline object-cover"
     />
   );
 }
@@ -83,10 +84,12 @@ function ResultRow({
   item: MediaItem;
   onSelect: (item: MediaItem) => void;
 }) {
+  const saved = useAppStore((s) => s.isInWatchlist(item.id, item.mediaType));
   const typeLabel = item.mediaType === "movie" ? "Movie" : "TV Show";
   const subParts = [
     item.releaseYear !== null ? String(item.releaseYear) : null,
     typeLabel,
+    saved ? "In My List" : null,
   ].filter((part): part is string => part !== null);
 
   return (
@@ -208,6 +211,7 @@ function TrendingSection({
             ? trending.error.message
             : "Check your TMDB connection and try again."}
         </p>
+        <button className="mt-2 min-h-11 text-sm font-semibold text-ink underline" type="button" onClick={() => void trending.refetch()}>Try again</button>
       </div>
     );
   }
@@ -217,14 +221,14 @@ function TrendingSection({
     .slice(0, 6);
 
   if (items.length === 0) {
-    return null;
+    return <p className="p-4 text-sm text-ink-dim">No trending titles in this category. Try searching by name.</p>;
   }
 
   return (
     <Command.Group
       heading={
         <span className="block px-4 pb-1 pt-2 text-xs font-medium text-ink-dim">
-          Popular right now
+          Trending this week
         </span>
       }
     >
@@ -293,19 +297,12 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
     refetchOnWindowFocus: false,
   });
 
-  useEffect(() => {
-    // only queries that returned results earn a place in history
-    if (results && results.length > 0 && trimmed.length > 1) {
-      addRecent(trimmed);
-    }
-  }, [results, trimmed, addRecent]);
-
   const go = useCallback(
     (item: MediaItem) => {
-      // openDetail closes the palette itself and opens the detail modal
+      if (trimmed.length > 1 && raw.trim() === trimmed) addRecent(trimmed);
       openDetail({ id: item.id, mediaType: item.mediaType });
     },
-    [openDetail],
+    [openDetail, raw, trimmed, addRecent],
   );
 
   useEffect(() => {
@@ -394,14 +391,14 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
         <TrendingSection typeFilter={typeFilter} onSelect={go} />
       </div>
     );
-  } else if (trimmed.length < 2) {
+  } else if (raw.trim().length < 2) {
     resultsContent = (
       <div className="flex items-center gap-3 px-4 py-6 text-sm text-ink-dim">
         <Search size={16} aria-hidden="true" />
         Type at least 2 characters to search movies and series
       </div>
     );
-  } else if (isLoading) {
+  } else if (isLoading || raw.trim() !== trimmed) {
     resultsContent = (
       <div className="space-y-1 py-2" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
@@ -479,7 +476,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-md lg:items-start lg:pt-[18vh]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-md lg:items-start lg:pt-[10vh]"
       variants={BACKDROP_FADE}
       initial="initial"
       animate="animate"
@@ -494,8 +491,8 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Command palette"
-        className="material-modal w-full overflow-hidden rounded-t-[24px] pb-[env(safe-area-inset-bottom,0px)] lg:w-[640px] lg:max-w-[calc(100vw-3rem)] lg:rounded-[24px] lg:pb-0"
+        aria-label="Search movies and series"
+        className="scope-search material-modal w-full max-h-[92dvh] overflow-y-auto rounded-t-[24px] pb-[env(safe-area-inset-bottom,0px)] lg:w-[810px] lg:max-w-[calc(100vw-3rem)] lg:rounded-[24px] lg:pb-0"
         variants={dialogVariants(isDesktop)}
         initial="initial"
         animate="animate"
@@ -508,7 +505,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
           label="Search movies and series"
           className="flex flex-col overflow-hidden"
         >
-          <div className="flex items-center gap-3 border-b border-hairline px-4 focus-within:ring-2 focus-within:ring-inset focus-within:ring-white/60">
+          <div className="flex items-center gap-2 border-b border-hairline pl-4 pr-2.5 focus-within:ring-2 focus-within:ring-inset focus-within:ring-white/60">
             <Search size={16} aria-hidden="true" className="shrink-0 text-ink-dim" />
             <label htmlFor="command-search" className="sr-only">
               Search movies and series
@@ -521,7 +518,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
               onValueChange={setRaw}
               placeholder="Search movies and series"
               // iOS zooms any focused input under 16px, so touch keeps 16px text in a 44px field
-              className="w-full bg-transparent py-3.5 text-sm text-ink placeholder:text-ink-dim focus:outline-none max-lg:min-h-11 max-lg:text-base [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base"
+              className="w-full min-w-0 bg-transparent py-4 text-base text-ink placeholder:text-ink-dim focus:outline-none max-lg:min-h-11 max-lg:text-base [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base"
             />
             {raw.length > 0 && (
               <button
@@ -536,6 +533,10 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
                 <X size={14} aria-hidden="true" />
               </button>
             )}
+            <button type="button" onClick={onClose} aria-label="Close search"
+              className="min-h-11 shrink-0 rounded-ctl px-2 text-sm font-semibold text-ink-dim transition-colors hover:text-white">
+              Close
+            </button>
           </div>
 
           <div
@@ -555,7 +556,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
                     setTypeFilter(option.id);
                     inputRef.current?.focus();
                   }}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-[250ms] ease-smooth max-lg:min-h-11 max-lg:px-4 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 ${
+                  className={`rounded-ctl border px-3 py-1 text-xs font-medium transition-colors duration-[250ms] ease-smooth max-lg:min-h-11 max-lg:px-4 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 ${
                     selected
                       ? "border-white/25 bg-white/[0.14] text-ink"
                       : "border-hairline bg-white/[0.03] text-ink-dim hover:border-white/15 hover:bg-white/[0.08] hover:text-ink"

@@ -1,73 +1,74 @@
 # Cryonex Design Direction
 
-Identity: a personal cinema in a dark room, rebuilt as a spatial media
-theater in the visionOS idiom. The window itself is smoked glass over
-the desktop; the artwork is the light source. The signature motif stays
-ambient spill: backdrop art tints the interface glow, so every screen
-feels themed by the movie itself, not by a brand color.
+## Scope: the film owns the window
 
-Reading this as: desktop cinema hub for one viewer, warm charcoal
-smoked-glass style, dial ENERGY 2 / RHYTHM 2 / MOTION 3.
+A cinema, not a desktop dashboard. The Cryonex signature is a cut-open
+ice arc framing a white play mark, with a close-set Sora wordmark. Film
+art changes with each title; the surrounding shell stays quiet.
 
-## Spatial Smoked Glass architecture
+- A home panorama runs under a transparent masthead. The desktop library
+  is still the sidebar, now in a native modal drawer instead of occupying
+  a column at rest. The masthead keeps the five most common destinations,
+  search, Continue Watching, settings and the active profile one click away.
+  Source controls stay in the library, title details and theater.
+- The single document scroller remains `#canvas-scroll`. The masthead
+  darkens as the panorama leaves view. Phone layouts swap the desktop
+  links for the bottom dock; touch theater hides both navigation surfaces.
+- The native window retains under-window vibrancy and the overlay title
+  bar. The web app does not claim native vibrancy. Profiles, window glass,
+  ambient art and other preferences continue to use the existing stores.
+- Entry uses a contact wall of the current weekly posters, not static
+  examples. First-time viewers can create a profile or browse as guest.
+- The home spotlight uses real title artwork with a readable name fallback
+  during loading and when no treatment is available. Keyboard arrows,
+  swipes, frame buttons and previous/next all select the same feature.
+  Rotation pauses on hover, focus and user pause; reduced motion disables it.
+- Popular now changes between movie and TV feeds. The large rank on each
+  wide still is its one-based position in that feed, not the weekly rank
+  or a score. Each shelf has bounded page scrolling and keyboard navigation.
+- Movies and TV offer genre or collection, sort and widescreen/poster
+  layouts in the URL. Pick for me opens one result without starting playback.
+- Details are a cinematic sheet on desktop and a full page on phones.
+  Trailers are opt-in; series lead with saved episodes and the current season.
+  Actor portraits and similar titles remain secondary to the play action.
+- A mini-player dock resumes the newest title or episode. Dismissing it
+  does not erase saved times. It is hidden on watch routes.
+- The profile gate hides underlying media; no other profile's content
+  loads behind it. A source that ignores seek requests cannot be forced
+  to resume. Keep the saved time and manual action available.
 
-- Native window: transparent + `underWindowBackground` vibrancy, Overlay
-  title bar. macOS owns the window corner radius. Window glass is ON by
-  default (owner-requested; this is the design, not an option bolted on).
-  `useAppearanceStore.windowGlass` (persist v2) keeps the off switch.
-- Shell: fixed left sidebar (230px, `.material-sidebar`) with brand,
-  search pill, Browse and Library nav groups, sources entry, and the
-  window glass status line (Tauri only; web never claims native vibrancy).
-  Right column: TopBar (route section header + active server quick-switch,
-  syncs the browser tab title per section) above the scrollable canvas
-  (`#canvas-scroll`). Routes live in `src/App.tsx`, layout in
-  `src/components/shell/`.
-- Launch: an inline boot splash (wordmark + shimmer bar) shows before
-  React mounts; the shell then settles in once, sidebar from the left,
-  TopBar from above, canvas a beat behind (stage tier).
-- Route changes: the old page exits (250-350ms), the canvas resets to
-  the top in the blank moment (`AnimatePresence onExitComplete`), the
-  new page enters (650ms). No mid-exit scroll snap.
-- Web build: `index.html` carries the real title, description,
-  theme-color and color-scheme; `data-window-glass` is set only inside
-  Tauri, so plain web stays solid warm charcoal and hides the window
-  glass status line.
-- Home: asymmetric bento spotlight hero (radius-hero 20px), then rows.
-- Floating bottom mini-player dock (`.material-dock`, radius-hero):
-  thumbnail, title, `S{n} E{m}` or Movie, provider name, resume play,
-  dismiss; episode steps, cycle-server and theater controls collapse at
-  rest and expand on hover or keyboard focus (open always on touch);
-  hover lifts the dock 4px and brightens the rim.
-- Modals: `.material-modal`, solid-leaning, radius-hero.
+## Ratings and playback
 
-## R-17 honesty decisions (override the pasted master spec)
-
-1. The fabricated "98% Match" metric never ships. The real TMDB score
-   renders, in emerald.
-2. The mini-player dock shows no progress bar and no timestamp.
-   Cross-origin embeds cannot report playback time, so the dock carries
-   resume controls only.
-3. Videasy is dead (DNS). The server engine keeps the sixteen verified
-   providers (ten primary plus six backups); nothing links to a dead
-   host.
+1. Ratings come from TMDB. The trending feed is weekly, not daily.
+2. Display saved positions only, never elapsed page time. A player may
+   report position by same-origin media events or a message from the
+   current frame and origin. For silent players, "Save time" accepts
+   mm:ss or h:mm:ss and preserves that manual bookmark for the session.
+3. Resume requests use a start parameter plus a bounded seek attempt.
+   Providers may ignore them. Keep the saved time available for manual
+   seeking. Restart clears only the selected episode. No profile or
+   progress data is sent to another viewer's store.
+4. Verify with `node --test tests/watch-progress.mjs`, `npm run lint`
+   and `npm run build`. Browser QA must use an isolated profile and a
+   controlled local player, never the owner's watch history.
 
 ## Tokens
 
 See `src/index.css` `@theme`.
 
-- Canvas `#121312`, warm charcoal. Surfaces `#161614` and `#1A1A17`.
+- Canvas `#080a10`, midnight. Surfaces `#11151e` and `#1b202a`.
   Reason: elevation in a dark theater reads as lightness, not shadow;
   hairline rims `rgba(255,255,255,0.08)` replace borders-as-decoration,
   stronger rim `rgba(255,255,255,0.12)` for dock and modal edges.
 - Ink `#F5F5F7`, ink-dim `rgba(255,255,255,0.65)`. ink-dim composites to
   about `#ACACAC` on canvas, roughly 6.4:1, passes WCAG AA.
-- Accent: near-white `#e5e7eb`. Primary buttons stay white with dark
+- Accent: near-white `#f4f7fb`; ice `#a3eafa` for orientation. Primary buttons stay white with dark
   text (Netflix grammar below). No brand red, no blue-purple.
 - Emerald `#46D369`: the single attention color. Purpose: ratings and
   real live-status markers only (window glass dot, active server dot,
   selected server check). Never buttons, never decoration.
-- Radii: `--radius-hero` 20px (hero, bento, dock, dropdowns), 
-  `--radius-card` 16px, `--radius-ctl` 12px, pills full round.
+- Radii: `--radius-hero` 16px, `--radius-card` 10px and `--radius-ctl` 9px.
+  The primary panorama has no outer radius or border.
 - Materials (class contract, see `index.css`): `.material-shell`,
   `.material-sidebar`, `.material-card`, `.material-dock`,
   `.material-modal`. `.glass-surface` is an alias of `.material-card`
@@ -86,7 +87,7 @@ See `src/index.css` `@theme`.
 - Window glass mode: `html[data-window-glass="true"]` turns the tokens
   translucent in one shot (canvas alpha 0.6) so the native macOS
   under-window blur reads through the whole app. Off or plain web: solid
-  warm charcoal. App.tsx sets the attribute only inside Tauri, because
+  midnight. App.tsx sets the attribute only inside Tauri, because
   web has no native blur behind the window.
 
 ## Typography
@@ -111,9 +112,8 @@ Creative but choreographed, every piece has a purpose:
 - Watch transition: hero or card play click flows into the theater view
   with a fade and scale, ambient tint carried over. Purpose: continuity
   of place.
-- TopBar section label crossfades on route change (250ms in, 150ms
-  out); dropdown menus scale in from their trigger (350ms in, 200ms
-  out, origin top right).
+- Masthead section underline marks the active route; dropdown menus
+  scale in from their trigger (origin top right).
 - Skeleton shimmer everywhere data loads (`shimmer` class exists), never
   bare spinners.
 - Modals: spring scale with fade, exits faster than entrances.
@@ -132,29 +132,15 @@ Plain, short, human. Buttons say what they do: "Play now", "Trailer",
 "My List". Empty states say why they are empty and what fills them.
 No em dash, ever.
 
-## Button grammar (Netflix-researched, adopted)
+## Button grammar
 
-Netflix facts from research: Play is the dominant white button (16px/700,
-radius 4px, padding 8px 24px, leading play glyph, hover dims the fill to
-about 75% opacity, never a shadow); the secondary "More Info" button is
-grey at 70% that lightens on hover; circular icon buttons are 40 to 44px,
-rgba(42,42,42,0.6) fill, 2px white/50 border that brightens on hover;
-elevation on dark canvases comes from fill contrast, not shadows.
-
-Cryonex adoption (primary stays white, accent color is never a button):
-
-- Primary "Play now": h-11 px-7, rounded-lg, bg-accent text-canvas,
-  font-bold, leading Play icon 20px. Hover: fill shifts toward white/80
-  (250ms ease-in-out, no scale, no shadow). Press: scale 0.96.
-- Secondary "Trailer": same height and radius, bg-white/10 text-ink
-  font-bold, leading Clapperboard icon. Hover: bg-white/20.
-- Circle icon buttons (watchlist, dock transport, hover-card actions):
-  size-10 rounded-full bg-white/5 border-2 border-white/50,
-  hover:border-white, icon 20px, press 0.94. Dock uses size-9 for
-  cycle-server and dismiss to keep the 64px dock height honest.
-- Chips and server pills keep the pill idiom; they are metadata, not
-  buttons, and stay outside this grammar.
-- No shadows, no glow, no gradients, on any button. Focus ring global.
+- Primary Play is white, with a dark icon. Secondary actions use a neutral
+  translucent surface. Circular action icons have a visible rim.
+- Large buttons in the spotlight are 50px high on desktop, 46px on phones.
+  Keep fast actions accessible on touch, focus and hover, with accessible
+  names describing the target title.
+- Faint shadows are for legibility over art only. No glows on buttons,
+  cards or badges.
 
 ## Motion, v2: slower cinematic (Netflix-researched)
 

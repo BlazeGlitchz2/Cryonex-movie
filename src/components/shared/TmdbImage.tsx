@@ -155,6 +155,7 @@ function TmdbImageInner({
   return (
     <img
       ref={handleImgRef}
+      data-loaded={loaded}
       src={resolved}
       alt={alt}
       width={width}

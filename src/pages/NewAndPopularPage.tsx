@@ -1,13 +1,10 @@
+import { queryErrorMessage, standardQueryOptions } from "../components/shared/catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { MediaCard } from "../components/shared/MediaCard";
-import {
-  queryErrorMessage,
-  standardQueryOptions,
-} from "../components/shared/MediaRow";
+
 import { fetchTrendingAll, fetchUpcomingMovies } from "../services/tmdb";
 import { EXPO_OUT, SPRING_SNAPPY } from "../services/motion";
 import type { MediaItem } from "../types/media";
@@ -16,7 +13,7 @@ const STAGGER_STEP = 0.032;
 const STAGGER_CAP = 6;
 
 const POSTER_GRID =
-  "mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6";
+  "catalogue-grid mt-4";
 
 type FeedTab = "all" | "trending" | "upcoming";
 
@@ -105,7 +102,6 @@ function SectionHeader({ title, count }: { title: string; count?: number }) {
     <div className="flex items-baseline justify-between gap-3">
       <h2 className="flex items-center gap-1 font-display text-lg font-semibold text-ink">
         {title}
-        <ChevronRight size={16} aria-hidden="true" className="text-ink-dim" />
       </h2>
       {count !== undefined && (
         <span className="text-xs text-ink-dim">
@@ -162,6 +158,7 @@ function PosterGrid({
     <div className={POSTER_GRID}>
       {items.map((item, i) => (
         <motion.div
+          className="min-w-0"
           key={`${item.mediaType}-${item.id}`}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -171,7 +168,7 @@ function PosterGrid({
             ease: EXPO_OUT,
           }}
         >
-          <MediaCard item={item} className="w-full" />
+          <MediaCard item={item} caption className="w-full" />
         </motion.div>
       ))}
     </div>
@@ -192,9 +189,9 @@ export function NewAndPopularPage() {
   });
 
   return (
-    <div className="space-y-8 px-4 pb-10 pt-6 sm:px-6 lg:px-8">
+    <div className="space-y-8 scope-catalogue">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 className="font-display text-2xl font-extrabold text-ink">
+        <h1 className="catalogue-title">
           New &amp; Popular
         </h1>
         <TabControl value={tab} onChange={setTab} />
@@ -203,7 +200,7 @@ export function NewAndPopularPage() {
       {(tab === "all" || tab === "trending") && (
         <section>
           <SectionHeader
-            title="Trending Now"
+            title="Trending this week"
             count={trending.data?.length}
           />
           <PosterGrid
