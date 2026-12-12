@@ -7,14 +7,34 @@ import {
 } from "../services/profileStorage";
 import type {
   ContinueWatchingEntry,
+  EpisodeProgressEntry,
   MediaType,
   StreamProvider,
   WatchlistEntry,
 } from "../types/media";
+import {
+  episodeProgressKey,
+  isFinishedPosition,
+} from "../services/watchProgress";
+
+export interface RecordProgressInput {
+  id: number;
+  mediaType: MediaType;
+  title: string;
+  posterPath: string | null;
+  backdropPath: string | null;
+  season: number | null;
+  episode: number | null;
+  positionSeconds: number;
+  durationSeconds?: number | null;
+  providerId?: string | null;
+  finished?: boolean;
+}
 
 interface AppState {
   watchlist: WatchlistEntry[];
   continueWatching: ContinueWatchingEntry[];
+  episodeProgress: Record<string, EpisodeProgressEntry>;
   providers: StreamProvider[];
   activeProviderId: string;
   cinemaDim: boolean;
@@ -22,6 +42,13 @@ interface AppState {
   toggleWatchlist: (entry: Omit<WatchlistEntry, "addedAt">) => void;
   removeFromWatchlist: (id: number, mediaType: MediaType) => void;
   recordWatch: (entry: Omit<ContinueWatchingEntry, "lastWatchedAt">) => void;
+  recordProgress: (entry: RecordProgressInput) => void;
+  clearEpisodeProgress: (
+    id: number,
+    mediaType: MediaType,
+    season: number | null,
+    episode: number | null,
+  ) => void;
   removeFromContinueWatching: (id: number, mediaType: MediaType) => void;
   addProvider: (p: StreamProvider) => void;
   updateProvider: (id: string, patch: Partial<StreamProvider>) => void;
@@ -291,11 +318,57 @@ function resolveActiveProvider(
   return providers.find((p) => p.enabled)?.id ?? "";
 }
 
+const MAX_EPISODE_PROGRESS_ENTRIES = 500;
+
+function pruneEpisodeProgress(
+  progress: Record<string, EpisodeProgressEntry>,
+): Record<string, EpisodeProgressEntry> {
+  const entries = Object.entries(progress);
+  if (entries.length <= MAX_EPISODE_PROGRESS_ENTRIES) {
+    return progress;
+  }
+  return Object.fromEntries(
+    entries
+      .sort((a, b) => b[1].lastWatchedAt - a[1].lastWatchedAt)
+      .slice(0, MAX_EPISODE_PROGRESS_ENTRIES),
+  );
+}
+
+// v8 seed: entries written before per-episode tracking keep their saved
+// position by becoming the progress record for their episode
+function seedEpisodeProgress(
+  entries: ContinueWatchingEntry[],
+): Record<string, EpisodeProgressEntry> {
+  const seeded: Record<string, EpisodeProgressEntry> = {};
+  for (const entry of entries) {
+    const key = episodeProgressKey(
+      entry.mediaType,
+      entry.id,
+      entry.season,
+      entry.episode,
+    );
+    seeded[key] = {
+      id: entry.id,
+      mediaType: entry.mediaType,
+      title: entry.title,
+      season: entry.season,
+      episode: entry.episode,
+      positionSeconds: entry.positionSeconds ?? 0,
+      durationSeconds: entry.durationSeconds ?? null,
+      providerId: entry.providerId ?? null,
+      finished: entry.finished ?? false,
+      lastWatchedAt: entry.lastWatchedAt,
+    };
+  }
+  return seeded;
+}
+
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       watchlist: [],
       continueWatching: [],
+      episodeProgress: {},
       providers: DEFAULT_PROVIDERS,
       activeProviderId: DEFAULT_PROVIDERS[0].id,
       cinemaDim: false,
@@ -326,20 +399,154 @@ export const useAppStore = create<AppState>()(
           ),
         })),
       recordWatch: (entry) =>
-        set((state) => ({
-          continueWatching: [
-            { ...entry, lastWatchedAt: Date.now() },
-            ...state.continueWatching.filter(
-              (c) => !(c.id === entry.id && c.mediaType === entry.mediaType),
-            ),
-          ],
-        })),
+        set((state) => {
+          const existing = state.continueWatching.find(
+            (c) => c.id === entry.id && c.mediaType === entry.mediaType,
+          );
+          const sameEpisode =
+            existing !== undefined &&
+            existing.season === entry.season &&
+            existing.episode === entry.episode;
+          const key = episodeProgressKey(
+            entry.mediaType,
+            entry.id,
+            entry.season,
+            entry.episode,
+          );
+          const saved = state.episodeProgress[key];
+          const carried = sameEpisode ? existing : saved;
+          const merged: ContinueWatchingEntry = {
+            ...entry,
+            positionSeconds:
+              entry.positionSeconds ?? carried?.positionSeconds ?? 0,
+            durationSeconds:
+              entry.durationSeconds ?? carried?.durationSeconds ?? null,
+            providerId: entry.providerId ?? carried?.providerId ?? null,
+            finished:
+              entry.finished ??
+              (sameEpisode ? (existing.finished ?? false) : (saved?.finished ?? false)),
+            lastWatchedAt: Date.now(),
+          };
+          return {
+            continueWatching: [
+              merged,
+              ...state.continueWatching.filter(
+                (c) => !(c.id === entry.id && c.mediaType === entry.mediaType),
+              ),
+            ],
+            episodeProgress: pruneEpisodeProgress({
+              ...state.episodeProgress,
+              [key]: {
+                id: entry.id,
+                mediaType: entry.mediaType,
+                title: entry.title,
+                season: entry.season,
+                episode: entry.episode,
+                positionSeconds: merged.positionSeconds ?? 0,
+                durationSeconds: merged.durationSeconds ?? null,
+                providerId: merged.providerId ?? null,
+                finished: merged.finished ?? false,
+                lastWatchedAt: merged.lastWatchedAt,
+              },
+            }),
+          };
+        }),
+      recordProgress: (entry) =>
+        set((state) => {
+          const key = episodeProgressKey(
+            entry.mediaType,
+            entry.id,
+            entry.season,
+            entry.episode,
+          );
+          const previous = state.episodeProgress[key];
+          const positionSeconds = Math.max(0, entry.positionSeconds);
+          const durationSeconds =
+            entry.durationSeconds ?? previous?.durationSeconds ?? null;
+          const finished =
+            entry.finished ??
+            isFinishedPosition(positionSeconds, durationSeconds);
+          const now = Date.now();
+          const progressEntry: EpisodeProgressEntry = {
+            id: entry.id,
+            mediaType: entry.mediaType,
+            title: entry.title,
+            season: entry.season,
+            episode: entry.episode,
+            positionSeconds,
+            durationSeconds,
+            providerId: entry.providerId ?? previous?.providerId ?? null,
+            finished,
+            lastWatchedAt: now,
+          };
+          const continueEntry: ContinueWatchingEntry = {
+            id: entry.id,
+            mediaType: entry.mediaType,
+            title: entry.title,
+            posterPath: entry.posterPath,
+            backdropPath: entry.backdropPath,
+            season: entry.season,
+            episode: entry.episode,
+            positionSeconds,
+            durationSeconds,
+            providerId: progressEntry.providerId,
+            finished,
+            lastWatchedAt: now,
+          };
+          return {
+            continueWatching: [
+              continueEntry,
+              ...state.continueWatching.filter(
+                (c) => !(c.id === entry.id && c.mediaType === entry.mediaType),
+              ),
+            ],
+            episodeProgress: pruneEpisodeProgress({
+              ...state.episodeProgress,
+              [key]: progressEntry,
+            }),
+          };
+        }),
+      clearEpisodeProgress: (id, mediaType, season, episode) =>
+        set((state) => {
+          const key = episodeProgressKey(mediaType, id, season, episode);
+          const previous = state.episodeProgress[key];
+          const episodeProgress = previous
+            ? {
+                ...state.episodeProgress,
+                [key]: {
+                  ...previous,
+                  positionSeconds: 0,
+                  finished: false,
+                  lastWatchedAt: Date.now(),
+                } satisfies EpisodeProgressEntry,
+              }
+            : state.episodeProgress;
+          const continueWatching = state.continueWatching.map((entry) =>
+            entry.id === id &&
+            entry.mediaType === mediaType &&
+            entry.season === season &&
+            entry.episode === episode
+              ? { ...entry, positionSeconds: 0, finished: false }
+              : entry,
+          );
+          return { episodeProgress, continueWatching };
+        }),
       removeFromContinueWatching: (id, mediaType) =>
-        set((state) => ({
-          continueWatching: state.continueWatching.filter(
-            (c) => !(c.id === id && c.mediaType === mediaType),
-          ),
-        })),
+        set((state) => {
+          const episodeProgress = Object.fromEntries(
+            Object.entries(state.episodeProgress).filter(
+              ([key, progress]) =>
+                !(progress.id === id && progress.mediaType === mediaType) &&
+                key !== episodeProgressKey(mediaType, id, null, null),
+            ),
+          );
+          return {
+            continueWatching: state.continueWatching.filter(
+              (c) => !(c.id === id && c.mediaType === mediaType),
+            ),
+            episodeProgress,
+          };
+        }),
       addProvider: (p) =>
         set((state) => {
           const providers = [...state.providers, p];
@@ -414,11 +621,16 @@ export const useAppStore = create<AppState>()(
         setItem,
         removeItem,
       })),
-      version: 7,
+      version: 8,
       migrate: (persisted) => {
         const state = persisted as Partial<AppState> | undefined;
         if (!state?.providers) {
-          return state as AppState;
+          const entries = state?.continueWatching ?? [];
+          return {
+            ...state,
+            continueWatching: entries,
+            episodeProgress: state?.episodeProgress ?? seedEpisodeProgress(entries),
+          } as AppState;
         }
         // merge in default providers added after the stored state was written,
         // upgrade broken legacy vidjoy templates, and backfill sandboxBypass
@@ -458,15 +670,21 @@ export const useAppStore = create<AppState>()(
             providers.find((p) => p.enabled)?.id ??
             "")
           : (state.activeProviderId ?? "");
+        const entries = state.continueWatching ?? [];
         return {
           ...state,
           providers,
           activeProviderId,
+          continueWatching: entries,
+          // v8: per-episode progress map, seeded from the continue entries
+          episodeProgress:
+            state.episodeProgress ?? seedEpisodeProgress(entries),
         } as AppState;
       },
       partialize: (state) => ({
         watchlist: state.watchlist,
         continueWatching: state.continueWatching,
+        episodeProgress: state.episodeProgress,
         providers: state.providers,
         activeProviderId: state.activeProviderId,
       }),

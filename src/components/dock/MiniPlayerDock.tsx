@@ -22,6 +22,12 @@ import {
 } from "../../services/tmdb";
 import { recordRecentServer } from "../../services/recentServers";
 import { orderByPrimary } from "../../services/serverOrder";
+import {
+  formatPlaybackTime,
+  formatTimeLeft,
+  progressFraction,
+  RESUME_MIN_SECONDS,
+} from "../../services/watchProgress";
 import { useAppStore } from "../../store/useAppStore";
 import { buildWatchPath } from "../shared/MediaCard";
 import { standardQueryOptions } from "../shared/MediaRow";
@@ -145,6 +151,11 @@ export function MiniPlayerDock() {
     recordRecentServer(next.id);
   };
 
+  const dockFraction = progressFraction(
+    entry?.positionSeconds,
+    entry?.durationSeconds,
+  );
+
   // the theater page is the full experience, the dock never floats over it
   const visible =
     entry !== undefined && !dismissed && !pathname.startsWith("/watch");
@@ -180,6 +191,17 @@ export function MiniPlayerDock() {
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent"
           />
+          {dockFraction !== null && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-5 bottom-0 h-[3px] overflow-hidden rounded-full bg-white/15"
+            >
+              <span
+                className="block h-full bg-white"
+                style={{ width: `${Math.round(dockFraction * 100)}%` }}
+              />
+            </span>
+          )}
 
           {entry.backdropPath ? (
             <TmdbImage
@@ -221,7 +243,22 @@ export function MiniPlayerDock() {
                   : "Movie"}
               </span>
               <span className="min-w-0 truncate">
-                {activeProvider ? activeProvider.name : "No server"}
+                {entry.finished
+                  ? "Finished"
+                  : (entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS
+                    ? [
+                        `Resume ${formatPlaybackTime(entry.positionSeconds ?? 0)}`,
+                        formatTimeLeft(
+                          entry.positionSeconds,
+                          entry.durationSeconds,
+                        ),
+                        activeProvider ? activeProvider.name : "No server",
+                      ]
+                        .filter((part): part is string => part !== null)
+                        .join(" · ")
+                    : activeProvider
+                      ? activeProvider.name
+                      : "No server"}
               </span>
               {activeProvider && (
                 // emerald marks the real active server, not decoration
@@ -306,8 +343,8 @@ export function MiniPlayerDock() {
                 ),
               )
             }
-            aria-label={`Resume ${entry.title}`}
-            title={`Resume ${entry.title}`}
+            aria-label={`Resume ${entry.title} at ${formatPlaybackTime(entry.positionSeconds ?? 0)}`}
+            title={`Resume ${entry.title} at ${formatPlaybackTime(entry.positionSeconds ?? 0)}`}
             className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-0 text-canvas transition-colors duration-250 ease-smooth hover:bg-white/80 [@media(any-pointer:coarse)]:rounded-lg [@media(any-pointer:coarse)]:px-4"
           >
             <Play size={20} aria-hidden="true" className="fill-current" />

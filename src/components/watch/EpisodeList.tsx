@@ -1,8 +1,16 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Play, SkipForward } from "lucide-react";
+import { Check, Play, SkipForward } from "lucide-react";
 import { EXPO_IN, EXPO_OUT } from "../../services/motion";
+import {
+  episodeProgressKey,
+  formatPlaybackTime,
+  formatTimeLeft,
+  progressFraction,
+  RESUME_MIN_SECONDS,
+} from "../../services/watchProgress";
+import { useAppStore } from "../../store/useAppStore";
 import { fetchSeasonEpisodes } from "../../services/tmdb";
 import type { Season } from "../../types/media";
 import TmdbImage from "../shared/TmdbImage";
@@ -42,6 +50,7 @@ export default function EpisodeList({
   activeEpisode,
   onNavigate,
 }: EpisodeListProps) {
+  const episodeProgress = useAppStore((state) => state.episodeProgress);
   const [selectedSeason, setSelectedSeason] = useState(activeSeason);
   const seasonBarRef = useRef<HTMLDivElement>(null);
   const selectedSeasonRef = useRef<HTMLButtonElement>(null);
@@ -237,6 +246,28 @@ export default function EpisodeList({
                 episode.runtime ? `${episode.runtime} min` : null,
                 airDate,
               ].filter((part): part is string => part !== null);
+              const savedProgress =
+                episodeProgress[
+                  episodeProgressKey(
+                    "tv",
+                    tvId,
+                    selectedSeason,
+                    episode.episodeNumber,
+                  )
+                ];
+              const savedDuration =
+                savedProgress?.durationSeconds ??
+                (episode.runtime ? episode.runtime * 60 : null);
+              const savedFraction = progressFraction(
+                savedProgress?.positionSeconds,
+                savedDuration,
+              );
+              const savedTimeLeft = formatTimeLeft(
+                savedProgress?.positionSeconds,
+                savedDuration,
+              );
+              const hasSavedPosition =
+                (savedProgress?.positionSeconds ?? 0) >= RESUME_MIN_SECONDS;
               return (
                 <button
                   key={episode.id}
@@ -275,6 +306,24 @@ export default function EpisodeList({
                         </span>
                       </span>
                     )}
+                    {!isCurrent && savedProgress?.finished && (
+                      <span className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-emerald text-canvas">
+                        <Check size={13} aria-hidden="true" />
+                      </span>
+                    )}
+                    {savedFraction !== null && !savedProgress?.finished && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-1 bg-black/60"
+                      >
+                        <span
+                          className="block h-full bg-white"
+                          style={{
+                            width: `${Math.round(savedFraction * 100)}%`,
+                          }}
+                        />
+                      </span>
+                    )}
                   </div>
 
                   <div className="min-w-0 flex-1 py-0.5">
@@ -297,6 +346,18 @@ export default function EpisodeList({
                         Up next
                       </span>
                     )}
+                    {savedProgress?.finished ? (
+                      <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-emerald/40 px-2 py-0.5 text-[11px] font-semibold text-emerald">
+                        <Check size={11} aria-hidden="true" />
+                        Finished
+                      </span>
+                    ) : hasSavedPosition ? (
+                      <p className="mt-1 text-[11px] font-medium text-ink-dim">
+                        Resume at{" "}
+                        {formatPlaybackTime(savedProgress?.positionSeconds)}
+                        {savedTimeLeft ? ` · ${savedTimeLeft}` : ""}
+                      </p>
+                    ) : null}
                     {episode.overview && (
                       <p className="mt-1 line-clamp-2 max-w-[72ch] text-xs leading-relaxed text-ink-dim sm:text-[13px]">
                         {episode.overview}

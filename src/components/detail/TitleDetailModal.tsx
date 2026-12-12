@@ -35,6 +35,13 @@ import {
   fetchSeasonEpisodes,
   tmdbImageUrl,
 } from "../../services/tmdb";
+import {
+  episodeProgressKey,
+  formatPlaybackTime,
+  formatTimeLeft,
+  progressFraction,
+  RESUME_MIN_SECONDS,
+} from "../../services/watchProgress";
 import { useAppStore } from "../../store/useAppStore";
 import { useUIStore } from "../../store/useUIStore";
 import type {
@@ -125,19 +132,36 @@ function useAmbientColor(imageUrl: string | null): string | null {
 function EpisodeRow({
   episode,
   onPlay,
+  savedPositionSeconds,
+  savedDurationSeconds,
+  savedFinished,
 }: {
   episode: Episode;
   onPlay: (episodeNumber: number) => void;
+  savedPositionSeconds?: number;
+  savedDurationSeconds?: number | null;
+  savedFinished?: boolean;
 }) {
   const metaParts = [
     episode.runtime !== null ? `${episode.runtime} min` : null,
     episode.airDate ? episode.airDate.slice(0, 4) : null,
   ].filter((part): part is string => part !== null);
+  const durationSeconds =
+    savedDurationSeconds ?? (episode.runtime ? episode.runtime * 60 : null);
+  const fraction = progressFraction(savedPositionSeconds, durationSeconds);
+  const timeLeft = formatTimeLeft(savedPositionSeconds, durationSeconds);
+  const hasSavedPosition = (savedPositionSeconds ?? 0) >= RESUME_MIN_SECONDS;
   return (
     <motion.button
       type="button"
       onClick={() => onPlay(episode.episodeNumber)}
-      aria-label={`Play ${episode.name || `episode ${episode.episodeNumber}`}`}
+      aria-label={
+        savedFinished
+          ? `Play again ${episode.name || `episode ${episode.episodeNumber}`}, finished`
+          : hasSavedPosition
+            ? `Resume ${episode.name || `episode ${episode.episodeNumber}`} at ${formatPlaybackTime(savedPositionSeconds)}`
+            : `Play ${episode.name || `episode ${episode.episodeNumber}`}`
+      }
       whileHover={{ y: -3, transition: SPRING_CARD }}
       className="material-card group flex w-full gap-3 rounded-card p-2.5 text-left transition-colors duration-250 ease-in-out hover:border-white/15"
     >
@@ -161,6 +185,22 @@ function EpisodeRow({
             <Play size={16} className="fill-current" />
           </span>
         </div>
+        {savedFinished && (
+          <span className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-emerald text-canvas">
+            <Check size={13} aria-hidden="true" />
+          </span>
+        )}
+        {fraction !== null && !savedFinished && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-1 bg-black/60"
+          >
+            <span
+              className="block h-full bg-white"
+              style={{ width: `${Math.round(fraction * 100)}%` }}
+            />
+          </span>
+        )}
       </div>
       <div className="min-w-0 flex-1 py-0.5">
         <div className="flex items-baseline gap-2">
@@ -174,6 +214,17 @@ function EpisodeRow({
         {metaParts.length > 0 && (
           <p className="mt-1 text-xs text-ink-dim">{metaParts.join(" · ")}</p>
         )}
+        {savedFinished ? (
+          <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald">
+            <Check size={11} aria-hidden="true" />
+            Finished
+          </p>
+        ) : hasSavedPosition ? (
+          <p className="mt-1 text-[11px] font-medium text-ink-dim">
+            Resume at {formatPlaybackTime(savedPositionSeconds)}
+            {timeLeft ? ` · ${timeLeft}` : ""}
+          </p>
+        ) : null}
         {episode.overview && (
           <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-dim">
             {episode.overview}
@@ -193,6 +244,7 @@ function EpisodesSection({
   seasons: Season[];
   onPlay: (season: number, episode: number) => void;
 }) {
+  const episodeProgress = useAppStore((state) => state.episodeProgress);
   const seasonSelectId = useId();
   const [selectedSeason, setSelectedSeason] = useState(
     seasons[0]?.seasonNumber ?? 1,
@@ -276,13 +328,29 @@ function EpisodesSection({
 
       {episodes && episodes.length > 0 && (
         <div className="mt-4 flex flex-col gap-3">
-          {episodes.map((episode) => (
-            <EpisodeRow
-              key={episode.id}
-              episode={episode}
-              onPlay={(episodeNumber) => onPlay(selectedSeason, episodeNumber)}
-            />
-          ))}
+          {episodes.map((episode) => {
+            const saved =
+              episodeProgress[
+                episodeProgressKey(
+                  "tv",
+                  tvId,
+                  selectedSeason,
+                  episode.episodeNumber,
+                )
+              ];
+            return (
+              <EpisodeRow
+                key={episode.id}
+                episode={episode}
+                savedPositionSeconds={saved?.positionSeconds}
+                savedDurationSeconds={saved?.durationSeconds}
+                savedFinished={saved?.finished}
+                onPlay={(episodeNumber) =>
+                  onPlay(selectedSeason, episodeNumber)
+                }
+              />
+            );
+          })}
         </div>
       )}
     </div>
@@ -579,6 +647,20 @@ function DetailOverlay({
     state.isInWatchlist(item.id, item.mediaType),
   );
   const toggleWatchlist = useAppStore((state) => state.toggleWatchlist);
+  const continueEntry = useAppStore((state) =>
+    state.continueWatching.find(
+      (entry) => entry.id === item.id && entry.mediaType === item.mediaType,
+    ),
+  );
+  const playLabel = continueEntry?.finished
+    ? "Play again"
+    : (continueEntry?.positionSeconds ?? 0) >= RESUME_MIN_SECONDS
+      ? `Resume ${formatPlaybackTime(continueEntry?.positionSeconds)}`
+      : "Play";
+  const playTimeLeft = formatTimeLeft(
+    continueEntry?.positionSeconds,
+    continueEntry?.durationSeconds,
+  );
 
   const backdropUrl = details?.backdropPath
     ? tmdbImageUrl(details.backdropPath, "w1280")
@@ -895,7 +977,12 @@ function DetailOverlay({
                           className="flex items-center gap-2 rounded-xl bg-white px-5 py-2 text-base font-bold text-black transition-colors duration-250 ease-in-out hover:bg-white/80 max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
                         >
                           <Play size={18} aria-hidden="true" />
-                          Play
+                          {playLabel}
+                          {playLabel.startsWith("Resume") && playTimeLeft && (
+                            <span className="text-sm font-medium text-black/60">
+                              {playTimeLeft}
+                            </span>
+                          )}
                         </motion.button>
                       </motion.div>
                       <motion.div variants={controlsRise}>

@@ -92,6 +92,26 @@ export interface ContinueWatchingEntry {
   season: number | null;
   episode: number | null;
   lastWatchedAt: number;
+  // Playback position for the season/episode above. Estimated from the
+  // viewing session clock unless the embed reports its own time. Absent
+  // on entries written before progress tracking existed.
+  positionSeconds?: number;
+  durationSeconds?: number | null;
+  providerId?: string | null;
+  finished?: boolean;
+}
+
+export interface EpisodeProgressEntry {
+  id: number;
+  mediaType: MediaType;
+  title: string;
+  season: number | null;
+  episode: number | null;
+  positionSeconds: number;
+  durationSeconds: number | null;
+  providerId: string | null;
+  finished: boolean;
+  lastWatchedAt: number;
 }
 
 export interface StreamProvider {

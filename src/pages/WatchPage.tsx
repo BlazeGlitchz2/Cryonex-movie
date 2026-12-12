@@ -9,7 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import type { Variants } from "framer-motion";
-import { Check, Plus, SkipForward, Star } from "lucide-react";
+import { Check, Plus, RotateCcw, SkipForward, Star, X } from "lucide-react";
 import {
   fetchMediaDetails,
   fetchSeasonEpisodes,
@@ -19,7 +19,15 @@ import { buildProviderUrl } from "../types/media";
 import type { MediaType } from "../types/media";
 import { useAppStore } from "../store/useAppStore";
 import { useAppearanceStore } from "../store/useAppearanceStore";
+import { useToastStore } from "../store/useToastStore";
 import { useUIStore } from "../store/useUIStore";
+import { useWatchProgressTracking } from "../hooks/useWatchProgressTracking";
+import {
+  applyResumeParam,
+  formatPlaybackTime,
+  formatTimeLeft,
+  RESUME_MIN_SECONDS,
+} from "../services/watchProgress";
 import TmdbImage from "../components/shared/TmdbImage";
 import MediaRow from "../components/shared/MediaRow";
 import ServerBar from "../components/watch/ServerBar";
@@ -70,7 +78,6 @@ export default function WatchPage() {
   const id = Number(params.id);
 
   const continueWatching = useAppStore((state) => state.continueWatching);
-  const recordWatch = useAppStore((state) => state.recordWatch);
   const providers = useAppStore((state) => state.providers);
   const activeProviderId = useAppStore((state) => state.activeProviderId);
   const setActiveProvider = useAppStore((state) => state.setActiveProvider);
@@ -84,6 +91,7 @@ export default function WatchPage() {
     (state) => state.compatibilityMode,
   );
   const setSourcesOpen = useUIStore((state) => state.setSourcesOpen);
+  const pushToast = useToastStore((state) => state.pushToast);
 
   const isCoarsePointer =
     typeof window !== "undefined" &&
@@ -130,21 +138,6 @@ export default function WatchPage() {
   });
 
   useEffect(() => {
-    if (!details) {
-      return;
-    }
-    recordWatch({
-      id,
-      mediaType,
-      title: details.title,
-      posterPath: details.posterPath,
-      backdropPath: details.backdropPath,
-      season: mediaType === "tv" ? season : null,
-      episode: mediaType === "tv" ? episode : null,
-    });
-  }, [details, id, mediaType, season, episode, recordWatch]);
-
-  useEffect(() => {
     if (!details?.title) {
       document.title = "Theater · Cryonex";
       return;
@@ -161,9 +154,61 @@ export default function WatchPage() {
     enabledProviders.find((provider) => provider.id === activeProviderId) ??
     enabledProviders[0];
 
+  const currentEpisodeRuntime =
+    mediaType === "tv"
+      ? (episodesQuery.data?.find(
+          (item) => item.episodeNumber === episode,
+        )?.runtime ?? null)
+      : null;
+  const durationHintSeconds =
+    mediaType === "movie"
+      ? details?.runtime
+        ? details.runtime * 60
+        : null
+      : currentEpisodeRuntime
+        ? currentEpisodeRuntime * 60
+        : null;
+
+  const progress = useWatchProgressTracking({
+    mediaType,
+    id,
+    season: mediaType === "tv" ? season : null,
+    episode: mediaType === "tv" ? episode : null,
+    title: details?.title ?? null,
+    posterPath: details?.posterPath ?? null,
+    backdropPath: details?.backdropPath ?? null,
+    providerId: activeProvider?.id ?? null,
+    durationHintSeconds,
+  });
+  const [dismissedResumeKey, setDismissedResumeKey] = useState<string | null>(
+    null,
+  );
+
   const playerSrc = activeProvider
-    ? buildProviderUrl(activeProvider, mediaType, id, season, episode)
+    ? applyResumeParam(
+        buildProviderUrl(activeProvider, mediaType, id, season, episode),
+        progress.resumeSeconds,
+      )
     : "";
+
+  const switchProvider = (providerId: string) => {
+    if (!activeProvider || providerId === activeProvider.id) {
+      return;
+    }
+    const position = progress.getCurrentPosition();
+    progress.flush(true);
+    setActiveProvider(providerId);
+    recordRecentServer(providerId);
+    if (position >= RESUME_MIN_SECONDS) {
+      const name =
+        providers.find((provider) => provider.id === providerId)?.name ??
+        "the new server";
+      pushToast({
+        title: `Resumed on ${name} at ${formatPlaybackTime(position)}`,
+        tone: "success",
+      });
+    }
+  };
 
   const cycleNextServer = () => {
     if (orderedProviders.length < 2 || !activeProvider) {
@@ -173,8 +218,7 @@ export default function WatchPage() {
       (provider) => provider.id === activeProvider.id,
     );
     const next = orderedProviders[(index + 1) % orderedProviders.length];
-    setActiveProvider(next.id);
-    recordRecentServer(next.id);
+    switchProvider(next.id);
   };
 
   const ambientSource = details?.backdropPath ?? details?.posterPath ?? null;
@@ -198,6 +242,7 @@ export default function WatchPage() {
   }, [mediaType, details, episodesQuery.data, season, episode]);
 
   const navigateEpisode = (nextSeason: number, nextEpisode: number) => {
+    progress.flush(true);
     setSearchParams({
       season: String(nextSeason),
       episode: String(nextEpisode),
@@ -283,6 +328,22 @@ export default function WatchPage() {
     ? "pb-[calc(4rem_+_env(safe-area-inset-bottom,0px))]"
     : "pb-16";
 
+  const resumeInfo = progress.resumeInfo;
+  const resumeProviderName = resumeInfo?.providerId
+    ? (providers.find((provider) => provider.id === resumeInfo.providerId)
+        ?.name ?? null)
+    : null;
+  const resumeTimeLeft = formatTimeLeft(
+    resumeInfo?.seconds ?? 0,
+    durationHintSeconds,
+  );
+  const showResumeBanner =
+    resumeInfo !== null &&
+    !resumeInfo.finished &&
+    resumeInfo.seconds >= RESUME_MIN_SECONDS &&
+    dismissedResumeKey !== progress.sessionKey;
+  const showFinishedBanner = resumeInfo?.finished === true;
+
   return (
     <div
       className={`relative mx-auto transition-[max-width] duration-350 ease-smooth ${pageWidth} ${pageBottom}`}
@@ -358,10 +419,7 @@ export default function WatchPage() {
                     key={provider.id}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => {
-                      setActiveProvider(provider.id);
-                      recordRecentServer(provider.id);
-                    }}
+                    onClick={() => switchProvider(provider.id)}
                     className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors duration-[250ms] ease-smooth [@media(any-pointer:coarse)]:min-h-11 ${
                       selected
                         ? "border-emerald/55 bg-emerald/[0.1] text-ink"
@@ -383,24 +441,87 @@ export default function WatchPage() {
           </div>
         )}
 
+        {(showResumeBanner || showFinishedBanner) && activeProvider && (
+          <div
+            role="status"
+            className="material-card mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card px-4 py-2.5"
+          >
+            <p className="min-w-0 flex-1 text-sm text-ink">
+              {showFinishedBanner ? (
+                <>
+                  <span className="font-semibold">Finished.</span>{" "}
+                  <span className="text-ink-dim">
+                    Saved as watched on {activeProvider.name}.
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold">
+                    Resume at {formatPlaybackTime(resumeInfo?.seconds ?? 0)}
+                  </span>{" "}
+                  <span className="text-ink-dim">
+                    {resumeTimeLeft ? `${resumeTimeLeft} · ` : ""}
+                    {resumeProviderName
+                      ? `saved from ${resumeProviderName}`
+                      : "saved on this device"}
+                    {" · "}now playing on {activeProvider.name}
+                  </span>
+                </>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                progress.restartFromBeginning();
+                setPlayerReload((value) => value + 1);
+              }}
+              className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-white/[0.06] px-3.5 text-xs font-semibold text-ink transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:bg-white/15 [@media(any-pointer:coarse)]:min-h-11"
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              {showFinishedBanner ? "Watch again" : "Restart from beginning"}
+            </button>
+            {showFinishedBanner && nextTarget && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigateEpisode(nextTarget.season, nextTarget.episode)
+                }
+                className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-canvas transition-colors duration-[250ms] ease-smooth hover:bg-white/85 [@media(any-pointer:coarse)]:min-h-11"
+              >
+                <SkipForward size={14} aria-hidden="true" />
+                Next episode
+              </button>
+            )}
+            {!showFinishedBanner && (
+              <button
+                type="button"
+                onClick={() => setDismissedResumeKey(progress.sessionKey)}
+                aria-label="Dismiss resume notice"
+                className="grid size-9 shrink-0 place-items-center rounded-full border border-hairline text-ink-dim transition-colors duration-[250ms] ease-smooth hover:border-white/25 hover:text-ink [@media(any-pointer:coarse)]:size-11"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="mt-2 [@media(any-pointer:coarse)]:mt-1.5">
           {activeProvider ? (
             <TheaterPlayer
               src={playerSrc}
               frameTitle={frameTitle}
               providerName={activeProvider.name}
-              reloadSignal={playerReload}
+              reloadSignal={playerReload + progress.restartNonce}
               alternates={orderedProviders
                 .filter((provider) => provider.id !== activeProvider.id)
                 .slice(0, 4)
                 .map((provider) => ({ id: provider.id, name: provider.name }))}
-              onSelectAlternate={(id) => {
-                setActiveProvider(id);
-                recordRecentServer(id);
-              }}
+              onSelectAlternate={(id) => switchProvider(id)}
               onNextServer={
                 orderedProviders.length > 1 ? cycleNextServer : undefined
               }
+              resumeSeconds={progress.resumeSeconds}
+              onPositionReport={progress.reportPosition}
               ambientColor={ambientColor}
               dimmed={cinemaDim}
               sandboxed={
@@ -425,6 +546,16 @@ export default function WatchPage() {
             </div>
           )}
         </div>
+        {progress.lastSavedAt !== null && (
+          <p className="mt-1.5 pl-1 text-[11px] text-ink-dim" role="status">
+            Progress saved on this device at{" "}
+            {new Date(progress.lastSavedAt).toLocaleTimeString([], {
+              hour: "numeric",
+              minute: "2-digit",
+            })}
+            . Switching servers keeps your place.
+          </p>
+        )}
       </div>
 
       <motion.div

@@ -21,6 +21,11 @@ import {
   SPRING_SNAPPY,
 } from "../../services/motion";
 import { fetchMediaDetails } from "../../services/tmdb";
+import {
+  formatPlaybackTime,
+  progressFraction,
+  RESUME_MIN_SECONDS,
+} from "../../services/watchProgress";
 import { useAppStore } from "../../store/useAppStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem, MediaType } from "../../types/media";
@@ -112,6 +117,21 @@ function MediaCardComponent({ item, className = "w-40 shrink-0" }: MediaCardProp
     state.isInWatchlist(item.id, item.mediaType),
   );
   const toggleWatchlist = useAppStore((state) => state.toggleWatchlist);
+  const continueEntry = useAppStore((state) =>
+    state.continueWatching.find(
+      (entry) => entry.id === item.id && entry.mediaType === item.mediaType,
+    ),
+  );
+  const continueFraction = progressFraction(
+    continueEntry?.positionSeconds,
+    continueEntry?.durationSeconds,
+  );
+  const playLabel =
+    continueEntry &&
+    !continueEntry.finished &&
+    (continueEntry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS
+      ? `Resume ${item.title} at ${formatPlaybackTime(continueEntry.positionSeconds ?? 0)}`
+      : `Play ${item.title}`;
   const watchPath = buildWatchPath(item.mediaType, item.id);
   const detailsQuery = useQuery({
     queryKey: ["details", item.mediaType, item.id],
@@ -265,6 +285,22 @@ function MediaCardComponent({ item, className = "w-40 shrink-0" }: MediaCardProp
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-card ring-1 ring-inset ring-white/[0.06]"
         />
+        {continueEntry?.finished && (
+          <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+            Finished
+          </span>
+        )}
+        {continueFraction !== null && !continueEntry?.finished && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-1 bg-black/55"
+          >
+            <span
+              className="block h-full bg-white"
+              style={{ width: `${Math.round(continueFraction * 100)}%` }}
+            />
+          </span>
+        )}
       </button>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end gap-2 rounded-b-card bg-gradient-to-t from-[#0d0d0c]/95 via-[#0d0d0c]/40 to-transparent p-2 pt-10 [@media(hover:hover)]:hidden">
@@ -273,7 +309,7 @@ function MediaCardComponent({ item, className = "w-40 shrink-0" }: MediaCardProp
           whileTap={{ scale: 0.94 }}
           transition={SPRING_SNAPPY}
           onClick={() => navigate(watchPath)}
-          aria-label={`Play ${item.title}`}
+          aria-label={playLabel}
           className="pointer-events-auto grid size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80"
         >
           <Play size={17} className="translate-x-[1px] fill-current" aria-hidden="true" />
@@ -393,7 +429,7 @@ function MediaCardComponent({ item, className = "w-40 shrink-0" }: MediaCardProp
               transition={SPRING_SNAPPY}
               onClick={() => navigate(watchPath)}
               className="grid size-9 max-lg:size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80 [@media(pointer:coarse)]:size-11"
-              aria-label={`Play ${item.title}`}
+              aria-label={playLabel}
             >
               <Play size={16} className="translate-x-[1px] fill-current" aria-hidden="true" />
             </motion.button>

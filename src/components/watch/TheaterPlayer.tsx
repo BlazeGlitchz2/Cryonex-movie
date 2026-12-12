@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useElementFullscreen } from "../../hooks/useElementFullscreen";
+import { parsePlayerMessage } from "../../services/watchProgress";
 import {
   EXPO_IN,
   EXPO_OUT,
@@ -42,6 +43,13 @@ interface TheaterPlayerProps {
   // traps blocked. Per-provider opt-out for sources that refuse to play.
   sandboxed: boolean;
   reloadSignal?: number;
+  // saved position for this episode and server, sent to the embed as a
+  // seek request after load and carried in the URL by the caller
+  resumeSeconds?: number;
+  onPositionReport?: (
+    positionSeconds: number,
+    durationSeconds: number | null,
+  ) => void;
 }
 
 const SANDBOX_FLAGS =
@@ -87,6 +95,8 @@ export default function TheaterPlayer({
   dimmed,
   sandboxed,
   reloadSignal = 0,
+  resumeSeconds = 0,
+  onPositionReport,
 }: TheaterPlayerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const frameNodeRef = useRef<HTMLIFrameElement | null>(null);
@@ -94,6 +104,7 @@ export default function TheaterPlayer({
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const reloadButtonRef = useRef<HTMLButtonElement>(null);
   const hideTimerRef = useRef<number | null>(null);
+  const seekTimersRef = useRef<number[]>([]);
   const controlsId = useId();
 
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -211,6 +222,67 @@ export default function TheaterPlayer({
     }
   }, []);
 
+  const clearSeekTimers = useCallback(() => {
+    for (const timer of seekTimersRef.current) {
+      window.clearTimeout(timer);
+    }
+    seekTimersRef.current = [];
+  }, []);
+
+  useEffect(() => clearSeekTimers, [clearSeekTimers]);
+
+  // Some embeds post their playback position to the parent. Only accept
+  // messages from this frame's own window, so unrelated page traffic and
+  // other frames cannot move the saved position.
+  useEffect(() => {
+    if (!onPositionReport) {
+      return;
+    }
+    const onMessage = (event: MessageEvent) => {
+      const frame = frameNodeRef.current;
+      if (!frame || event.source !== frame.contentWindow) {
+        return;
+      }
+      const report = parsePlayerMessage(event.data);
+      if (report) {
+        onPositionReport(report.currentTimeSeconds, report.durationSeconds);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [onPositionReport]);
+
+  const tryResumeSeek = (frame: HTMLIFrameElement) => {
+    if (resumeSeconds < 15 || !frame.contentWindow) {
+      return;
+    }
+    let origin = "*";
+    try {
+      origin = new URL(src).origin;
+    } catch {
+      origin = "*";
+    }
+    const target = Math.floor(resumeSeconds);
+    const payloads: unknown[] = [
+      { event: "seek", time: target },
+      { type: "seek", currentTime: target },
+      JSON.stringify({ event: "seek", seekTo: target }),
+    ];
+    clearSeekTimers();
+    for (const delay of [400, 1200, 2500, 4500]) {
+      seekTimersRef.current.push(
+        window.setTimeout(() => {
+          if (frameNodeRef.current !== frame || !frame.contentWindow) {
+            return;
+          }
+          for (const payload of payloads) {
+            frame.contentWindow.postMessage(payload, origin);
+          }
+        }, delay),
+      );
+    }
+  };
+
   const handleFrameLoad = (frame: HTMLIFrameElement) => {
     // the outgoing frame can still fire during its exit fade
     if (frame !== frameNodeRef.current) {
@@ -219,6 +291,7 @@ export default function TheaterPlayer({
     setLoadedKey(frameKey);
     setBootVisible(false);
     openControls();
+    tryResumeSeek(frame);
   };
 
   const reloadFrame = () => {

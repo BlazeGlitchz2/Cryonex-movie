@@ -118,7 +118,8 @@ Stale time 5 minutes, `refetchOnWindowFocus: false`.
 
 One persisted store, key `cryonex-store`, namespaced by active profile
 through `profileStorage` (see Namespaced storage rule). Persist
-`watchlist`, `continueWatching`, `providers`, `activeProviderId`. Do not
+`watchlist`, `continueWatching`, `episodeProgress`, `providers`,
+`activeProviderId`. Do not
 persist `cinemaDim` (use `partialize`).
 
 State and actions:
@@ -129,8 +130,15 @@ State and actions:
   `removeFromWatchlist(id: number, mediaType: MediaType)`
 - `continueWatching: ContinueWatchingEntry[]`, newest first,
   `recordWatch(entry: Omit<ContinueWatchingEntry, "lastWatchedAt">)`
-  (upserts by id + mediaType, tv keeps latest season/episode),
+  (upserts by id + mediaType, tv keeps latest season/episode, carries the
+  saved position for that episode),
+  `recordProgress(entry: RecordProgressInput)` (upserts both the continue
+  entry and the per-episode `episodeProgress` record keyed by
+  `episodeProgressKey` in `src/services/watchProgress.ts`),
+  `clearEpisodeProgress(id, mediaType, season, episode)` (zeroes one
+  episode position for Restart from beginning),
   `removeFromContinueWatching(id: number, mediaType: MediaType)`
+  (also drops that title's episode progress)
 - `providers: StreamProvider[]`, pre-seeded with the owner's primary pair
   first (VidRift, Mapple), then the verified providers ordered by curl
   timing. `PRIMARY_PROVIDER_IDS` pins the pair in the watch switch strip,
@@ -138,6 +146,7 @@ State and actions:
   in `src/store/useAppStore.ts` for exact templates, which are the source
   of truth. New hosts flow into the native iframe allowlist automatically via
   `syncEmbedHosts` in `src/services/embedHosts.ts`, no other file changes.
+  `recordProgress` and `clearEpisodeProgress` live beside them.
   `addProvider(p: StreamProvider)`,
   `updateProvider(id: string, patch: Partial<StreamProvider>)`,
   `removeProvider(id: string)`,
@@ -152,6 +161,9 @@ State and actions:
   records merge the new entries through `migrate`. Version 7 pins the
   primary pair to the front for existing profiles and moves the old
   Vidzee default to VidRift.
+  Store version 8 adds the per-episode `episodeProgress` map and the
+  position fields on `ContinueWatchingEntry`, seeded from existing
+  continue entries by `seedEpisodeProgress`.
   Store version 5 also backfills `sandboxBypass: boolean` (default
   false) on every stored provider. `sandboxBypass` opts one source out
   of the theater iframe sandbox; WatchPage passes it to TheaterPlayer,
@@ -318,12 +330,18 @@ Navigate with `react-router-dom`. Never hardcode URLs outside these.
 
 ### Mini-player dock rules (R-17 honesty)
 
-The dock shows the newest `continueWatching` entry with resume controls
-only. No progress bar, no timestamp: cross-origin embeds cannot report
-playback time. Prev/next buttons disable honestly when the
-details/episodes queries say no episode exists. The dock hides itself on
-`/watch` routes and after dismiss, and returns on the next
-`recordWatch`.
+The dock shows the newest `continueWatching` entry with resume controls.
+Playback position is saved by `useWatchProgressTracking` in the theater:
+the session clock estimates it, an embed that posts its own time (accepted
+only from the player frame itself, parsed by `parsePlayerMessage` in
+`src/services/watchProgress.ts`) replaces the estimate, and resume goes
+back as a `start` URL param plus a postMessage seek attempt. Servers that
+ignore both restart at zero, so copy must say saved/estimated, never exact
+seek guaranteed. The dock shows that saved position, time left, and a
+thin progress bar when a duration is known. Prev/next buttons disable
+honestly when the details/episodes queries say no episode exists. The
+dock hides itself on `/watch` routes and after dismiss, and returns on the
+next `recordWatch` or `recordProgress`.
 
 ## Antislop gates (absolute)
 
