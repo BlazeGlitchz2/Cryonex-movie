@@ -68,6 +68,7 @@ function Feature({ item, place }: { item: MediaItem; place: number }) {
       {item.overview && <p className="line-clamp-3">{item.overview}</p>}
       <div className="feature-actions">
         <Link
+          data-action="primary"
           to={buildWatchPath(item.mediaType, item.id, entry?.season, entry?.episode)}
           aria-label={`${play} ${item.title}`}
           className="scope-play"
@@ -75,6 +76,7 @@ function Feature({ item, place }: { item: MediaItem; place: number }) {
           <Play size={18} className="fill-current" aria-hidden="true" />{play}
         </Link>
         <button
+          data-action="secondary"
           type="button"
           onClick={() => openDetail({ id: item.id, mediaType: item.mediaType })}
           aria-label={`More info about ${item.title}`}
@@ -83,6 +85,7 @@ function Feature({ item, place }: { item: MediaItem; place: number }) {
           <Info size={19} aria-hidden /> More info
         </button>
         <button
+          data-action="save"
           type="button"
           aria-pressed={saved}
           aria-label={saved ? `Remove ${item.title} from watchlist` : `Add ${item.title} to watchlist`}
@@ -146,7 +149,7 @@ export function BentoHero({ items, loading, error, onRetry }: BentoHeroProps) {
     <section className="scope-unavailable rounded-hero p-8 text-sm">
       <h2 className="font-display text-xl font-bold">Featured titles are unavailable</h2>
       <p className="mt-2 text-ink-dim">{error || "The catalogue has no featured titles right now."}</p>
-      <button className="mt-4 h-11 rounded-lg bg-accent px-6 font-bold text-canvas" onClick={onRetry}>Try again</button>
+      <button data-action="primary" className="mt-4 h-11 rounded-lg bg-accent px-6 font-bold text-canvas" onClick={onRetry}>Try again</button>
     </section>
   );
 

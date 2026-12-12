@@ -1,9 +1,11 @@
-import { Bookmark } from "lucide-react";
+import { Bookmark, RotateCcw, Play } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { formatPlaybackTime, MAX_PLAYBACK_SECONDS, RESUME_MIN_SECONDS } from "../../services/watchProgress";
+import { formatTimeLeft, progressFraction, formatPlaybackTime, MAX_PLAYBACK_SECONDS, RESUME_MIN_SECONDS } from "../../services/watchProgress";
 
 interface PlaybackMarkerProps {
-  episode: string | null;
+  requested: number;
+  restart: () => void;
+  reload: () => void;
   status: "waiting" | "tracking" | "manual" | "finished" | "error";
   saved: number;
   duration: number | null;
@@ -18,23 +20,28 @@ function parseTime(text: string): number | null {
   return parts.reduce((sum, part) => sum * 60 + part, 0);
 }
 
-export function PlaybackMarker({ episode, status, saved, duration, save }: PlaybackMarkerProps) {
+export function PlaybackMarker({ requested, restart, reload, status, saved, duration, save }: PlaybackMarkerProps) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const toggle = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const label = episode ?? "Movie";
   const time = formatPlaybackTime(saved);
+  const left = formatTimeLeft(saved, duration);
+  const finished = status === "finished";
+  const hasTime = saved >= RESUME_MIN_SECONDS && status !== "error" && !finished;
+  const fraction = finished ? 1 : hasTime ? progressFraction(saved, duration) : null;
   const feedback = status === "error"
     ? "Couldn't save on this device. Check available storage."
-    : status === "finished"
-      ? "Finished"
+    : finished
+      ? "Saved as watched on this profile."
       : status === "manual"
-        ? "Bookmark saved"
+        ? "Time saved. Replay from here to request a seek."
         : status === "tracking"
-          ? "Player reports progress"
-          : "Waiting for playback time. You can save it yourself.";
+          ? "Auto-save on. The player reports your position."
+          : requested >= RESUME_MIN_SECONDS
+            ? "Resume requested. If playback starts over, skip to your saved time."
+            : "Use the player’s own controls. If progress doesn’t update, save your time here.";
 
   function close() {
     setEditing(false);
@@ -42,31 +49,40 @@ export function PlaybackMarker({ episode, status, saved, duration, save }: Playb
   }
 
   return (
-    <div className="mt-3 rounded-card border border-hairline bg-white/[.025] px-3.5 py-2.5 sm:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="min-w-[9rem] flex-1">
-          <p className="text-sm font-semibold tabular-nums">
-            {label}{saved >= RESUME_MIN_SECONDS && status !== "error" && status !== "finished" && ` · Saved at ${time}`}
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-ink-dim" role="status">{feedback}</p>
+    <section className="booth-bookmark" aria-label="Watch progress">
+      {fraction !== null && <div className="booth-meter" role="progressbar" aria-label="Saved progress"
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)}>
+        <span style={{ width: `${fraction * 100}%` }} />
+      </div>}
+      <div className="booth-saved">
+        <div>
+          <strong>{finished ? "Finished" : hasTime ? `Saved at ${time}` : "Watch progress"}</strong>
+          {hasTime && left && <span>{left}</span>}
+          <p role="status">{feedback}</p>
         </div>
-        <button
-          ref={toggle}
-          type="button"
-          aria-expanded={editing}
-          onClick={() => {
-            if (editing) return close();
-            setValue(saved >= RESUME_MIN_SECONDS ? time : "");
-            setError("");
-            setEditing(true);
-          }}
-          className="inline-flex min-h-11 items-center gap-2 rounded-ctl bg-white/10 px-3.5 text-sm font-medium transition-colors duration-250 hover:bg-white/15"
-        >
-          <Bookmark size={16} aria-hidden />{editing ? "Cancel" : "Save time"}
-        </button>
+        <div className="booth-marker-actions">
+          {status === "manual" && <button type="button" className="booth-ctl" onClick={reload}>
+            <Play size={15} aria-hidden />Replay from here
+          </button>}
+          {(finished || hasTime) && (
+            <button type="button" className="booth-ctl" onClick={restart}
+              aria-label={finished ? "Watch again" : "Restart from beginning"} title={finished ? "Watch again" : "Restart from beginning"}>
+              <RotateCcw size={15} aria-hidden />{finished ? "Watch again" : "Restart"}
+            </button>
+          )}
+          <button type="button" className="booth-ctl" ref={toggle} aria-expanded={editing} aria-controls={editing ? id + "-form" : undefined}
+            onClick={() => {
+              if (editing) return close();
+              setValue(hasTime ? time : "");
+              setError("");
+              setEditing(true);
+            }}>
+            <Bookmark size={16} aria-hidden />{editing ? "Cancel" : "Save time"}
+          </button>
+        </div>
       </div>
       {editing && (
-        <form
+        <form id={id + "-form"}
           className="mt-3 border-t border-hairline py-3"
           onKeyDown={(event) => {
             if (event.key === "Escape") {
@@ -97,16 +113,16 @@ export function PlaybackMarker({ episode, status, saved, duration, save }: Playb
               id={id}
               value={value}
               aria-invalid={!!error}
-              aria-describedby={id + "-hint"}
+              aria-describedby={error ? id + "-error" : id + "-hint"}
               onChange={(e) => { setValue(e.target.value); setError(""); }}
               placeholder="mm:ss"
               className="h-11 w-36 rounded-lg border border-rim bg-canvas px-3 text-base tabular-nums"
             />
             <button className="h-11 rounded-lg bg-accent px-5 text-sm font-bold text-canvas hover:bg-white/85" type="submit">Save</button>
           </div>
-          {error && <p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
+          {error && <p role="alert" id={id + "-error"} className="mt-2 text-sm text-red-300">{error}</p>}
         </form>
       )}
-    </div>
+    </section>
   );
 }

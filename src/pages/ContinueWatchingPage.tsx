@@ -59,7 +59,7 @@ export function ContinueWatchingPage() {
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-dim">
             Open a show's saved episodes to pick up an earlier one. If a source starts over, skip to the saved time.
           </p>
-          {entries.length === 0 && <p className="mt-5 text-sm text-ink-dim">No matching titles. <button type="button" className="font-semibold text-ink underline" onClick={() => setFilter("all")}>Show all</button></p>}
+          {entries.length === 0 && <p className="mt-5 text-sm text-ink-dim">No matching titles. <button data-action="quiet" type="button" className="font-semibold text-ink underline" onClick={() => setFilter("all")}>Show all</button></p>}
         </>
       )}
 
@@ -70,6 +70,7 @@ export function ContinueWatchingPage() {
             resume controls.
           </p>
           <Link
+            data-action="primary"
             to="/"
             className="mt-5 inline-flex h-11 items-center rounded-lg bg-white/10 px-7 text-sm font-bold text-ink transition-colors duration-250 ease-in-out hover:bg-white/20"
           >
@@ -124,6 +125,7 @@ export function ContinueWatchingPage() {
                 className="group relative"
               >
                 <button
+                  data-action="tile"
                   type="button"
                   onClick={() =>
                     navigate(
@@ -209,6 +211,7 @@ export function ContinueWatchingPage() {
                   {(entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS ||
                   entry.finished ? (
                     <motion.button
+                      data-action="icon"
                       type="button"
                       whileTap={{ scale: 0.94 }}
                       transition={SPRING_SNAPPY}
@@ -232,6 +235,7 @@ export function ContinueWatchingPage() {
                     </motion.button>
                   ) : null}
                   <motion.button
+                    data-action="icon"
                     type="button"
                     whileTap={{ scale: 0.94 }}
                     transition={SPRING_SNAPPY}

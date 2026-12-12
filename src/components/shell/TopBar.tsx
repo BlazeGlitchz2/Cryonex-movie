@@ -97,11 +97,17 @@ export function TopBar({ desktop }: { desktop: boolean }) {
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileTriggerRef = useRef<HTMLButtonElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const startAtEnd = useRef(false);
 
   useEffect(() => {
     if (!profileMenuOpen) return;
+    const choices = profileMenuRef.current?.querySelectorAll<HTMLButtonElement>("button");
+    if (choices?.length) choices[startAtEnd.current ? choices.length - 1 : 0].focus();
+    startAtEnd.current = false;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         setProfileMenuOpen(false);
         profileTriggerRef.current?.focus();
       }
@@ -151,7 +157,7 @@ export function TopBar({ desktop }: { desktop: boolean }) {
         {desktop && <NavLink to="/continue" aria-label="Continue Watching" title="Continue Watching" className="scope-icon">
           <History size={21} aria-hidden />
         </NavLink>}
-        <button type="button" className="scope-icon" onClick={() => navigate("/settings")} aria-label="Open settings" title="Settings">
+        <button type="button" className="scope-icon" aria-current={pathname === "/settings" ? "page" : undefined} onClick={() => navigate("/settings")} aria-label="Open settings" title="Settings">
           <Settings2 size={20} aria-hidden />
         </button>
 
@@ -163,6 +169,12 @@ export function TopBar({ desktop }: { desktop: boolean }) {
               aria-haspopup="menu"
               aria-expanded={profileMenuOpen}
               aria-label={`Profiles for ${activeProfile.name}`}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                event.preventDefault();
+                startAtEnd.current = event.key === "ArrowUp";
+                setProfileMenuOpen(true);
+              }}
               onClick={() => setProfileMenuOpen((open) => !open)}
               className="scope-avatar grid size-9 place-items-center rounded-[10px] border-2 border-transparent font-display text-sm font-bold shadow-[inset_0_2px_10px_rgba(0,0,0,0.18)] transition-colors duration-250 ease-smooth hover:border-white max-lg:size-11 [@media(pointer:coarse)]:size-11"
               style={{
@@ -187,8 +199,30 @@ export function TopBar({ desktop }: { desktop: boolean }) {
                     className="fixed inset-0 z-40 cursor-default"
                   />
                   <motion.div
+                    ref={profileMenuRef}
                     role="menu"
                     aria-label="Switch profile"
+                    onBlur={(event) => {
+                      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setProfileMenuOpen(false);
+                    }}
+                    onKeyDown={(event) => {
+                      const items = Array.from(event.currentTarget.querySelectorAll("button"));
+                      const from = items.indexOf(event.target as HTMLButtonElement);
+                      let next: number;
+                      switch (event.key) {
+                        case "Home": next = 0; break;
+                        case "End": next = items.length - 1; break;
+                        case "ArrowUp": next = (from + items.length - 1) % items.length; break;
+                        case "ArrowDown": next = (from + 1) % items.length; break;
+                        case "Tab":
+                          setProfileMenuOpen(false);
+                          profileTriggerRef.current?.focus();
+                          return;
+                        default: return;
+                      }
+                      event.preventDefault();
+                      items[next]?.focus();
+                    }}
                     initial={{ opacity: 0, y: -6, scale: 0.96 }}
                     animate={{
                       opacity: 1,
@@ -209,9 +243,13 @@ export function TopBar({ desktop }: { desktop: boolean }) {
                         key={profile.id}
                         type="button"
                         role="menuitemradio"
+                        tabIndex={-1}
                         aria-checked={profile.id === activeProfileId}
                         onClick={() => {
-                          switchProfile(profile.id);
+                          if (profile.id !== activeProfileId) {
+                            switchProfile(profile.id);
+                            pushToast({ title: `Watching as ${profile.name}` });
+                          }
                           setProfileMenuOpen(false);
                           profileTriggerRef.current?.focus();
                         }}
@@ -241,8 +279,10 @@ export function TopBar({ desktop }: { desktop: boolean }) {
                     <button
                       type="button"
                       role="menuitem"
+                      tabIndex={-1}
                       onClick={() => {
                         setProfileMenuOpen(false);
+                        profileTriggerRef.current?.focus();
                         setManageOpen(true);
                       }}
                       className="flex min-h-10 w-full items-center gap-2 rounded-ctl px-3 text-sm text-ink-dim transition-colors duration-250 ease-smooth hover:bg-white/[0.05] hover:text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
@@ -253,10 +293,12 @@ export function TopBar({ desktop }: { desktop: boolean }) {
                     {!profiles.some((p) => p.id === GUEST_ID) && <button
                       type="button"
                       role="menuitem"
+                      tabIndex={-1}
                       onClick={() => {
                         ensureGuestProfile();
                         switchProfile(GUEST_ID);
                         setProfileMenuOpen(false);
+                        profileTriggerRef.current?.focus();
                         pushToast({ title: "Watching as Guest" });
                       }}
                       className="flex min-h-10 w-full items-center gap-2 rounded-ctl px-3 text-sm text-ink-dim transition-colors duration-250 ease-smooth hover:bg-white/[0.05] hover:text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"

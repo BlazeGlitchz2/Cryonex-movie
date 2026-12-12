@@ -147,6 +147,7 @@ export function ContinueWatchingRow() {
                 className="group relative w-[264px] shrink-0 snap-start sm:w-72"
               >
                 <motion.button
+                  data-action="tile"
                   type="button"
                   whileTap={{ scale: 0.98, transition: SPRING_SNAPPY }}
                   onClick={() =>
@@ -226,6 +227,7 @@ export function ContinueWatchingRow() {
                   {(entry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS ||
                   entry.finished ? (
                     <motion.button
+                      data-action="icon"
                       type="button"
                       whileTap={{ scale: 0.94 }}
                       transition={SPRING_SNAPPY}
@@ -249,6 +251,7 @@ export function ContinueWatchingRow() {
                     </motion.button>
                   ) : null}
                   <motion.button
+                    data-action="icon"
                     type="button"
                     whileTap={{ scale: 0.94 }}
                     transition={SPRING_SNAPPY}
@@ -280,6 +283,7 @@ export function ContinueWatchingRow() {
         <AnimatePresence>
           {canLeft && (
             <motion.button
+              data-action="icon"
               type="button"
               initial={{ opacity: 0, x: -4, y: "-50%" }}
               animate={{ opacity: 1, x: 0, y: "-50%" }}
@@ -304,6 +308,7 @@ export function ContinueWatchingRow() {
         <AnimatePresence>
           {canRight && (
             <motion.button
+              data-action="icon"
               type="button"
               initial={{ opacity: 0, x: 4, y: "-50%" }}
               animate={{ opacity: 1, x: 0, y: "-50%" }}

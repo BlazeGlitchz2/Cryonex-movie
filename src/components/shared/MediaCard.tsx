@@ -1,3 +1,4 @@
+import { useToastStore } from "../../store/useToastStore";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { Variants } from "framer-motion";
@@ -117,9 +118,9 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
     continueEntry?.positionSeconds,
     continueEntry?.durationSeconds,
   );
-  const playLabel =
-    continueEntry &&
-    !continueEntry.finished &&
+  const playLabel = continueEntry?.finished
+    ? `Play ${item.title} again`
+    : continueEntry &&
     (continueEntry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS
       ? `Resume ${item.title} at ${formatPlaybackTime(continueEntry.positionSeconds ?? 0)}`
       : `Play ${item.title}`;
@@ -196,6 +197,7 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
     </p>
   );
 
+  const notify = useToastStore((s) => s.pushToast);
   const watchlistEntry = {
     id: item.id,
     mediaType: item.mediaType,
@@ -205,6 +207,11 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
     backdropPath: item.backdropPath,
     voteAverage: item.voteAverage,
     releaseYear: item.releaseYear,
+  };
+
+  const saveTitle = () => {
+    toggleWatchlist(watchlistEntry);
+    notify({ title: inWatchlist ? "Removed from My List" : "Saved to My List" });
   };
 
   return (
@@ -252,6 +259,7 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
         transition={{ duration: 0.28, ease: EXPO_OUT }}
       >
         <button
+          data-action="tile"
           type="button"
           onClick={() => openDetail({ id: item.id, mediaType: item.mediaType })}
           onPointerDown={preloadDetails}
@@ -298,20 +306,23 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end gap-2 rounded-b-card bg-gradient-to-t from-[#0d0d0c]/95 via-[#0d0d0c]/40 to-transparent p-2 pt-10 [@media(hover:hover)]:hidden">
           <motion.button
+            data-action="play"
             type="button"
             whileTap={{ scale: 0.94 }}
             transition={SPRING_SNAPPY}
             onClick={() => navigate(watchPath)}
-            aria-label={playLabel}
+            title={playLabel} aria-label={playLabel}
             className="pointer-events-auto grid size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80"
           >
             <Play size={17} className="translate-x-[1px] fill-current" aria-hidden="true" />
           </motion.button>
           <motion.button
+            data-action="save"
             type="button"
             whileTap={{ scale: 0.94 }}
             transition={SPRING_SNAPPY}
-            onClick={() => toggleWatchlist(watchlistEntry)}
+            onClick={saveTitle}
+            title={inWatchlist ? "Remove from My List" : "Save to My List"}
             aria-pressed={inWatchlist}
             aria-label={
               inWatchlist
@@ -357,6 +368,7 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
         >
           <div className="flex justify-end">
             <motion.button
+              data-action="icon"
               type="button"
               whileTap={{ scale: 0.94 }}
               transition={SPRING_SNAPPY}
@@ -417,20 +429,23 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
               className="pointer-events-none mt-2.5 flex items-center gap-2 group-hover:pointer-events-auto group-focus-within:pointer-events-auto"
             >
               <motion.button
+                data-action="play"
                 type="button"
                 whileTap={{ scale: 0.94 }}
                 transition={SPRING_SNAPPY}
                 onClick={() => navigate(watchPath)}
                 className="grid size-9 max-lg:size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80 [@media(pointer:coarse)]:size-11"
-                aria-label={playLabel}
+                title={playLabel} aria-label={playLabel}
               >
                 <Play size={16} className="translate-x-[1px] fill-current" aria-hidden="true" />
               </motion.button>
               <motion.button
+                data-action="save"
                 type="button"
                 whileTap={{ scale: 0.94 }}
                 transition={SPRING_SNAPPY}
-                onClick={() => toggleWatchlist(watchlistEntry)}
+                onClick={saveTitle}
+                title={inWatchlist ? "Remove from My List" : "Save to My List"}
                 aria-pressed={inWatchlist}
                 className="grid size-9 max-lg:size-11 place-items-center rounded-full border-2 border-white/50 bg-white/10 text-ink transition-colors duration-250 ease-in-out hover:border-white [@media(pointer:coarse)]:size-11"
                 aria-label={

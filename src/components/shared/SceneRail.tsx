@@ -19,7 +19,7 @@ export function SceneCard({ item, rank }: { item: MediaItem; rank?: number }) {
   const play = last?.finished ? "Play again" : (last?.positionSeconds ?? 0) >= RESUME_MIN_SECONDS ? "Resume" : "Play";
   return (
     <article className="scene-card">
-      <button type="button" className="scene-open" aria-label={`Open details for ${title}`} title={title}
+      <button data-action="tile" type="button" className="scene-open" aria-label={`Open details for ${title}`} title={title}
         onClick={() => open({ id, mediaType })}>
         <span className="scene-shot">
           <TmdbImage path={backdropPath || posterPath} alt="" width={500} height={281} size="w500"
@@ -39,10 +39,10 @@ export function SceneCard({ item, rank }: { item: MediaItem; rank?: number }) {
         </span>
       </button>
       <div className="scene-quick">
-        <Link to={buildWatchPath(mediaType, id, last?.season, last?.episode)} title={play} aria-label={`${play} ${title}`}>
+        <Link data-action="play" to={buildWatchPath(mediaType, id, last?.season, last?.episode)} title={play} aria-label={`${play} ${title}`}>
           <Play size={16} fill="currentColor" aria-hidden />
         </Link>
-        <button type="button" aria-pressed={saved} title={saved ? "Remove from My List" : "Save to My List"}
+        <button data-action="save" type="button" aria-pressed={saved} title={saved ? "Remove from My List" : "Save to My List"}
           aria-label={saved ? `Remove ${title} from watchlist` : `Add ${title} to watchlist`}
           onClick={() => {
             toggle({ id, mediaType, title, overview, posterPath, backdropPath, voteAverage, releaseYear });
@@ -110,14 +110,24 @@ export function SceneRail({ title, items, loading, error, onRetry, actionTo, chi
       </div>
       {(error || (!loading && !items.length)) ? (
         <p role="status" className="py-4 text-sm text-ink-dim">{error || "No titles are available here right now."}{" "}
-          <button type="button" onClick={onRetry} className="underline">Try again</button>
+          <button type="button" data-action="quiet" onClick={onRetry}>Try again</button>
         </p>
       ) : (
         <div ref={ref} className="scope-track" aria-busy={loading} onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-          const card = (event.target as HTMLElement).closest("article");
-          const sibling = event.key === "ArrowLeft" ? card?.previousElementSibling : card?.nextElementSibling;
-          const item = sibling?.querySelector<HTMLButtonElement>(".scene-open");
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          const target = event.target as HTMLElement;
+          const card = target.closest("article");
+          let sibling: Element | null | undefined;
+          switch (event.key) {
+            case "Home": sibling = event.currentTarget.firstElementChild; break;
+            case "End": sibling = event.currentTarget.lastElementChild; break;
+            case "ArrowLeft": sibling = card?.previousElementSibling; break;
+            case "ArrowRight": sibling = card?.nextElementSibling; break;
+            default: return;
+          }
+          const match = target.matches("a") ? ".scene-quick a"
+            : target.hasAttribute("aria-pressed") ? ".scene-quick button" : ".scene-open";
+          const item = sibling?.querySelector<HTMLElement>(match);
           if (item) {
             event.preventDefault();
             item.focus({ preventScroll: true });

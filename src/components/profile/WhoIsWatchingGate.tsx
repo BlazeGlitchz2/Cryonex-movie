@@ -178,6 +178,7 @@ export function WhoIsWatchingGate() {
         >
           {firstRun ? (
             <motion.button
+              data-action="primary"
               variants={tileRise}
               whileHover={{ y: -4, transition: SPRING_CARD }}
               whileTap={{ scale: 0.96, transition: SPRING_SNAPPY }}
@@ -235,6 +236,7 @@ export function WhoIsWatchingGate() {
         >
           {!firstRun && (
             <button
+              data-action="secondary"
               type="button"
               onClick={() => setManageOpen(true)}
               className="flex min-h-11 items-center gap-2 text-sm text-white/75 transition-colors duration-[250ms] ease-in-out hover:text-ink"
@@ -243,7 +245,7 @@ export function WhoIsWatchingGate() {
               Manage profiles
             </button>
           )}
-          {!hasGuest && <button
+          {!hasGuest && <button data-action="quiet"
             type="button"
             onClick={() => {
               pick(GUEST_ID, "Guest", ensureGuestProfile);

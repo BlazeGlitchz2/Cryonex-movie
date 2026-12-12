@@ -31,6 +31,7 @@ export function PickTitle({ items }: { items: Pick<MediaItem, "id" | "mediaType"
   if (items.length < 2) return null;
   return (
     <button
+      data-action="secondary"
       type="button"
       onClick={() => {
         const { id, mediaType } = items[Math.floor(Math.random() * items.length)];
@@ -92,7 +93,13 @@ export function Catalogue({ type }: { type: MediaType }) {
   const heading = genre?.name ?? selected.label;
   const loading = waitingForGenre || feed.isPending;
   const wide = params.get("layout") === "scenes";
-  const resetFeed = (next: Record<string, string>) => setParams(wide ? { ...next, layout: "scenes" } : next);
+  const resetFeed = (next: Record<string, string>, clearSort = false) => {
+    const updated = new URLSearchParams(next);
+    if (wide) updated.set("layout", "scenes");
+    if (!clearSort && order !== "default") updated.set("order", order);
+    setParams(updated);
+  };
+  const filtered = !!genre || order !== "default";
   const chooseFeed = (id: string) => resetFeed(id === "popular" ? {} : { collection: id });
 
   return (
@@ -138,13 +145,13 @@ export function Catalogue({ type }: { type: MediaType }) {
             <Select
               label="Browse by genre"
               value={genre ? String(genre.id) : ""}
-              onChange={(id) => resetFeed(id ? { genre: id } : {})}
+              onChange={(id) => resetFeed(id ? { collection: selected.id, genre: id } : { collection: selected.id })}
             >
               <option value="">All genres</option>
               {genres.data.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </Select>
           ) : (
-            <button className="h-11 rounded-ctl border border-rim text-sm" onClick={() => void genres.refetch()}>Retry genres</button>
+            <button data-action="secondary" className="h-11 rounded-ctl border border-rim text-sm" type="button" disabled={genres.isFetching} onClick={() => void genres.refetch()}>Retry genres</button>
           )}
           <Select
             label="Sort titles"
@@ -166,10 +173,16 @@ export function Catalogue({ type }: { type: MediaType }) {
       </div>
 
       {genres.isError && <p className="mt-3 text-sm text-ink-dim">Genres couldn't load. {queryErrorMessage(genres.error)} You can still browse collections.</p>}
-      <div className={genre ? "mb-4 mt-5 flex items-center justify-between gap-2" : "mb-5"} aria-live="polite">
-        <h2 className={genre ? "font-display text-lg font-semibold" : "sr-only"}>{heading}</h2>
+      <div className={filtered ? "mb-4 mt-4 flex flex-wrap items-center gap-3" : "mb-5"} aria-live="polite">
+        <h2 className={filtered ? "font-display text-lg font-semibold" : "sr-only"}>{heading}</h2>
         {!loading && !feed.isError && (
-          <span className={genre ? "text-sm text-ink-dim" : "sr-only"}>{data.length} {data.length === 1 ? "title" : "titles"}</span>
+          <span className={filtered ? "text-sm text-ink-dim" : "sr-only"}>{data.length} {data.length === 1 ? "title" : "titles"}</span>
+        )}
+        {filtered && (
+          <button type="button" data-action="quiet" className="ml-auto"
+            onClick={() => resetFeed({ collection: selected.id }, true)}>
+            Reset filters
+          </button>
         )}
       </div>
       {loading ? (
@@ -179,12 +192,12 @@ export function Catalogue({ type }: { type: MediaType }) {
       ) : feed.isError ? (
         <div role="alert">
           <p className="text-sm text-ink-dim">Could not load this collection. {queryErrorMessage(feed.error)}</p>
-          <button className="mt-3 h-11 rounded-ctl bg-accent px-4 text-sm font-bold text-canvas" onClick={() => void feed.refetch()}>Try again</button>
+          <button data-action="primary" className="mt-3 h-11 rounded-ctl bg-accent px-4 text-sm font-bold text-canvas" type="button" disabled={feed.isFetching} onClick={() => void feed.refetch()}>Try again</button>
         </div>
       ) : !data.length ? (
         <div>
           <p className="text-sm text-ink-dim">No titles in this collection right now.</p>
-          <button className="mt-3 min-h-11 font-semibold" onClick={() => chooseFeed(selected.id === "popular" && !genre ? "top" : "popular")}>Browse another collection</button>
+          <button data-action="secondary" className="mt-3 min-h-11 font-semibold" onClick={() => chooseFeed(selected.id === "popular" && !genre ? "top" : "popular")}>Browse another collection</button>
         </div>
       ) : wide ? (
         <div className="scene-grid">

@@ -138,7 +138,7 @@ export function MediaRow({
         <p className="mt-3 text-sm text-ink-dim">
           {error}{" "}
           {onRetry ? (
-            <button type="button" onClick={onRetry} className="font-semibold text-ink underline underline-offset-2">Try again</button>
+            <button data-action="quiet" type="button" onClick={onRetry} className="font-semibold text-ink underline underline-offset-2">Try again</button>
           ) : "Check your connection and reload the page."}
         </p>
       </section>
@@ -233,6 +233,7 @@ export function MediaRow({
         <AnimatePresence>
           {canLeft && (
             <motion.button
+              data-action="icon"
               type="button"
               initial={{ opacity: 0, x: -4, y: "-50%" }}
               animate={{ opacity: 1, x: 0, y: "-50%" }}
@@ -257,6 +258,7 @@ export function MediaRow({
         <AnimatePresence>
           {canRight && (
             <motion.button
+              data-action="icon"
               type="button"
               initial={{ opacity: 0, x: 4, y: "-50%" }}
               animate={{ opacity: 1, x: 0, y: "-50%" }}

@@ -1,12 +1,12 @@
+import { ChoiceGroup } from "../components/shared/ChoiceGroup";
 import { queryErrorMessage, standardQueryOptions } from "../components/shared/catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useState } from "react";
 import { MediaCard } from "../components/shared/MediaCard";
 
 import { fetchTrendingAll, fetchUpcomingMovies } from "../services/tmdb";
-import { EXPO_OUT, SPRING_SNAPPY } from "../services/motion";
+import { EXPO_OUT } from "../services/motion";
 import type { MediaItem } from "../types/media";
 
 const STAGGER_STEP = 0.032;
@@ -22,80 +22,6 @@ const TABS: { id: FeedTab; label: string }[] = [
   { id: "trending", label: "Trending Now" },
   { id: "upcoming", label: "Coming Soon" },
 ];
-
-function TabControl({
-  value,
-  onChange,
-}: {
-  value: FeedTab;
-  onChange: (next: FeedTab) => void;
-}) {
-  const buttonsRef = useRef(new Map<FeedTab, HTMLButtonElement>());
-
-  const move = (direction: 1 | -1) => {
-    const index = TABS.findIndex((tab) => tab.id === value);
-    const next = TABS[(index + direction + TABS.length) % TABS.length];
-    onChange(next.id);
-    buttonsRef.current.get(next.id)?.focus();
-  };
-
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      event.preventDefault();
-      move(1);
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      event.preventDefault();
-      move(-1);
-    }
-  };
-
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Filter New and Popular"
-      onKeyDown={onKeyDown}
-      className="material-card inline-flex max-w-full rounded-ctl p-0.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden"
-    >
-      {TABS.map((tab) => {
-        const active = tab.id === value;
-        return (
-          <motion.button
-            key={tab.id}
-            ref={(el) => {
-              if (el) {
-                buttonsRef.current.set(tab.id, el);
-              } else {
-                buttonsRef.current.delete(tab.id);
-              }
-            }}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            tabIndex={active ? 0 : -1}
-            whileTap={{ scale: 0.96 }}
-            transition={SPRING_SNAPPY}
-            onClick={() => onChange(tab.id)}
-            className="relative rounded-ctl px-3.5 py-1.5 text-xs transition-colors duration-250 ease-in-out max-lg:min-h-11 max-lg:px-4 max-lg:text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 [@media(pointer:coarse)]:text-sm max-sm:shrink-0"
-          >
-            {active && (
-              <motion.span
-                layoutId="new-popular-tab"
-                aria-hidden="true"
-                transition={SPRING_SNAPPY}
-                className="absolute inset-0 rounded-ctl border border-white/10 bg-surface-2"
-              />
-            )}
-            <span
-              className={`relative font-medium ${active ? "text-ink" : "text-ink-dim"}`}
-            >
-              {tab.label}
-            </span>
-          </motion.button>
-        );
-      })}
-    </div>
-  );
-}
 
 function SectionHeader({ title, count }: { title: string; count?: number }) {
   return (
@@ -130,6 +56,7 @@ function PosterGrid({
       <p className="mt-3 text-sm text-ink-dim">
         Could not load this section. {error}{" "}
         <button
+          data-action="quiet"
           type="button"
           onClick={onRetry}
           className="font-semibold text-ink underline underline-offset-2 transition-colors duration-250 ease-in-out hover:text-white"
@@ -194,7 +121,7 @@ export function NewAndPopularPage() {
         <h1 className="catalogue-title">
           New &amp; Popular
         </h1>
-        <TabControl value={tab} onChange={setTab} />
+        <ChoiceGroup label="Filter New and Popular" options={TABS} value={tab} onChange={setTab} />
       </div>
 
       {(tab === "all" || tab === "trending") && (

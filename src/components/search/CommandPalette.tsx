@@ -1,3 +1,4 @@
+import { ChoiceGroup } from "../shared/ChoiceGroup";
 import { standardQueryOptions } from "../shared/catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
@@ -137,7 +138,9 @@ function RecentSection({
         </span>
         {recent.length > 1 && (
           <button
+            data-action="quiet"
             type="button"
+            aria-label="Clear recent searches"
             onClick={onClear}
             className="flex min-h-9 items-center px-1 text-xs text-ink-dim transition-colors duration-[250ms] ease-smooth hover:text-ink max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
           >
@@ -211,7 +214,7 @@ function TrendingSection({
             ? trending.error.message
             : "Check your TMDB connection and try again."}
         </p>
-        <button className="mt-2 min-h-11 text-sm font-semibold text-ink underline" type="button" onClick={() => void trending.refetch()}>Try again</button>
+        <button data-action="quiet" className="mt-2 min-h-11 text-sm font-semibold text-ink underline" type="button" onClick={() => void trending.refetch()}>Try again</button>
       </div>
     );
   }
@@ -354,7 +357,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
       panelRef.current?.querySelectorAll<HTMLElement>(
         "button, input, select, [href]",
       ) ?? [],
-    ).filter((el) => !el.hasAttribute("disabled"));
+    ).filter((el) => el.tabIndex >= 0 && !el.hasAttribute("disabled"));
     if (focusables.length === 0) {
       return;
     }
@@ -400,7 +403,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
     );
   } else if (isLoading || raw.trim() !== trimmed) {
     resultsContent = (
-      <div className="space-y-1 py-2" aria-hidden="true">
+      <div className="space-y-1 py-2" role="status" aria-busy="true" aria-label="Searching titles">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="flex items-center gap-3 px-4 py-2">
             <div className="shimmer h-14 w-9 rounded-ctl" />
@@ -422,6 +425,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
             : "Something went wrong while searching TMDB."}
         </p>
         <button
+          data-action="primary"
           type="button"
           onClick={() => refetch()}
           className="mt-3 rounded-ctl bg-accent px-3.5 py-1.5 text-xs font-semibold text-canvas transition-colors duration-[250ms] ease-smooth hover:bg-white/80 max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11"
@@ -442,11 +446,12 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
         <p className="text-ink">
           No {typeText} found for &ldquo;{trimmed}&rdquo;.
         </p>
-        <p className="mt-1">
-          {typeFilter !== "all"
-            ? "Try switching the filter to All or search another title."
-            : "Try another title."}
-        </p>
+        {typeFilter !== "all" ? (
+          <button type="button" data-action="secondary" className="mt-3" onClick={() => {
+            setTypeFilter("all");
+            inputRef.current?.focus();
+          }}>Show all types</button>
+        ) : <p className="mt-1">Try another title.</p>}
       </div>
     );
   } else {
@@ -502,6 +507,12 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
         <Command
           shouldFilter={false}
           loop
+          onKeyDownCapture={(event) => {
+            // Let focused buttons activate themselves, not the highlighted search result.
+            if (event.key === "Enter" && event.target instanceof HTMLButtonElement) {
+              event.stopPropagation();
+            }
+          }}
           label="Search movies and series"
           className="flex flex-col overflow-hidden"
         >
@@ -533,39 +544,15 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
                 <X size={14} aria-hidden="true" />
               </button>
             )}
-            <button type="button" onClick={onClose} aria-label="Close search"
+            <button data-action="quiet" type="button" onClick={onClose} aria-label="Close search"
               className="min-h-11 shrink-0 rounded-ctl px-2 text-sm font-semibold text-ink-dim transition-colors hover:text-white">
               Close
             </button>
           </div>
 
-          <div
-            role="radiogroup"
-            aria-label="Filter results by type"
-            className="flex items-center gap-1.5 border-b border-hairline px-4 py-2"
-          >
-            {FILTER_OPTIONS.map((option) => {
-              const selected = typeFilter === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    setTypeFilter(option.id);
-                    inputRef.current?.focus();
-                  }}
-                  className={`rounded-ctl border px-3 py-1 text-xs font-medium transition-colors duration-[250ms] ease-smooth max-lg:min-h-11 max-lg:px-4 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 ${
-                    selected
-                      ? "border-white/25 bg-white/[0.14] text-ink"
-                      : "border-hairline bg-white/[0.03] text-ink-dim hover:border-white/15 hover:bg-white/[0.08] hover:text-ink"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
+          <div className="flex items-center border-b border-hairline px-4 py-2">
+            <ChoiceGroup label="Filter results by type" options={FILTER_OPTIONS}
+              value={typeFilter} onChange={setTypeFilter} />
           </div>
 
           <Command.List className="max-h-[50vh] overflow-y-auto overscroll-contain [@media(pointer:coarse)]:max-h-[60dvh]">

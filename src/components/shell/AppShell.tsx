@@ -10,17 +10,9 @@ import { BottomNav } from "./BottomNav";
 import { TopBar } from "./TopBar";
 
 const DESKTOP_QUERY = window.matchMedia("(min-width: 1024px)");
-// any-pointer keeps an iPad with a trackpad attached on the touch side
-const ANY_COARSE_QUERY = window.matchMedia("(any-pointer: coarse)");
-
 function subscribeDesktop(onChange: () => void) {
   DESKTOP_QUERY.addEventListener("change", onChange);
   return () => DESKTOP_QUERY.removeEventListener("change", onChange);
-}
-
-function subscribeAnyCoarse(onChange: () => void) {
-  ANY_COARSE_QUERY.addEventListener("change", onChange);
-  return () => ANY_COARSE_QUERY.removeEventListener("change", onChange);
 }
 
 function isTheaterRoute(pathname: string) {
@@ -33,12 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pickerOpen = useProfileStore((state) => state.pickerOpen);
   const { pathname } = useLocation();
   const isDesktop = useSyncExternalStore(subscribeDesktop, () => DESKTOP_QUERY.matches);
-  const isTouchDevice = useSyncExternalStore(
-    subscribeAnyCoarse,
-    () => ANY_COARSE_QUERY.matches,
-  );
-  // both matches and the pathname resolve on the first render, so the sidebar cannot flash before theater detection
-  const isTheater = isTouchDevice && isTheaterRoute(pathname);
+  const isTheater = isTheaterRoute(pathname);
 
   // dvh keeps the bottom nav clear of mobile browser chrome; vh fallback for old WebKit
   return (

@@ -29,6 +29,7 @@ export function SavedEpisodes({ tvId, title, onResume }: SavedEpisodesProps) {
           const fraction = e.finished ? 1 : progressFraction(e.positionSeconds, e.durationSeconds);
           return (
             <button
+              data-action="episode"
               type="button"
               key={label}
               aria-label={`${title}, ${label}, ${e.finished ? "play again" : "resume at " + time}`}

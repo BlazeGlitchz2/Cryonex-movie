@@ -151,6 +151,7 @@ function EpisodeRow({
   const hasSavedPosition = (savedPositionSeconds ?? 0) >= RESUME_MIN_SECONDS;
   return (
     <motion.button
+      data-action="episode"
       type="button"
       onClick={() => onPlay(episode.episodeNumber)}
       aria-label={
@@ -312,6 +313,7 @@ function EpisodesSection({
             Episodes could not be loaded. {episodesQuery.error.message}
           </p>
           <button
+            data-action="quiet"
             type="button"
             onClick={() => episodesQuery.refetch()}
             className="mt-3 rounded-ctl bg-accent px-4 py-2 text-sm font-semibold text-canvas transition-colors duration-250 ease-in-out hover:bg-white/80"
@@ -376,6 +378,7 @@ function SimilarCard({
       className="detail-related group relative overflow-hidden rounded-card text-left transition-colors duration-250 ease-in-out hover:border-white/15"
     >
       <button
+        data-action="tile"
         type="button"
         onClick={() => onOpen(tile)}
         aria-label={`Open details for ${tile.title}`}
@@ -416,6 +419,7 @@ function SimilarCard({
         </div>
       </button>
       <motion.button
+        data-action="save"
         type="button"
         whileTap={{ scale: 0.94, transition: SPRING_SNAPPY }}
         onClick={() =>
@@ -774,6 +778,7 @@ function DetailOverlay({
           onKeyDown={onPanelKeyDown}
         >
           <button
+            data-action="icon"
             ref={closeRef}
             type="button"
             onClick={onClose}
@@ -785,6 +790,7 @@ function DetailOverlay({
 
           {trail.length > 0 && (
             <button
+              data-action="icon"
               type="button"
               onClick={() => {
                 setTrailerLiveKey(null);
@@ -878,6 +884,7 @@ function DetailOverlay({
                       >
                         <motion.div variants={controlsRise}>
                           <motion.button
+                            data-action="primary"
                             type="button"
                             whileTap={{ scale: 0.96 }}
                             transition={SPRING_SNAPPY}
@@ -898,6 +905,7 @@ function DetailOverlay({
                         </motion.div>
                         <motion.div variants={controlsRise}>
                           <motion.button
+                            data-action="save"
                             type="button"
                             whileTap={{ scale: 0.94 }}
                             transition={SPRING_SNAPPY}
@@ -931,6 +939,7 @@ function DetailOverlay({
                         {trailerKey && (
                           <motion.div variants={controlsRise}>
                             <motion.button
+                              data-action="secondary"
                               type="button"
                               whileTap={{ scale: 0.94 }}
                               transition={SPRING_SNAPPY}
@@ -972,6 +981,7 @@ function DetailOverlay({
                       {queryErrorMessage(detailsQuery.error) ??
                         "Unknown error."}{" "}
                       <button
+                        data-action="quiet"
                         type="button"
                         onClick={() => detailsQuery.refetch()}
                         className="font-semibold text-ink underline underline-offset-2 transition-colors duration-250 ease-in-out hover:text-white"

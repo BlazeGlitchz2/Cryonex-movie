@@ -13,7 +13,7 @@ art changes with each title; the surrounding shell stays quiet.
   Source controls stay in the library, title details and theater.
 - The single document scroller remains `#canvas-scroll`. The masthead
   darkens as the panorama leaves view. Phone layouts swap the desktop
-  links for the bottom dock; touch theater hides both navigation surfaces.
+  links for the bottom dock; the theater has its own header at every width.
 - The native window retains under-window vibrancy and the overlay title
   bar. The web app does not claim native vibrancy. Profiles, window glass,
   ambient art and other preferences continue to use the existing stores.
@@ -48,7 +48,20 @@ art changes with each title; the surrounding shell stays quiet.
    Providers may ignore them. Keep the saved time available for manual
    seeking. Restart clears only the selected episode. No profile or
    progress data is sent to another viewer's store.
-4. Verify with `node --test tests/watch-progress.mjs`, `npm run lint`
+4. Keep every action outside the frame. The standard theater pairs a
+   16:9 screen with an episode guide. Wide mode moves the guide below
+   the picture. Browser fullscreen retains only a way out and any
+   supported native controls. Direct seek, play and mute controls only
+   appear when the frame exposes a readable, loaded video. Other players
+   keep their own controls. Loading timeouts offer retry or source change.
+5. When changing episode, source or resume request, leave only one
+   player attached. The bookmark form and player are siblings: use
+   distinct keys for the same session. Never report a seek as completed
+   just because it was requested.
+6. Prefer the scoped actions in `src/styles/controls.css`. Keep touch
+   targets at least 44px, with visible keyboard focus, real disabled
+   states and a selected state that doesn't depend only on color.
+7. Verify with `node --test tests/*.mjs`, `npm run lint`
    and `npm run build`. Browser QA must use an isolated profile and a
    controlled local player, never the owner's watch history.
 

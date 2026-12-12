@@ -177,6 +177,7 @@ function ProfileEditor({
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
         <button
+          data-action="primary"
           type="submit"
           disabled={!valid}
           className="flex h-11 items-center rounded-ctl bg-accent px-7 text-sm font-bold text-canvas transition duration-[250ms] ease-in-out hover:bg-white/80 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
@@ -185,6 +186,7 @@ function ProfileEditor({
         </button>
         {!isNew && (
           <button
+            data-action={armed ? "danger" : "secondary"}
             type="button"
             disabled={isLast}
             title={isLast ? "The last profile cannot be deleted." : undefined}
@@ -209,6 +211,7 @@ function ProfileEditor({
           </button>
         )}
         <button
+          data-action="quiet"
           type="button"
           onClick={onBack}
           className="rounded-ctl border border-hairline px-4 py-2 text-sm text-ink-dim transition duration-[250ms] ease-in-out hover:bg-surface-2 active:scale-[0.96] max-lg:min-h-11"
@@ -367,6 +370,7 @@ function ManageProfilesPanel({ onClose }: { onClose: () => void }) {
             )}
           </div>
           <button
+            data-action="icon"
             ref={closeRef}
             type="button"
             autoFocus

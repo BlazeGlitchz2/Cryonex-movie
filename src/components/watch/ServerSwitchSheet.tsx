@@ -29,18 +29,19 @@ import type { StreamProvider } from "../../types/media";
 interface ServerSwitchSheetProps {
   open: boolean;
   onClose: () => void;
+  onSelectProvider?: (id: string) => void;
 }
 
-export function ServerSwitchSheet({ open, onClose }: ServerSwitchSheetProps) {
+export function ServerSwitchSheet({ open, onClose, onSelectProvider }: ServerSwitchSheetProps) {
   return createPortal(
     <AnimatePresence>
-      {open && <SheetSurface onClose={onClose} />}
+      {open && <SheetSurface onClose={onClose} onSelectProvider={onSelectProvider} />}
     </AnimatePresence>,
     document.body,
   );
 }
 
-function SheetSurface({ onClose }: { onClose: () => void }) {
+function SheetSurface({ onClose, onSelectProvider }: Omit<ServerSwitchSheetProps, "open">) {
   const providers = useAppStore((state) => state.providers);
   const activeProviderId = useAppStore((state) => state.activeProviderId);
   const setActiveProvider = useAppStore((state) => state.setActiveProvider);
@@ -129,8 +130,11 @@ function SheetSurface({ onClose }: { onClose: () => void }) {
   );
 
   const selectProvider = (id: string) => {
-    setActiveProvider(id);
-    recordRecentServer(id);
+    if (onSelectProvider) onSelectProvider(id);
+    else {
+      setActiveProvider(id);
+      recordRecentServer(id);
+    }
     onClose();
   };
 
@@ -223,7 +227,7 @@ function SheetSurface({ onClose }: { onClose: () => void }) {
         animate="animate"
         exit="exit"
         onKeyDown={onPanelKeyDown}
-        className="material-modal flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[24px] outline-none landscape:max-h-[86dvh] landscape:max-w-[680px] landscape:rounded-hero"
+        className="source-sheet material-modal flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[24px] outline-none landscape:max-h-[86dvh] landscape:max-w-[680px] landscape:rounded-hero"
       >
         <div className="shrink-0 border-b border-hairline px-5 pb-3 pt-4">
           <div className="flex items-start justify-between gap-3">

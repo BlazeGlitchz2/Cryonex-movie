@@ -350,7 +350,7 @@ export function SettingsPage() {
   const clearRecent = useSearchHistoryStore((state) => state.clearRecent);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-10 pt-6 sm:px-6 lg:px-8">
+    <div className="cx-settings mx-auto max-w-4xl px-4 pb-10 pt-6 sm:px-6 lg:px-8">
       <motion.div variants={stagger} initial="hidden" animate="show">
         <motion.h1
           variants={rise}
@@ -368,6 +368,7 @@ export function SettingsPage() {
         <nav className="mt-5 flex flex-wrap gap-x-2 gap-y-1" aria-label="Settings sections">
           {["Appearance", "Streaming sources", "Quick switch", "Your data", "About"].map((name) => (
             <button
+              data-action="quiet"
               type="button"
               key={name}
               className="min-h-11 rounded-ctl bg-white/5 px-3 text-sm font-medium transition-colors hover:bg-white/10"
@@ -461,6 +462,7 @@ export function SettingsPage() {
                     />
                     {wallpaperSet && (
                       <button
+                        data-action="secondary"
                         type="button"
                         onClick={() => {
                           try {
@@ -519,6 +521,7 @@ export function SettingsPage() {
                 </p>
               </div>
               <button
+                data-action="primary"
                 type="button"
                 onClick={() => setSourcesOpen(true)}
                 className="flex h-11 items-center justify-center rounded-lg bg-accent px-7 text-sm font-bold text-canvas transition duration-[250ms] ease-in-out hover:bg-white/80 active:scale-[0.96]"
@@ -575,6 +578,7 @@ export function SettingsPage() {
                   </span>
                 </div>
                 <button
+                  data-action="secondary"
                   type="button"
                   onClick={() => openQuickSwitchTarget(quickSwitchUrl)}
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-4 text-sm font-semibold text-ink transition-colors duration-[250ms] ease-in-out hover:bg-white/15 active:scale-[0.96]"
@@ -591,6 +595,7 @@ export function SettingsPage() {
                     normalizeQuickSwitchUrl(preset.url);
                   return (
                     <button
+                      data-action="choice"
                       key={preset.id}
                       type="button"
                       aria-pressed={selected}
@@ -616,6 +621,8 @@ export function SettingsPage() {
                 </label>
                 <input
                   id="quick-switch-url"
+                  aria-invalid={!!quickUrlError}
+                  aria-describedby={quickUrlError ? "quick-switch-error" : undefined}
                   type="url"
                   inputMode="url"
                   value={quickUrlDraft}
@@ -629,14 +636,16 @@ export function SettingsPage() {
                   className="min-h-11 min-w-0 flex-1 rounded-ctl border border-hairline bg-white/[0.04] px-3 text-sm text-ink placeholder:text-ink-dim focus:border-white/40 max-lg:text-base"
                 />
                 <button
+                  data-action="primary"
                   type="submit"
+                  disabled={!quickUrlDraft.trim() || quickUrlDraft === quickSwitchUrl}
                   className="min-h-11 shrink-0 rounded-lg bg-accent px-5 text-sm font-bold text-canvas transition-colors duration-[250ms] ease-in-out hover:bg-white/80 active:scale-[0.96]"
                 >
-                  Save URL
+                  {quickUrlDraft === quickSwitchUrl ? "Saved" : "Save URL"}
                 </button>
               </form>
               {quickUrlError && (
-                <p role="alert" className="text-xs text-red-400">
+                <p id="quick-switch-error" role="alert" className="text-xs text-red-400">
                   {quickUrlError}
                 </p>
               )}

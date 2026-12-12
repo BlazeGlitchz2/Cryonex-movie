@@ -1,6 +1,6 @@
+import { ChoiceGroup } from "../components/shared/ChoiceGroup";
 import { motion } from "framer-motion";
-import { useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PickTitle } from "../components/shared/Catalogue";
 import { MediaCard } from "../components/shared/MediaCard";
@@ -34,86 +34,6 @@ const toMediaItem = (entry: WatchlistEntry): MediaItem => ({
   releaseYear: entry.releaseYear,
   genreIds: [],
 });
-
-function SegmentedControl<T extends string>({
-  label,
-  layoutId,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  layoutId: string;
-  options: { id: T; label: string }[];
-  value: T;
-  onChange: (mode: T) => void;
-}) {
-  const buttonsRef = useRef(new Map<T, HTMLButtonElement>());
-
-  const move = (direction: 1 | -1) => {
-    const index = options.findIndex((option) => option.id === value);
-    const next = options[(index + direction + options.length) % options.length];
-    onChange(next.id);
-    buttonsRef.current.get(next.id)?.focus();
-  };
-
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      event.preventDefault();
-      move(1);
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      event.preventDefault();
-      move(-1);
-    }
-  };
-
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      onKeyDown={onKeyDown}
-      className="material-card flex max-w-full rounded-ctl p-0.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden"
-    >
-      {options.map((option) => {
-        const active = option.id === value;
-        return (
-          <motion.button
-            key={option.id}
-            ref={(el) => {
-              if (el) {
-                buttonsRef.current.set(option.id, el);
-              } else {
-                buttonsRef.current.delete(option.id);
-              }
-            }}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            tabIndex={active ? 0 : -1}
-            whileTap={{ scale: 0.96 }}
-            transition={SPRING_SNAPPY}
-            onClick={() => onChange(option.id)}
-            className="relative rounded-ctl px-3 py-1.5 text-xs transition-colors duration-250 ease-in-out max-lg:min-h-11 max-lg:px-4 max-lg:text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 [@media(pointer:coarse)]:text-sm max-sm:shrink-0"
-          >
-            {active && (
-              <motion.span
-                layoutId={layoutId}
-                aria-hidden="true"
-                transition={SPRING_SNAPPY}
-                className="absolute inset-0 rounded-ctl border border-white/10 bg-surface-2"
-              />
-            )}
-            <span
-              className={`relative font-medium ${active ? "text-ink" : "text-ink-dim"}`}
-            >
-              {option.label}
-            </span>
-          </motion.button>
-        );
-      })}
-    </div>
-  );
-}
 
 export function MyListPage() {
   const watchlist = useAppStore((state) => state.watchlist);
@@ -171,7 +91,7 @@ export function MyListPage() {
             My List
           </h1>
           {watchlist.length > 0 && (
-            <span className="text-sm text-ink-dim">{countLabel}</span>
+            <span role="status" className="text-sm text-ink-dim">{countLabel}</span>
           )}
         </div>
         {watchlist.length > 0 && (
@@ -188,16 +108,14 @@ export function MyListPage() {
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
             />
-            <SegmentedControl
+            <ChoiceGroup
               label="Filter my list by type"
-              layoutId="mylist-filter-active"
               options={TYPE_OPTIONS}
               value={typeFilter}
               onChange={setTypeFilter}
             />
-            <SegmentedControl
+            <ChoiceGroup
               label="Sort my list"
-              layoutId="mylist-sort-active"
               options={SORT_OPTIONS}
               value={sortMode}
               onChange={setSortMode}
@@ -212,6 +130,7 @@ export function MyListPage() {
             here for later.
           </p>
           <Link
+            data-action="primary"
             to="/movies"
             className="mt-5 inline-flex h-11 items-center rounded-lg bg-white/10 px-7 text-sm font-bold text-ink transition-colors duration-250 ease-in-out hover:bg-white/20"
           >
@@ -224,6 +143,7 @@ export function MyListPage() {
             {search ? "Nothing in My List matches this search." : "Nothing saved in this category yet."}
           </p>
           <button
+            data-action="secondary"
             type="button"
             onClick={() => { setTypeFilter("all"); setFilterText(""); }}
             className="mt-5 inline-flex h-11 items-center rounded-lg bg-white/10 px-7 text-sm font-bold text-ink transition-colors duration-250 ease-in-out hover:bg-white/20"
