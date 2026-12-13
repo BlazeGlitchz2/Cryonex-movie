@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, ChevronLeft, ChevronRight, Clock, Play, Plus } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 
 import { fetchMediaDetails, tmdbImageUrl } from "../../services/tmdb";
@@ -16,6 +16,12 @@ import TmdbImage from "../shared/TmdbImage";
 import { useAverageColor } from "../watch/useAverageColor";
 import { formatRuntime, lineup, titleKey } from "./tonight";
 import "./discovery.css";
+
+const PHONE = window.matchMedia("(max-width: 620px)");
+function subscribePhone(listener: () => void) {
+  PHONE.addEventListener("change", listener);
+  return () => PHONE.removeEventListener("change", listener);
+}
 
 function FinishTime({ seconds }: { seconds: number }) {
   const [now, setNow] = useState(Date.now);
@@ -34,7 +40,7 @@ function FinishTime({ seconds }: { seconds: number }) {
   </span>;
 }
 
-function Feature({ item }: { item: MediaItem }) {
+function Feature({ item, reason }: { item: MediaItem; reason: string }) {
   const open = useUIStore((s) => s.openDetail);
   const saved = useAppStore((s) => s.isInWatchlist(item.id, item.mediaType));
   const toggle = useAppStore((s) => s.toggleWatchlist);
@@ -65,6 +71,7 @@ function Feature({ item }: { item: MediaItem }) {
 
   return (
     <div className="film-lead">
+      <span className="film-credit">{reason}</span>
       <TitleArt title={item.title} details={details} />
       <div className="film-facts">
         {item.voteAverage > 0 && <span className="film-rating" aria-label={"TMDB rating " + item.voteAverage.toFixed(1) + " out of 10"}>{item.voteAverage.toFixed(1)}<span>/10</span></span>}
@@ -107,7 +114,9 @@ export function BentoHero({ items, series, films, loading, error, onRetry }: Ben
   const picks = lineup(items, series, films);
   const [start, setStart] = useState(0);
   const [selected, setSelected] = useState(0);
-  const reduced = useReducedMotion();
+  const phone = useSyncExternalStore(subscribePhone, () => PHONE.matches);
+  const still = useAppStore((s) => s.cinema.still);
+  const reduced = useReducedMotion() || still;
   const touch = useRef<{ x: number; y: number } | null>(null);
   const rail = useRef<HTMLDivElement>(null);
   const choices = picks.length ? Array.from({ length: loading ? 1 : Math.min(3, picks.length) },
@@ -115,7 +124,7 @@ export function BentoHero({ items, series, films, loading, error, onRetry }: Ben
   const current = choices[selected] ? selected : 0;
   const active = choices[current]?.item;
   const art = active?.backdropPath || active?.posterPath;
-  const tint = useAverageColor(art ? tmdbImageUrl(art, "w500") : null);
+  const tint = useAverageColor(art && !phone ? tmdbImageUrl(art, "w500") : null);
 
   if (!active && loading) return <div className="film-stage shimmer" aria-busy aria-label="Loading featured titles" />;
   if (!active) return (
@@ -146,9 +155,8 @@ export function BentoHero({ items, series, films, loading, error, onRetry }: Ben
         if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const at = Array.from(rail.current?.children ?? []).indexOf(e.target as Element);
         const base = at < 0 ? current : at;
-        const vertical = at >= 0 && window.matchMedia("(min-width: 1101px)").matches;
-        const to = e.key === "ArrowLeft" || (vertical && e.key === "ArrowUp") ? base - 1
-          : e.key === "ArrowRight" || (vertical && e.key === "ArrowDown") ? base + 1
+        const to = e.key === "ArrowLeft" ? base - 1
+          : e.key === "ArrowRight" ? base + 1
           : e.key === "Home" && at >= 0 ? 0 : e.key === "End" && at >= 0 ? choices.length - 1 : null;
         if (to == null) return;
         e.preventDefault();
@@ -173,11 +181,11 @@ export function BentoHero({ items, series, films, loading, error, onRetry }: Ben
           <motion.div key={titleKey(active)} className="film-still" aria-hidden
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: reduced ? 0 : .24, ease: "easeInOut" }}>
-            {art && <TmdbImage path={art} size={active.backdropPath ? "w1280" : "w780"}
+            {art && <TmdbImage path={art} size={active.backdropPath && !phone ? "w1280" : "w780"}
               width={1280} height={720} fetchPriority="high" fallback={<span />} alt="" className="size-full object-cover" />}
           </motion.div>
         </AnimatePresence>
-        <Feature item={active} />
+        <Feature item={active} reason={choices[current].reason} />
         <span className="sr-only" aria-live="polite" aria-atomic>{active.title}. {choices[current].reason}</span>
       </div>
       {choices.length > 1 && <div className="film-selection">
@@ -201,7 +209,7 @@ export function BentoHero({ items, series, films, loading, error, onRetry }: Ben
                   className="size-full object-cover" width={342} height={192} />
                 {current === i && <Check size={20} strokeWidth={3} aria-hidden />}
               </span>
-              <span className="film-label"><span>{reason}</span><strong>{item.title}</strong></span>
+              <span className="film-label">{item.title}</span>
             </button>
           )}
         </div>

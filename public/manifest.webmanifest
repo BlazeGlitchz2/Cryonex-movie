@@ -6,8 +6,13 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#121312",
-  "theme_color": "#121312",
+  "background_color": "#080a10",
+  "theme_color": "#080a10",
+  "shortcuts": [
+    { "name": "Continue Watching", "url": "/continue" },
+    { "name": "My List", "url": "/my-list" },
+    { "name": "Movies", "url": "/movies" }
+  ],
   "icons": [
     {
       "src": "/icon-192.png",

@@ -9,7 +9,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   EXPO_IN,
@@ -43,6 +43,13 @@ const CIRCLE_BTN =
 const EXPAND =
   "dock-more flex items-center gap-2 overflow-hidden opacity-0 max-w-0 transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/dock:max-w-[13rem] group-hover/dock:opacity-100 group-focus-within/dock:max-w-[13rem] group-focus-within/dock:opacity-100 [@media(any-pointer:coarse)]:max-w-[13rem] [@media(any-pointer:coarse)]:opacity-100";
 
+// Match the CSS transport breakpoint; the phone dock only needs local watch state.
+const SHOW_TRANSPORT = window.matchMedia("(min-width: 681px) and (min-height: 501px), (min-width: 1024px)");
+function subscribeTransport(listener: () => void) {
+  SHOW_TRANSPORT.addEventListener("change", listener);
+  return () => SHOW_TRANSPORT.removeEventListener("change", listener);
+}
+
 export function MiniPlayerDock() {
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
@@ -64,23 +71,26 @@ export function MiniPlayerDock() {
   const season = entry?.season ?? null;
   const episode = entry?.episode ?? null;
 
+  const visible = entry !== undefined && !dismissed && !pathname.startsWith("/watch");
+  const transport = useSyncExternalStore(subscribeTransport, () => SHOW_TRANSPORT.matches);
+  const loadEpisodes = visible && isTv && transport;
   const detailsQuery = useQuery({
     queryKey: ["details", "tv", entry?.id],
     queryFn: () => fetchMediaDetails("tv", entry!.id),
-    enabled: isTv && entry !== undefined,
+    enabled: loadEpisodes,
     ...standardQueryOptions,
   });
   const episodesQuery = useQuery({
     queryKey: ["episodes", entry?.id, season],
     queryFn: () => fetchSeasonEpisodes(entry!.id, season!),
-    enabled: isTv && season !== null,
+    enabled: loadEpisodes && season !== null,
     ...standardQueryOptions,
   });
   // prev across a season boundary needs the previous season's episode count
   const prevSeasonQuery = useQuery({
     queryKey: ["episodes", entry?.id, season !== null ? season - 1 : null],
     queryFn: () => fetchSeasonEpisodes(entry!.id, season! - 1),
-    enabled: isTv && season !== null && season > 1 && episode === 1,
+    enabled: loadEpisodes && season !== null && season > 1 && episode === 1,
     ...standardQueryOptions,
   });
 
@@ -159,9 +169,6 @@ export function MiniPlayerDock() {
     entry?.durationSeconds,
   );
 
-  // the theater page is the full experience, the dock never floats over it
-  const visible =
-    entry !== undefined && !dismissed && !pathname.startsWith("/watch");
 
   const resumeLabel = entry?.finished ? `Watch ${entry.title} again`
     : (entry?.positionSeconds ?? 0) >= RESUME_MIN_SECONDS
@@ -192,6 +199,8 @@ export function MiniPlayerDock() {
             y: -3,
             transition: SPRING_CARD,
           }}
+          role="region"
+          aria-label="Quick resume"
           className="cx-resume material-dock group/dock fixed left-1/2 z-40 flex w-max -translate-x-1/2 items-center gap-3 rounded-hero px-5 py-2.5 dock-bottom max-lg:w-[calc(100vw-2rem)] max-lg:gap-2 max-lg:px-3 max-lg:max-w-[calc(100vw-2rem)] max-lg:dock-bottom-raised md:max-w-2xl lg:max-w-3xl"
         >
           {/* hairline catch-light along the dock rim, not a glow */}
@@ -213,9 +222,8 @@ export function MiniPlayerDock() {
 
           {entry.backdropPath ? (
             <TmdbImage
-              // tmdb.ts exposes no w300 size; w500 is the smallest allowed
               path={entry.backdropPath}
-              size="w500"
+              size="w342"
               alt=""
               width={44}
               height={44}
@@ -225,7 +233,7 @@ export function MiniPlayerDock() {
             <TmdbImage
               key={entry.posterPath}
               path={entry.posterPath}
-              size="w500"
+              size="w342"
               alt=""
               width={44}
               height={44}

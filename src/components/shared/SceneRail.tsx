@@ -70,7 +70,7 @@ interface Props {
 
 export function SceneRail({ title, items, loading, error, onRetry, actionTo, children, ranked }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const [artLimit, setArtLimit] = useState(8);
+  const [artLimit, setArtLimit] = useState(2);
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   useEffect(() => {
@@ -86,7 +86,8 @@ export function SceneRail({ title, items, loading, error, onRetry, actionTo, chi
       }
     };
     el.scrollLeft = 0;
-    setArtLimit(8);
+    // Two cards render immediately. Measure each rail before fetching overscan art.
+    setArtLimit(2);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);

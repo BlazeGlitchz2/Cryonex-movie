@@ -6,6 +6,8 @@ import ManageProfilesModal from "../profile/ManageProfilesModal";
 import { WhoIsWatchingGate } from "../profile/WhoIsWatchingGate";
 import { EXPO_OUT } from "../../services/motion";
 import { useProfileStore } from "../../store/useProfileStore";
+import { AmbientBackdrop } from "./AmbientBackdrop";
+import "./platform.css";
 import { BottomNav } from "./BottomNav";
 import { TopBar } from "./TopBar";
 
@@ -30,6 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // dvh keeps the bottom nav clear of mobile browser chrome; vh fallback for old WebKit
   return (
     <div className="relative flex h-screen overflow-hidden [@supports(height:100dvh)]:h-dvh">
+      {isDesktop && !pickerOpen && !isTheater && <AmbientBackdrop />}
       <div inert={pickerOpen} className="flex min-w-0 flex-1">
         <div className="scope-shell relative flex min-w-0 flex-1 flex-col">
           {/* TopBar owns its own launch entrance (motion.header) */}

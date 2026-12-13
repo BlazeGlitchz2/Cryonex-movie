@@ -190,7 +190,7 @@ function WallpaperVideo({ src }: { src: string }) {
     }
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
-      if (query.matches) {
+      if (query.matches || document.hidden) {
         video.pause();
       } else {
         void video.play().catch(() => {
@@ -200,7 +200,11 @@ function WallpaperVideo({ src }: { src: string }) {
     };
     sync();
     query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      query.removeEventListener("change", sync);
+    };
   }, [src]);
   return (
     <video
@@ -208,7 +212,6 @@ function WallpaperVideo({ src }: { src: string }) {
       src={src}
       // WKWebView can sit on the first frame without an explicit preload
       preload="auto"
-      autoPlay
       muted
       loop
       playsInline
@@ -218,42 +221,35 @@ function WallpaperVideo({ src }: { src: string }) {
   );
 }
 
-function useWallpaper(): Wallpaper {
+function useWallpaper(enabled: boolean): Wallpaper {
   const [wallpaper, setWallpaper] = useState<Wallpaper>(null);
   useEffect(() => {
+    if (!enabled) return;
+    let revision = 0;
     let objectUrl: string | null = null;
-    let cancelled = false;
-    const refresh = () => {
+    const refresh = (event?: StorageEvent) => {
+      if (event?.key && event.key !== WALLPAPER_KEY) return;
+      const request = ++revision;
       void loadWallpaper().then((next) => {
-        if (cancelled) {
-          if (next && next.kind !== "dataurl") {
-            URL.revokeObjectURL(next.url);
-          }
+        const url = next && next.kind !== "dataurl" ? next.url : null;
+        if (request !== revision) {
+          if (url) URL.revokeObjectURL(url);
           return;
         }
-        setWallpaper((prev) => {
-          if (prev && prev.kind !== "dataurl") {
-            URL.revokeObjectURL(prev.url);
-          }
-          if (next && next.kind !== "dataurl") {
-            objectUrl = next.url;
-          }
-          return next;
-        });
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = url;
+        setWallpaper(next);
       });
     };
     refresh();
-    // Settings bumps the meta string, so storage events cover same tab
-    // and cross tab alike
     window.addEventListener("storage", refresh);
     return () => {
-      cancelled = true;
+      revision++;
       window.removeEventListener("storage", refresh);
-      if (objectUrl !== null) {
-        URL.revokeObjectURL(objectUrl);
-      }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setWallpaper(null);
     };
-  }, []);
+  }, [enabled]);
   return wallpaper;
 }
 
@@ -266,7 +262,7 @@ export function AmbientBackdrop() {
   const ambientIntensity = useAppearanceStore(
     (state) => state.ambientIntensity,
   );
-  const wallpaper = useWallpaper();
+  const wallpaper = useWallpaper(ambientBackdrop === "custom");
 
   // intensity 0-100 maps to a 0.5x..1.8x light multiplier
   const k = 0.5 + (ambientIntensity / 100) * 1.3;

@@ -4,7 +4,6 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { MiniPlayerDock } from "./components/dock/MiniPlayerDock";
-import { AmbientBackdrop } from "./components/shell/AmbientBackdrop";
 import { AppShell } from "./components/shell/AppShell";
 import CommandPalette from "./components/search/CommandPalette";
 import SourcesModal from "./components/settings/SourcesModal";
@@ -25,13 +24,22 @@ import { TmdbError } from "./services/tmdb";
 import HomePage from "./pages/HomePage";
 
 // Route-level code splitting: secondary pages stay split, Home stays eager for instant boot paint.
-const ContinueWatchingPage = lazy(() => import("./pages/ContinueWatchingPage"));
-const MoviesPage = lazy(() => import("./pages/MoviesPage"));
-const MyListPage = lazy(() => import("./pages/MyListPage"));
-const NewAndPopularPage = lazy(() => import("./pages/NewAndPopularPage"));
-const SeriesPage = lazy(() => import("./pages/SeriesPage"));
-const SettingsPage = lazy(() => import("./pages/SettingsPage"));
-const WatchPage = lazy(() => import("./pages/WatchPage"));
+const routes = {
+  "/continue": () => import("./pages/ContinueWatchingPage"),
+  "/movies": () => import("./pages/MoviesPage"),
+  "/my-list": () => import("./pages/MyListPage"),
+  "/new": () => import("./pages/NewAndPopularPage"),
+  "/series": () => import("./pages/SeriesPage"),
+  "/settings": () => import("./pages/SettingsPage"),
+  "/watch": () => import("./pages/WatchPage"),
+};
+const ContinueWatchingPage = lazy(routes["/continue"]);
+const MoviesPage = lazy(routes["/movies"]);
+const MyListPage = lazy(routes["/my-list"]);
+const NewAndPopularPage = lazy(routes["/new"]);
+const SeriesPage = lazy(routes["/series"]);
+const SettingsPage = lazy(routes["/settings"]);
+const WatchPage = lazy(routes["/watch"]);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -155,37 +163,27 @@ function RoutedApp() {
   }, [providers]);
 
   useEffect(() => {
-    // warm the route chunks in idle time so Movies, Series and Watch open
-    // without a cold module fetch; Watch first, it is the heaviest tap
-    const prefetchRoutes = () => {
-      void import("./pages/WatchPage");
-      void import("./pages/MoviesPage");
-      void import("./pages/SeriesPage");
-      void import("./pages/NewAndPopularPage");
-      void import("./pages/MyListPage");
-      void import("./pages/ContinueWatchingPage");
-      void import("./pages/SettingsPage");
+    // Warm only the intended destination, never a whole theater on a cold Home visit.
+    if (choosingProfile) return;
+    const warmed = new Set<string>();
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    const warm = (event: Event) => {
+      if (connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
+      if (event.type === "pointerover" && (event as PointerEvent).pointerType !== "mouse") return;
+      const link = event.target instanceof Element && event.target.closest("a");
+      if (!link || link.origin !== window.location.origin) return;
+      const path = link.pathname.startsWith("/watch/") ? "/watch" : link.pathname;
+      if (!Object.hasOwn(routes, path) || warmed.has(path)) return;
+      warmed.add(path);
+      void routes[path as keyof typeof routes]().catch(() => warmed.delete(path));
     };
-    const idleWindow = window as unknown as {
-      requestIdleCallback?: (
-        callback: () => void,
-        options?: { timeout: number },
-      ) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-    if (idleWindow.requestIdleCallback && idleWindow.cancelIdleCallback) {
-      const handle = idleWindow.requestIdleCallback(prefetchRoutes, {
-        timeout: 4000,
-      });
-      return () => idleWindow.cancelIdleCallback?.(handle);
-    }
-    const handle = window.setTimeout(prefetchRoutes, 2500);
-    return () => window.clearTimeout(handle);
-  }, []);
+    const intents = ["pointerover", "pointerdown", "focusin"];
+    intents.forEach((type) => document.addEventListener(type, warm));
+    return () => intents.forEach((type) => document.removeEventListener(type, warm));
+  }, [choosingProfile]);
 
   return (
     <>
-      <AmbientBackdrop />
       <DeepLinkHandler />
       <AppShell>
         <AnimatePresence
@@ -242,6 +240,8 @@ export default function App() {
   useLayoutEffect(() => {
     const root = document.documentElement.dataset;
     root.tone = cinema.tone;
+    const tint = getComputedStyle(document.documentElement).getPropertyValue("--scope-night").trim();
+    if (tint) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tint);
     root.compact = String(cinema.compact);
     root.still = String(cinema.still);
   }, [cinema]);

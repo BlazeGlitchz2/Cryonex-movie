@@ -224,21 +224,20 @@
   outline: 3px solid var(--scope-ice);
   outline-offset: 2px;
 }
-.scope-drawer :is(a,button):not(.scope-icon), .scope-mobile [role=menuitemradio] {
+.scope-drawer :is(a,button):not(.scope-icon) {
   min-height: var(--cx-target);
   touch-action: manipulation;
 }
-.scope-drawer :is(a,button):hover, .scope-mobile [role=menuitemradio]:hover,
+.scope-drawer :is(a,button):hover,
 .cx-resume button:not(:disabled,.dock-play):hover {
   background-color: var(--cx-tool-hover);
   color: var(--cx-paper);
 }
-.scope-drawer a[aria-current=page], .scope-mobile [role=menuitemradio][aria-checked=true],
+.scope-drawer a[aria-current=page],
 .scope-mobile > button[aria-expanded=true] {
   background-color: var(--cx-selected);
   color: var(--scope-ice);
 }
-.scope-mobile [role=menu] { overflow-y: auto; max-height: calc(100dvh - 110px); background-color: #101722; }
 .scope-mobile :is([aria-current=page],[aria-expanded=true]) > span:last-child { color: var(--scope-ice); }
 .cx-resume button { min-height: var(--cx-target); min-width: var(--cx-target); touch-action: manipulation; }
 .cx-resume button:disabled { cursor: not-allowed; opacity: .4; }

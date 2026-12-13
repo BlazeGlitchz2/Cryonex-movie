@@ -65,6 +65,16 @@ export function ContinueWatchingRow() {
   return <ProfileQueue key={profile} profile={profile} />;
 }
 
+// Do not cover the in-page resume controls with a floating copy on small screens.
+function observeQueue(row: HTMLElement | null) {
+  if (!row || !("IntersectionObserver" in window)) return;
+  const observer = new IntersectionObserver(([entry]) => {
+    row.toggleAttribute("data-in-view", entry.isIntersecting);
+  }, { root: document.getElementById("canvas-scroll"), rootMargin: "-68px 0px -72px 0px" });
+  observer.observe(row);
+  return () => observer.disconnect();
+}
+
 function ProfileQueue({ profile }: { profile: string | null }) {
   const history = useAppStore((s) => s.continueWatching);
   const saved = useAppStore((s) => s.episodeProgress);
@@ -80,7 +90,7 @@ function ProfileQueue({ profile }: { profile: string | null }) {
 
   if (!entries.length) return null;
   return (
-    <section className="queue-home" aria-label="Continue Watching">
+    <section ref={observeQueue} className="queue-home" aria-label="Continue Watching">
       <div className="queue-heading">
         <h2><Link to="/continue">Continue Watching<ChevronRight size={17} aria-hidden /></Link></h2>
         <Link data-action="quiet" to="/continue?view=progress">See all ({entries.length})</Link>

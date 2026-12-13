@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowLeft,
   Check,
   Menu,
   History,
@@ -72,6 +73,8 @@ function LibraryMenu() {
 
 export function TopBar({ desktop }: { desktop: boolean }) {
   const { pathname } = useLocation();
+  const native = "__TAURI_INTERNALS__" in window;
+  const standalone = native || window.matchMedia("(display-mode: standalone)").matches;
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const canvas = document.getElementById("canvas-scroll");
@@ -133,10 +136,17 @@ export function TopBar({ desktop }: { desktop: boolean }) {
       className="scope-mast"
       data-bleed={pathname === "/"}
       data-scrolled={scrolled}
-      data-native={"__TAURI_INTERNALS__" in window}
+      data-native={native}
       data-tauri-drag-region
     >
+      {native && <div className="scope-window-grip" data-tauri-drag-region aria-hidden />}
       <div className="scope-home">
+        {desktop && standalone && (
+          <button className="scope-icon" type="button" aria-label="Go back" title="Go back"
+            disabled={!(window.history.state?.idx > 0)} onClick={() => navigate(-1)}>
+            <ArrowLeft size={20} aria-hidden />
+          </button>
+        )}
         {desktop && <LibraryMenu />}
         <Link to="/" aria-label="Cryonex home" onClick={() => document.getElementById("canvas-scroll")?.scrollTo(0, 0)}>
           <Signature />
@@ -150,9 +160,10 @@ export function TopBar({ desktop }: { desktop: boolean }) {
         ))}
       </nav>}
       <div className="scope-tools">
-        <button type="button" className="scope-icon" title="Search (⌘K / Ctrl+K)"
+        <button type="button" className="scope-icon scope-find" title="Search (⌘K / Ctrl+K)"
           onClick={() => setCommandOpen(true)} aria-label={desktop ? "Open search" : "Search"}>
           <Search size={21} aria-hidden />
+          {desktop && <><span aria-hidden>Search</span><kbd aria-hidden>{navigator.userAgent.includes("Mac") ? "⌘ K" : "Ctrl K"}</kbd></>}
         </button>
         {desktop && <NavLink to="/continue" aria-label="Continue Watching" title="Continue Watching" className="scope-icon">
           <History size={21} aria-hidden />
