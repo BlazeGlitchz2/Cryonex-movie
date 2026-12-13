@@ -243,3 +243,28 @@ Cryonex timing tiers, ease-in-out family, token
   index.mjs. CINEMA_SHOTS can point at an existing directory. Requests
   for metadata and external players are intercepted with local fixtures.
   Rebuild without the fixture key before using a normal preview.
+
+## Watch together
+
+Open a movie or an exact episode, choose **Watch together**, then **Start watch
+party**. Copy the private invite to another viewer. Rooms don't redistribute
+video: everyone supplies their own player. Guests must opt in before a
+compatible HTML5 video follows the host's play, pause, and seek. For providers
+that isolate their player, match the displayed room timestamp manually; the
+host can send a timestamp and play/pause state. A room is tied to one title or
+episode. End it before moving to a different title. Invites expire after four
+hours, and ending the room invalidates the invite. No public listings, chat,
+account data, source URLs, or media are stored by the party service.
+
+For local development/testing, Vite serves an in-memory room service. It
+resets when Vite restarts; everyone testing must open the same dev server.
+For hosted previews or production on Vercel, configure
+`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` as **server-only**
+environment variables (do not use `VITE_` or commit any credentials). Use an
+isolated Redis database in preview and production. With no configured store,
+the hosted API returns a clear unavailable message. The installed desktop app
+does not run a remote party service by itself; test remote parties in the
+hosted browser build. Party requests use a dedicated same-origin endpoint;
+rate-limit that endpoint before wider exposure, and review Redis usage/limits.
+Local QA: use Node 24+, run `node --test tests/*.mjs`, and see
+`tests/browser/watch-party.mjs` for two-browser playback coverage.

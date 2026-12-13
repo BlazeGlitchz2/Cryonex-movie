@@ -10,6 +10,7 @@ export type PlaybackState = "playing" | "paused" | null;
 
 interface TheaterPlayerProps {
   onPlayback: (state: PlaybackState) => void;
+  onNativeVideo?: (video: HTMLVideoElement | null) => void;
   src: string;
   frameTitle: string;
   providerName: string;
@@ -31,7 +32,7 @@ const SANDBOX_FLAGS =
 // The parent keys this component to a single provider/episode/reload session.
 export default function TheaterPlayer({
   src, frameTitle, providerName, onSelectProvider, onNextServer, dimmed, wide,
-  onToggleWide, onToggleLights, sandboxed, resumeSeconds, onPositionReport, onReload, onPlayback,
+  onToggleWide, onToggleLights, sandboxed, resumeSeconds, onPositionReport, onReload, onPlayback, onNativeVideo,
 }: TheaterPlayerProps) {
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -80,6 +81,11 @@ export default function TheaterPlayer({
       release();
     };
   }, [resumeSeconds, onPositionReport]);
+
+  useEffect(() => {
+    onNativeVideo?.(native);
+    return () => onNativeVideo?.(null);
+  }, [native, onNativeVideo]);
 
   useEffect(() => {
     if (!native) {

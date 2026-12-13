@@ -2,8 +2,16 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+import { memoryPartyStore, partyHandler } from "./server/watch-party.mjs";
+
+const localParty = partyHandler(memoryPartyStore());
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), {
+    name: "cryonex-local-watch-party",
+    configureServer(server) { server.middlewares.use("/api/watch-party", localParty); },
+    configurePreviewServer(server) { server.middlewares.use("/api/watch-party", localParty); },
+  }],
   clearScreen: false,
   server: {
     port: 1420,

@@ -32,6 +32,7 @@ import {
 } from "../services/watchProgress";
 import TmdbImage from "../components/shared/TmdbImage";
 import TheaterPlayer, { type PlaybackState } from "../components/watch/TheaterPlayer";
+import WatchParty from "../components/watch/WatchParty";
 import EpisodeList from "../components/watch/EpisodeList";
 import { recordRecentServer } from "../services/recentServers";
 import { orderByPrimary } from "../services/serverOrder";
@@ -112,6 +113,7 @@ export default function WatchPage() {
   const setSourcesOpen = useUIStore((state) => state.setSourcesOpen);
   const pushToast = useToastStore((state) => state.pushToast);
 
+  const [partyVideo, setPartyVideo] = useState<HTMLVideoElement | null>(null);
   const [widthOverride, setWidthOverride] = useState<boolean | null>(null);
   const [playback, setPlayback] = useState<{ session: string; state: PlaybackState }>();
   const focusPlayer = useRef(false);
@@ -421,6 +423,7 @@ export default function WatchPage() {
               wide={wideTheater}
               onToggleWide={toggleWidth}
               onPlayback={onPlayback}
+              onNativeVideo={setPartyVideo}
               onToggleLights={() => setDim(!cinemaDim)}
               sandboxed={!(compatibilityMode || (activeProvider.sandboxBypass ?? false))}
             />
@@ -431,6 +434,8 @@ export default function WatchPage() {
             </div>
           )}
 
+          <WatchParty key={progressKey} video={partyVideo}
+            media={{ type: mediaType, id, season: series ? season : null, episode: series ? episode : null }} />
         </div>
         <section className="booth-program" aria-label={series ? "Episode details" : "Movie details"}>
           {detailsQuery.isPending && <div role="status" className="shimmer mt-4 h-16 rounded-ctl" aria-label="Loading details" />}

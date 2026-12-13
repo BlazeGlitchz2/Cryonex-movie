@@ -1,0 +1,26 @@
+.watch-party {
+  --party-accent: color-mix(in srgb, var(--color-accent, #e1edff) 85%, #77b6dd);
+  margin-top: 14px;
+  color: var(--color-ink, #f5f5f7);
+  background: color-mix(in srgb, var(--color-canvas, #080a10) 88%, #8394a9);
+  border: 1px solid #a7bac327;
+  border-radius: 15px;
+  padding: 10px 12px;
+}
+.watch-party .party-heading { justify-content: flex-start; width: 100%; min-height: 44px; }
+.party-body { display: grid; justify-items: start; gap: 12px; padding: 12px 4px 6px; }
+.party-body p { margin: 0; font-size: 0.875rem; line-height: 1.55; max-width: 53ch; }
+.party-body .booth-ctl { min-height: 44px; }
+.party-body .party-primary { color: #10151d; background: var(--party-accent); font-weight: 700; }
+.party-status { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.party-status time { font-variant-numeric: tabular-nums; }
+.party-status span { font-size: 0.75rem; color: #c3cbd6; }
+.party-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.party-invite, .party-time { display: grid; gap: 6px; width: min(100%, 37rem); font-size: 0.875rem; }
+.party-invite textarea, .party-time input {
+  width: 100%; min-width: 0; padding: 8px 10px; min-height: 44px;
+  border: 1px solid #a7bac34e; border-radius: 7px;
+  background: #070f18; color: #edf4fc; overflow-wrap: anywhere;
+}
+.party-time { width: min(100%, 12rem); }
+.party-error { color: #ffc0b9; }
