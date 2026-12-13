@@ -45,6 +45,8 @@ interface ServerDropdownProps {
   triggerVariant?: "default" | "overlay";
   onOpenChange?: (open: boolean) => void;
   onSelectProvider?: (id: string) => void;
+  activeOverrideId?: string;
+  eligibleProviderIds?: string[];
 }
 
 export function ServerDropdown({
@@ -54,6 +56,8 @@ export function ServerDropdown({
   triggerVariant = "default",
   onOpenChange,
   onSelectProvider,
+  activeOverrideId,
+  eligibleProviderIds,
 }: ServerDropdownProps) {
   const providers = useAppStore((state) => state.providers);
   const activeProviderId = useAppStore((state) => state.activeProviderId);
@@ -75,11 +79,11 @@ export function ServerDropdown({
   const listRef = useRef<HTMLDivElement>(null);
 
   const enabled = useMemo(
-    () => providers.filter((provider) => provider.enabled),
-    [providers],
+    () => providers.filter((provider) => provider.enabled && (!eligibleProviderIds || eligibleProviderIds.includes(provider.id))),
+    [providers, eligibleProviderIds],
   );
   const active =
-    enabled.find((provider) => provider.id === activeProviderId) ?? enabled[0];
+    enabled.find((provider) => provider.id === (activeOverrideId ?? activeProviderId)) ?? enabled[0];
   const activeSandboxOff =
     compatibilityMode || (active?.sandboxBypass ?? false);
 
@@ -251,6 +255,8 @@ export function ServerDropdown({
           </button>
           <ServerSwitchSheet
             onSelectProvider={onSelectProvider}
+            activeOverrideId={activeOverrideId}
+            eligibleProviderIds={eligibleProviderIds}
             open={open}
             onClose={() => handleOpenChange(false)}
           />

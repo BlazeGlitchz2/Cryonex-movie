@@ -258,3 +258,20 @@ test("a bookmark near the end survives reload until the user finishes or restart
   assert.equal(replay.resumeSeconds, 580);
   replay.close();
 });
+
+test("an in-memory failover handoff retains a newer position even when the previous save failed", () => {
+  switchProfile("recovering");
+  const current = session();
+  assert.equal(current.reportPosition(44, 600), true);
+  blocked = true;
+  assert.equal(current.reportPosition(96, 600, "pause"), true);
+  assert.equal(current.getCurrentPosition(), 96);
+  current.close();
+  blocked = false;
+  const next = session({ providerId: "backup", handoffSeconds: current.getCurrentPosition() });
+  assert.equal(next.resumeSeconds, 96);
+  assert.equal(next.reportPosition(3, 600), false);
+  assert.equal(next.reportPosition(97, 600, "seeked"), true);
+  next.close();
+  assert.equal(app.getState().episodeProgress["tv:8:1:2"].positionSeconds, 97);
+});

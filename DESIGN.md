@@ -268,3 +268,28 @@ hosted browser build. Party requests use a dedicated same-origin endpoint;
 rate-limit that endpoint before wider exposure, and review Redis usage/limits.
 Local QA: use Node 24+, run `node --test tests/*.mjs`, and see
 `tests/browser/watch-party.mjs` for two-browser playback coverage.
+
+## Playback recovery
+
+**Auto-switch servers** is a device preference, on by default. During a movie
+or episode, try up to two enabled alternatives after a frame error, a
+16-second foreground opening deadline, a confirmed HTML video error, or a
+12-second foreground stall while trying to play. Pause timing while offline
+or in the background. A successful frame load is not treated as a successful
+stream, nor is an opaque provider assumed to be failing; its own player errors
+may require **Next server**. If every automatic attempt fails, show the attempt
+history and stop rather than loop. A manual reload or choice starts a fresh
+chain. Skip duplicate URLs and invalid sources; don't change sandbox settings
+or enable new sources.
+
+A replacement requests the exact movie/episode and the last known playback
+time (including in-memory progress even with a failed browser-storage write).
+Only actual player reports confirm a seek. Automatic swaps are temporary:
+they do not edit the saved default or accumulate across a different episode
+or profile. The server picker and room panel reflect the actual active
+player. There is only one provider frame per watch page.
+
+Browser QA: build or serve with fixture mode as in `tests/browser/watch-party.mjs`
+and run `tests/browser/playback-recovery.mjs` against the local server along
+with `tests/playback-recovery.mjs`. Use a generated same-origin MP4. No actual
+provider availability, source licensing, or live playback is inferred.

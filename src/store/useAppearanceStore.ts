@@ -101,6 +101,8 @@ interface AppearanceState {
   setAmbientIntensity: (v: number) => void;
   // compatibility mode: native blocker off and every player sandbox off,
   // for sources that refuse to play any other way
+  autoServerRecovery: boolean;
+  setAutoServerRecovery: (v: boolean) => void;
   compatibilityMode: boolean;
   setCompatibilityMode: (v: boolean) => void;
   sidebarCollapsed: boolean;
@@ -127,6 +129,8 @@ export const useAppearanceStore = create<AppearanceState>()(
       ambientIntensity: 60,
       setAmbientIntensity: (v) => set({ ambientIntensity: v }),
       // owner-requested default on: embeds that refuse the sandbox must play
+      autoServerRecovery: true,
+      setAutoServerRecovery: (v) => set({ autoServerRecovery: v }),
       compatibilityMode: true,
       setCompatibilityMode: (v) => set({ compatibilityMode: v }),
       sidebarCollapsed: false,

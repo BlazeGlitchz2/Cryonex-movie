@@ -21,6 +21,7 @@ export interface WatchProgressInput {
   backdropPath: string | null;
   providerId: string | null;
   durationHintSeconds: number | null;
+  handoffSeconds?: number;
 }
 
 interface Snapshot {
@@ -46,8 +47,10 @@ export function createWatchSession(input: WatchProgressInput, profileId: string 
       (mediaType === "movie" || ((item.season ?? 1) === season && (item.episode ?? 1) === episode)),
   );
   let duration = validDuration(saved?.durationSeconds);
-  let position = Math.floor(clampPosition(saved?.positionSeconds ?? 0, duration));
-  const wasFinished = saved?.finished ?? isFinishedPosition(position, duration);
+  const handoff = input.handoffSeconds;
+  const handedOff = handoff !== undefined && Number.isFinite(handoff) && handoff >= RESUME_MIN_SECONDS;
+  let position = Math.floor(clampPosition(handedOff ? handoff : (saved?.positionSeconds ?? 0), duration));
+  const wasFinished = !handedOff && (saved?.finished ?? isFinishedPosition(position, duration));
   const resumeSeconds = wasFinished || position < RESUME_MIN_SECONDS ? 0 : position;
   let guard = resumeSeconds;
   let finished = wasFinished;
@@ -199,14 +202,17 @@ export function createWatchSession(input: WatchProgressInput, profileId: string 
 export function useWatchProgressTracking(input: WatchProgressInput) {
   const profileId = useProfileStore((state) => state.activeProfileId);
   const [restartNonce, setRestartNonce] = useState(0);
+  const [clearRequest, setClearRequest] = useState<{ key: string; nonce: number } | null>(null);
   const { mediaType, id, season, episode, providerId } = input;
   const key = episodeProgressKey(mediaType, id, season, episode);
   const sessionKey = JSON.stringify([profileId, key, providerId, restartNonce]);
+  const cleared = clearRequest?.key === key && clearRequest.nonce === restartNonce;
+  const sessionInput = cleared ? { ...input, handoffSeconds: undefined } : input;
   // Metadata can arrive later. Only a different episode, profile, provider or reload starts a frame.
-  const [frame, setFrame] = useState(() => ({ key: sessionKey, session: createWatchSession(input, profileId) }));
+  const [frame, setFrame] = useState(() => ({ key: sessionKey, session: createWatchSession(sessionInput, profileId) }));
   let session = frame.session;
   if (frame.key !== sessionKey) {
-    session = createWatchSession(input, profileId);
+    session = createWatchSession(sessionInput, profileId);
     setFrame({ key: sessionKey, session });
   }
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
@@ -223,7 +229,10 @@ export function useWatchProgressTracking(input: WatchProgressInput) {
     },
     restartNonce,
     restartFromBeginning: () => {
-      if (session.clear()) setRestartNonce((n) => n + 1);
+      if (!session.clear()) return false;
+      setClearRequest({ key, nonce: restartNonce + 1 });
+      setRestartNonce((n) => n + 1);
+      return true;
     },
     reload: () => {
       session.flush(true);

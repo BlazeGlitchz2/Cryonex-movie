@@ -21,6 +21,8 @@ import { buildProviderUrl } from "../types/media";
 import type { MediaType } from "../types/media";
 import { useAppStore } from "../store/useAppStore";
 import { useAppearanceStore } from "../store/useAppearanceStore";
+import { useProfileStore } from "../store/useProfileStore";
+import { failureCopy, nextRecovery, usableUrl, type Recovery, type SourceFailure } from "../services/playbackRecovery";
 import { useToastStore } from "../store/useToastStore";
 import { useUIStore } from "../store/useUIStore";
 import { useWatchProgressTracking } from "../hooks/useWatchProgressTracking";
@@ -98,6 +100,10 @@ export default function WatchPage() {
   const continueWatching = useAppStore((state) => state.continueWatching);
   const providers = useAppStore((state) => state.providers);
   const activeProviderId = useAppStore((state) => state.activeProviderId);
+  const profileId = useProfileStore((state) => state.activeProfileId);
+  const autoRecovery = useAppearanceStore((state) => state.autoServerRecovery);
+  const setAutoRecovery = useAppearanceStore((state) => state.setAutoServerRecovery);
+  const [recovery, setRecovery] = useState<Recovery | null>(null);
   const setActiveProvider = useAppStore((state) => state.setActiveProvider);
   const cinema = useAppStore((state) => state.cinema);
   const [cinemaDim, setDim] = useState(cinema.dim);
@@ -113,7 +119,7 @@ export default function WatchPage() {
   const setSourcesOpen = useUIStore((state) => state.setSourcesOpen);
   const pushToast = useToastStore((state) => state.pushToast);
 
-  const [partyVideo, setPartyVideo] = useState<HTMLVideoElement | null>(null);
+  const [partySource, setPartySource] = useState<{ session: string; video: HTMLVideoElement } | null>(null);
   const [widthOverride, setWidthOverride] = useState<boolean | null>(null);
   const [playback, setPlayback] = useState<{ session: string; state: PlaybackState }>();
   const focusPlayer = useRef(false);
@@ -167,11 +173,15 @@ export default function WatchPage() {
         : `${details.title} · Cryonex`;
   }, [details, mediaType, season, episode]);
 
-  const enabledProviders = providers.filter((provider) => provider.enabled);
-  const orderedProviders = orderByPrimary(enabledProviders);
-  const activeProvider =
-    enabledProviders.find((provider) => provider.id === activeProviderId) ??
-    enabledProviders[0];
+  const orderedProviders = orderByPrimary(providers.filter((provider) => provider.enabled))
+    .map((provider) => ({ provider, url: usableUrl(buildProviderUrl(provider, mediaType, id, season, episode)) }))
+    .flatMap(({ provider, url }) => url ? [{ ...provider, url }] : []);
+  const preferred = orderedProviders.find((provider) => provider.id === activeProviderId) ?? orderedProviders[0];
+  const progressKey = episodeProgressKey(mediaType, id, mediaType === "tv" ? season : null, mediaType === "tv" ? episode : null);
+  const recoveryKey = JSON.stringify([profileId, progressKey, preferred?.id]);
+  const activeRecovery = recovery?.key === recoveryKey ? recovery : null;
+  if (recovery && !activeRecovery) setRecovery(null);
+  const activeProvider = orderedProviders.find((provider) => provider.id === activeRecovery?.providerId) ?? preferred;
 
   const currentEpisodeRuntime =
     mediaType === "tv"
@@ -198,8 +208,8 @@ export default function WatchPage() {
     backdropPath: details?.backdropPath ?? null,
     providerId: activeProvider?.id ?? null,
     durationHintSeconds,
+    handoffSeconds: activeRecovery?.providerId === activeProvider?.id ? activeRecovery?.position : undefined,
   });
-  const progressKey = episodeProgressKey(mediaType, id, mediaType === "tv" ? season : null, mediaType === "tv" ? episode : null);
   const duration = useAppStore((s) => s.episodeProgress[progressKey]?.durationSeconds) ?? durationHintSeconds;
   useEffect(() => {
     if (!focusPlayer.current) return;
@@ -209,6 +219,10 @@ export default function WatchPage() {
 
   const session = progress.sessionKey;
   const state = playback?.session === session ? playback.state : null;
+  const partyVideo = partySource?.session === session ? partySource.video : null;
+  const onPartyVideo = useCallback((video: HTMLVideoElement | null) => {
+    setPartySource((current) => video ? { session, video } : current?.session === session ? null : current);
+  }, [session]);
   const onPlayback = useCallback((value: PlaybackState) => {
     setPlayback((last) => last?.session === session && last.state === value
       ? last : { session, state: value });
@@ -217,40 +231,46 @@ export default function WatchPage() {
     (cinema.width === "auto" && state === "playing"));
   const toggleWidth = () => setWidthOverride(!wideTheater);
 
-  const playerSrc = activeProvider
-    ? applyResumeParam(
-        buildProviderUrl(activeProvider, mediaType, id, season, episode),
-        progress.resumeSeconds,
-      )
-    : "";
+  const playerSrc = activeProvider ? applyResumeParam(activeProvider.url, progress.resumeSeconds) : "";
 
-  const switchProvider = (providerId: string) => {
-    if (!activeProvider || providerId === activeProvider.id) {
-      return;
-    }
+  const onSourceFailure = (failure: SourceFailure) => {
+    if (!activeProvider) return;
     const position = progress.getCurrentPosition();
     progress.flush(true);
-    setActiveProvider(providerId);
-    recordRecentServer(providerId);
-    if (position >= RESUME_MIN_SECONDS) {
-      const name =
-        providers.find((provider) => provider.id === providerId)?.name ??
-        "the new server";
-      pushToast({
-        title: `Requested ${formatPlaybackTime(position)} on ${name}`,
-      });
+    setRecovery((before) => nextRecovery(before, recoveryKey, session, activeProvider, failure,
+      position, orderedProviders, autoRecovery && navigator.onLine));
+  };
+  const reloadSource = () => {
+    if (!activeProvider) return;
+    setRecovery({
+      key: recoveryKey, providerId: activeProvider.id, position: progress.getCurrentPosition(),
+      failed: [], switches: 0, stopped: false, lastSession: "",
+    });
+    progress.reload();
+  };
+
+  const switchProvider = (providerId: string) => {
+    const target = orderedProviders.find((provider) => provider.id === providerId);
+    if (!activeProvider || !target) return;
+    if (target.id === activeProvider.id && !activeRecovery) return;
+    const position = progress.getCurrentPosition();
+    progress.flush(true);
+    setRecovery({
+      key: JSON.stringify([profileId, progressKey, target.id]), providerId: target.id,
+      position, failed: [], switches: 0, stopped: false, lastSession: "",
+    });
+    setActiveProvider(target.id);
+    recordRecentServer(target.id);
+    if (target.id === activeProvider.id && activeRecovery?.stopped) progress.reload();
+    if (position >= RESUME_MIN_SECONDS && target.id !== activeProvider.id) {
+      pushToast({ title: `Requested ${formatPlaybackTime(position)} on ${target.name}` });
     }
   };
 
   const cycleNextServer = () => {
-    if (orderedProviders.length < 2 || !activeProvider) {
-      return;
-    }
-    const index = orderedProviders.findIndex(
-      (provider) => provider.id === activeProvider.id,
-    );
-    const next = orderedProviders[(index + 1) % orderedProviders.length];
-    switchProvider(next.id);
+    if (orderedProviders.length < 2 || !activeProvider) return;
+    const index = orderedProviders.findIndex((provider) => provider.id === activeProvider.id);
+    switchProvider(orderedProviders[(index + 1) % orderedProviders.length].id);
   };
 
   const selectedEpisode = episodesQuery.data?.find((e) => e.episodeNumber === episode);
@@ -411,7 +431,10 @@ export default function WatchPage() {
           {activeProvider ? (
             <TheaterPlayer
               key={`player:${progress.sessionKey}`}
-              onReload={progress.reload}
+              onReload={reloadSource}
+              onSourceFailure={onSourceFailure}
+              activeProviderId={activeProvider.id}
+              eligibleProviderIds={orderedProviders.map((provider) => provider.id)}
               src={playerSrc}
               frameTitle={frameTitle}
               providerName={activeProvider.name}
@@ -423,17 +446,31 @@ export default function WatchPage() {
               wide={wideTheater}
               onToggleWide={toggleWidth}
               onPlayback={onPlayback}
-              onNativeVideo={setPartyVideo}
+              onNativeVideo={onPartyVideo}
               onToggleLights={() => setDim(!cinemaDim)}
               sandboxed={!(compatibilityMode || (activeProvider.sandboxBypass ?? false))}
             />
           ) : (
             <div className="booth-empty">
-              <p>No streaming source is enabled.</p>
+              <p>{providers.some((provider) => provider.enabled) ? "No enabled source has a valid player link." : "No streaming source is enabled."}</p>
               <button type="button" className="booth-ctl" onClick={() => setSourcesOpen(true)}>Open sources</button>
             </div>
           )}
 
+          {activeProvider && <div className="booth-recovery">
+            <label className="booth-recovery-toggle">
+              <input type="checkbox" checked={autoRecovery} onChange={(event) => setAutoRecovery(event.currentTarget.checked)} />
+              Auto-switch servers
+            </label>
+            {activeRecovery?.failed.length ? <div className="booth-recovery-status" role="status">
+              {activeRecovery.stopped ? <p>{autoRecovery ? "Automatic recovery stopped." : "Auto-switch is off."} Retry or choose another server.</p>
+                : <p>Switched to <strong>{activeProvider.name}</strong>{activeRecovery.position >= RESUME_MIN_SECONDS
+                  ? ` · resume requested at ${formatPlaybackTime(activeRecovery.position)}` : ""}.</p>}
+              <details><summary>Servers tried</summary><ul>{activeRecovery.failed.map((attempt) =>
+                <li key={attempt.id}>{providers.find((p) => p.id === attempt.id)?.name ?? "Previous server"} {failureCopy[attempt.failure]}.</li>
+              )}</ul></details>
+            </div> : <p className="booth-recovery-hint">If an embedded player shows its own error, use Next server.</p>}
+          </div>}
           <WatchParty key={progressKey} video={partyVideo}
             media={{ type: mediaType, id, season: series ? season : null, episode: series ? episode : null }} />
         </div>
@@ -465,8 +502,12 @@ export default function WatchPage() {
             status={progress.status}
             saved={progress.savedSeconds}
             duration={duration}
-            restart={progress.restartFromBeginning}
-            reload={progress.reload}
+            restart={() => {
+              if (progress.restartFromBeginning()) {
+                setRecovery((prior) => prior ? { ...prior, position: 0, failed: [], switches: 0, stopped: false, lastSession: "" } : prior);
+              }
+            }}
+            reload={reloadSource}
             save={progress.saveBookmark}
           />}
           {series && (

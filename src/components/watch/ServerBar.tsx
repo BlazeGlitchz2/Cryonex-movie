@@ -11,10 +11,12 @@ interface ServerBarProps {
   onReload: () => void;
   onSelect: (id: string) => void;
   pending: boolean;
+  activeProviderId: string;
+  eligibleProviderIds: string[];
 }
 
 export default function ServerBar({
-  dimmed, wide, full, onToggleFullscreen, onToggleLights, onToggleWide, onReload, onSelect, pending,
+  dimmed, wide, full, onToggleFullscreen, onToggleLights, onToggleWide, onReload, onSelect, pending, activeProviderId, eligibleProviderIds,
 }: ServerBarProps) {
   const widthAction = wide ? "Standard theater width" : "Wide theater width";
   const fullscreenAction = full ? "Exit fullscreen" : "Enter fullscreen";
@@ -23,7 +25,7 @@ export default function ServerBar({
       {!full && (
         <>
           <div className="booth-source">
-            <ServerDropdown align="start" side="bottom" onSelectProvider={onSelect} showCycleButtons />
+            <ServerDropdown align="start" side="bottom" onSelectProvider={onSelect} activeOverrideId={activeProviderId} eligibleProviderIds={eligibleProviderIds} showCycleButtons />
           </div>
           <button className="booth-icon" type="button" aria-label="Reload frame" title="Reload frame"
             disabled={pending} onClick={onReload}><RefreshCw size={17} aria-hidden /></button>

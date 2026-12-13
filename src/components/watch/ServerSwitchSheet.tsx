@@ -30,18 +30,20 @@ interface ServerSwitchSheetProps {
   open: boolean;
   onClose: () => void;
   onSelectProvider?: (id: string) => void;
+  activeOverrideId?: string;
+  eligibleProviderIds?: string[];
 }
 
-export function ServerSwitchSheet({ open, onClose, onSelectProvider }: ServerSwitchSheetProps) {
+export function ServerSwitchSheet({ open, onClose, onSelectProvider, activeOverrideId, eligibleProviderIds }: ServerSwitchSheetProps) {
   return createPortal(
     <AnimatePresence>
-      {open && <SheetSurface onClose={onClose} onSelectProvider={onSelectProvider} />}
+      {open && <SheetSurface onClose={onClose} onSelectProvider={onSelectProvider} activeOverrideId={activeOverrideId} eligibleProviderIds={eligibleProviderIds} />}
     </AnimatePresence>,
     document.body,
   );
 }
 
-function SheetSurface({ onClose, onSelectProvider }: Omit<ServerSwitchSheetProps, "open">) {
+function SheetSurface({ onClose, onSelectProvider, activeOverrideId, eligibleProviderIds }: Omit<ServerSwitchSheetProps, "open">) {
   const providers = useAppStore((state) => state.providers);
   const activeProviderId = useAppStore((state) => state.activeProviderId);
   const setActiveProvider = useAppStore((state) => state.setActiveProvider);
@@ -87,11 +89,11 @@ function SheetSurface({ onClose, onSelectProvider }: Omit<ServerSwitchSheetProps
   }, []);
 
   const enabled = useMemo(
-    () => providers.filter((provider) => provider.enabled),
-    [providers],
+    () => providers.filter((provider) => provider.enabled && (!eligibleProviderIds || eligibleProviderIds.includes(provider.id))),
+    [providers, eligibleProviderIds],
   );
   const active =
-    enabled.find((provider) => provider.id === activeProviderId) ?? enabled[0];
+    enabled.find((provider) => provider.id === (activeOverrideId ?? activeProviderId)) ?? enabled[0];
   const activeSandboxOff =
     compatibilityMode || (active?.sandboxBypass ?? false);
   const orderedEnabled = useMemo(() => orderByPrimary(enabled), [enabled]);
