@@ -66,9 +66,8 @@ interface AppState {
   toggleCinemaDim: () => void;
 }
 
-// owner pin: VidRift and Mapple lead the switch bar, the dropdown pin row and
-// every cycle order. Everything after them keeps the curl timing order.
-export const PRIMARY_PROVIDER_IDS = ["vidrift", "mapple"] as const;
+// Pinned in the server picker and cycle order, independent of a viewer’s explicit choice.
+export const PRIMARY_PROVIDER_IDS = ["cinemaos"] as const;
 
 export function isPrimaryProvider(id: string): boolean {
   return PRIMARY_PROVIDER_IDS.some((primary) => primary === id);
@@ -76,9 +75,17 @@ export function isPrimaryProvider(id: string): boolean {
 
 export const DEFAULT_PROVIDERS: StreamProvider[] = [
   {
+    id: "cinemaos",
+    name: "CinemaOS",
+    badge: "Primary",
+    movieTemplate: "https://cinemaos.tech/player/{id}",
+    tvTemplate: "https://cinemaos.tech/player/{id}/{season}/{episode}",
+    enabled: true,
+  },
+  {
     id: "vidrift",
     name: "VidRift",
-    badge: "Primary",
+    badge: null,
     movieTemplate: "https://embed.vidrift.net/embed/movie/{id}",
     tvTemplate:
       "https://embed.vidrift.net/embed/tv/{id}/{season}/{episode}",
@@ -87,7 +94,7 @@ export const DEFAULT_PROVIDERS: StreamProvider[] = [
   {
     id: "mapple",
     name: "Mapple",
-    badge: "Primary",
+    badge: null,
     movieTemplate: "https://mapple.fun/watch/movie/{id}",
     tvTemplate: "https://mapple.fun/watch/tv/{id}-{season}-{episode}",
     enabled: true,
@@ -265,14 +272,6 @@ export const DEFAULT_PROVIDERS: StreamProvider[] = [
     enabled: true,
   },
   {
-    id: "cinemaos",
-    name: "CinemaOS",
-    badge: "4K",
-    movieTemplate: "https://cinemaos.tech/player/{id}",
-    tvTemplate: "https://cinemaos.tech/player/{id}/{season}/{episode}",
-    enabled: true,
-  },
-  {
     id: "vidnest",
     name: "VidNest",
     badge: "Fast",
@@ -321,7 +320,8 @@ function resolveActiveProvider(
   if (providers.some((p) => p.id === currentId && p.enabled)) {
     return currentId;
   }
-  return providers.find((p) => p.enabled)?.id ?? "";
+  return providers.find((p) => p.enabled && isPrimaryProvider(p.id))?.id ??
+    providers.find((p) => p.enabled)?.id ?? "";
 }
 
 export const MAX_EPISODE_PROGRESS_ENTRIES = 500;
@@ -572,11 +572,15 @@ export const useAppStore = create<AppState>()(
           };
         }),
       updateProvider: (id, patch) =>
-        set((state) => ({
-          providers: state.providers.map((p) =>
+        set((state) => {
+          const providers = state.providers.map((p) =>
             p.id === id ? { ...p, ...patch } : p,
-          ),
-        })),
+          );
+          return {
+            providers,
+            activeProviderId: resolveActiveProvider(providers, state.activeProviderId),
+          };
+        }),
       removeProvider: (id) =>
         set((state) => {
           const providers = state.providers.filter((p) => p.id !== id);
@@ -615,13 +619,10 @@ export const useAppStore = create<AppState>()(
           return { providers };
         }),
       resetProviders: () =>
-        set((state) => ({
+        set({
           providers: DEFAULT_PROVIDERS.map((p) => ({ ...p })),
-          activeProviderId: resolveActiveProvider(
-            DEFAULT_PROVIDERS,
-            state.activeProviderId,
-          ),
-        })),
+          activeProviderId: DEFAULT_PROVIDERS[0].id,
+        }),
       setActiveProvider: (id) => set({ activeProviderId: id }),
       toggleCinemaDim: () =>
         set((state) => ({ cinemaDim: !state.cinemaDim })),
@@ -634,25 +635,26 @@ export const useAppStore = create<AppState>()(
         setItem,
         removeItem,
       })),
-      version: 8,
-      migrate: (persisted) => {
+      version: 9,
+      migrate: (persisted, version) => {
         const state = persisted as Partial<AppState> | undefined;
         if (!state?.providers) {
           const entries = state?.continueWatching ?? [];
           return {
             ...state,
+            providers: DEFAULT_PROVIDERS,
+            activeProviderId: resolveActiveProvider(DEFAULT_PROVIDERS, state?.activeProviderId ?? ""),
             continueWatching: entries,
             episodeProgress: state?.episodeProgress ?? seedEpisodeProgress(entries),
           } as AppState;
         }
-        // merge in default providers added after the stored state was written,
-        // upgrade broken legacy vidjoy templates, and backfill sandboxBypass
-        const missing = DEFAULT_PROVIDERS.filter(
+        // v6+ already had these sources; a missing entry means the viewer removed it.
+        const missing = version >= 6 ? [] : DEFAULT_PROVIDERS.filter(
           (def) => !state.providers?.some((p) => p.id === def.id),
         );
-        const merged = [...state.providers, ...missing].map((p) => {
+        const providers = [...state.providers, ...missing].map((p) => {
           const upgraded =
-            p.id === "vidjoy" &&
+            version < 6 && p.id === "vidjoy" &&
             p.movieTemplate === "https://vidjoy.pro/movie/{id}"
               ? {
                   ...p,
@@ -661,28 +663,20 @@ export const useAppStore = create<AppState>()(
                     "https://vidjoy.pro/embed/tv/{id}/{season}/{episode}",
                 }
               : p;
+          const stock = DEFAULT_PROVIDERS.find((source) => source.id === p.id);
+          const oldBadge =
+            (p.id === "cinemaos" && p.badge === "4K") ||
+            ((p.id === "vidrift" || p.id === "mapple") && p.badge === "Primary");
           return {
             ...upgraded,
+            badge: oldBadge && stock && stock.name === p.name &&
+              stock.movieTemplate === p.movieTemplate && stock.tvTemplate === p.tvTemplate
+              ? stock.badge : p.badge,
             sandboxBypass: upgraded.sandboxBypass ?? false,
           };
         });
-        // v7: pin the owner's primary pair to the front for existing profiles
-        const primaryIds: string[] = [...PRIMARY_PROVIDER_IDS];
-        const pinned = primaryIds
-          .map((id) => merged.find((p) => p.id === id))
-          .filter((p) => p !== undefined)
-          .map((p) => ({ ...p, enabled: true, badge: "Primary" }));
-        const rest = merged.filter((p) => !primaryIds.includes(p.id));
-        const providers = [...pinned, ...rest];
-        const activeLost =
-          !providers.some(
-            (p) => p.id === state.activeProviderId && p.enabled,
-          ) || state.activeProviderId === "vidzee";
-        const activeProviderId = activeLost
-          ? (providers.find((p) => p.id === "vidrift")?.id ??
-            providers.find((p) => p.enabled)?.id ??
-            "")
-          : (state.activeProviderId ?? "");
+        // v8 doesn't distinguish a saved VidRift selection from the former default.
+        const activeProviderId = resolveActiveProvider(providers, state.activeProviderId ?? "");
         const entries = state.continueWatching ?? [];
         return {
           ...state,

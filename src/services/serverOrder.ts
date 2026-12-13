@@ -4,7 +4,7 @@ import {
 } from "../store/useAppStore";
 import type { StreamProvider } from "../types/media";
 
-// primary pair always leads, the rest keeps the owner's stored order
+// Keep the primary pin first without reordering the viewer’s saved source list.
 export function orderByPrimary(providers: StreamProvider[]): StreamProvider[] {
   const pinned = PRIMARY_PROVIDER_IDS.map((id) =>
     providers.find((provider) => provider.id === id),
