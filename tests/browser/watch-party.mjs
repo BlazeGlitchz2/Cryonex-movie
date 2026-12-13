@@ -1,3 +1,6 @@
+// In another shell: VITE_TMDB_API_KEY=fixture npm run dev -- --host 127.0.0.1 --port 14783
+// Fixture: ffmpeg -f lavfi -i color=c=0x152238:s=160x90:r=10 -t 60 -c:v libx264 -movflags +faststart -pix_fmt yuv420p /tmp/cryonex-party-fixture.mp4
+// CRYONEX_PARTY_FIXTURE=/tmp/cryonex-party-fixture.mp4 node tests/browser/watch-party.mjs
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const { chromium } = await import(process.env.PLAYWRIGHT_PATH || "playwright");
@@ -7,7 +10,7 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 const errors = [];
 async function device(phone, playable = true) {
   const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1360, height: 900 }, reducedMotion: "reduce", serviceWorkers: "block" });
-  await ctx.addInitScript(({ base, playable }) => {
+  await ctx.addInitScript((base) => {
     if (location.origin !== base || localStorage.getItem("cryonex-profiles")) return;
     localStorage.setItem("cryonex-profiles", JSON.stringify({ state: { profiles: [{ id: "qa", name: "QA", color: "blue" }], activeProfileId: "qa" }, version: 3 }));
     localStorage.setItem("cryonex-store::qa", JSON.stringify({ state: {
@@ -16,8 +19,7 @@ async function device(phone, playable = true) {
         tvTemplate: base + "/wp-fixture/player/{id}/{season}/{episode}" }],
       activeProviderId: "fixture", watchlist: [], continueWatching: [], episodeProgress: {},
     }, version: 8 }));
-    localStorage.setItem("cryonex-watch-test-playable", String(playable));
-  }, { base: origin, playable });
+  }, origin);
   await ctx.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.origin === origin) {
@@ -90,6 +92,8 @@ try {
   if (process.env.CRYONEX_PARTY_SHOT) {
     await room(manualGuest).screenshot({ path: process.env.CRYONEX_PARTY_SHOT });
   }
+  await manualHost.getByRole("link", { name: "Back to browse" }).click();
+  await room(manualGuest).getByRole("alert").getByText("This party has ended or the invite is invalid.").waitFor();
   assert.deepEqual(errors, []);
   console.log("Desktop → phone watch party: join, native play/seek/pause, close, exact TV episode, manual sync fallback passed.");
 } finally { await browser.close(); }
