@@ -14,6 +14,7 @@ const secretEqual = (expected, supplied) => nonce(supplied) &&
 export function memoryPartyStore() {
   const rooms = new Map();
   let creates = 0;
+  let hour = 0;
   const get = (key) => {
     const row = rooms.get(key);
     if (row && row.value.expires > Date.now()) return row.value;
@@ -22,7 +23,11 @@ export function memoryPartyStore() {
   };
   return {
     get,
-    allowCreate: () => ++creates <= 200,
+    allowCreate() {
+      const currentHour = Math.floor(Date.now() / 3600000);
+      if (currentHour !== hour) { creates = 0; hour = currentHour; }
+      return ++creates <= 200;
+    },
     create(key, value) {
       for (const known of rooms.keys()) get(known);
       if (rooms.size >= 100 || get(key)) return false;
@@ -31,10 +36,10 @@ export function memoryPartyStore() {
     },
     change(key, version, value) {
       if (get(key)?.version !== version) return false;
-      if (value) rooms.set(key, { value });
-      else rooms.delete(key);
+      rooms.set(key, { value });
       return true;
     },
+    close: (key) => rooms.delete(key),
   };
 }
 
@@ -43,7 +48,7 @@ export function hostedPartyStore(url, token) {
   if (root.protocol !== "https:") throw new Error("Party store needs HTTPS.");
   async function redis(...command) {
     const response = await fetch(root, {
-      method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", "Upstash-Encoding": "json" },
+      method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify(command), signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) throw new Error("Party store is unavailable.");
@@ -64,9 +69,10 @@ export function hostedPartyStore(url, token) {
       return (await redis("SET", key, JSON.stringify(value), "NX", "EX", lifetime)) === "OK";
     },
     async change(key, version, value) {
-      const script = "local v=redis.call('GET',KEYS[1]); if not v or cjson.decode(v).version~=tonumber(ARGV[1]) then return 0 end; if ARGV[2]=='' then redis.call('DEL',KEYS[1]) else redis.call('SET',KEYS[1],ARGV[2],'KEEPTTL') end; return 1";
-      return (await redis("EVAL", script, 1, key, version, value ? JSON.stringify(value) : "")) === 1;
+      const script = "local v=redis.call('GET',KEYS[1]); if not v or cjson.decode(v).version~=tonumber(ARGV[1]) then return 0 end; redis.call('SET',KEYS[1],ARGV[2],'KEEPTTL'); return 1";
+      return (await redis("EVAL", script, 1, key, version, JSON.stringify(value))) === 1;
     },
+    close: (key) => redis("DEL", key),
   };
 }
 
@@ -146,8 +152,8 @@ export function partyHandler(store) {
       if (input.action === "read") return send(200, publicState(row, now));
       if (!secretEqual(row.owner, input.host)) return send(403, { error: "Only the host can change the party." });
       if (input.action === "close") {
-        const ok = await store.change(key, row.version, null);
-        return ok ? send(200, { closed: true }) : send(409, { error: "The party changed. Try again." });
+        await store.close(key);
+        return send(200, { closed: true });
       }
       const play = timeline(input.timeline);
       if (!play) return send(400, { error: "Invalid playback time." });
