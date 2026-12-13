@@ -2,6 +2,7 @@ import { standardQueryOptions } from "../shared/catalogueUtils";
 import { useQuery } from "@tanstack/react-query";
 import { fetchTrendingAll } from "../../services/tmdb";
 
+import { CinemaPassPanel } from "./CinemaPassPanel";
 import { Signature } from "../shell/Signature";
 import TmdbImage from "../shared/TmdbImage";
 import { motion, useReducedMotion } from "framer-motion";
@@ -97,6 +98,7 @@ export function WhoIsWatchingGate() {
     event.preventDefault();
     buttons[to]?.focus();
   }
+  const [importing, setImporting] = useState(false);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const pickTimer = useRef<number | null>(null);
   useEffect(() => {
@@ -153,7 +155,10 @@ export function WhoIsWatchingGate() {
       aria-modal="true"
       aria-labelledby="viewer-title"
       inert={managing}
-      onKeyDown={containTab}
+      onKeyDown={(event) => {
+        if (importing && event.key === "Escape") setImporting(false);
+        else containTab(event);
+      }}
       className="viewer-gate viewer-entry fixed inset-0 z-[45] isolate flex overflow-y-auto px-6 py-12"
       initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -174,7 +179,10 @@ export function WhoIsWatchingGate() {
           />
         ))}
       </div>
-      <div className="viewer-content">
+      {importing ? <div className="viewer-pass">
+        <h1 id="viewer-title">Import pass</h1>
+        <CinemaPassPanel onBack={() => setImporting(false)} />
+      </div> : <div className="viewer-content">
         <div className="mb-8"><Signature /></div>
         <motion.h1
           initial={reduce ? false : { opacity: 0, y: 12 }}
@@ -276,6 +284,9 @@ export function WhoIsWatchingGate() {
               Manage profiles
             </button>
           )}
+          <button data-action="quiet" disabled={picked} type="button" onClick={() => setImporting(true)}>
+            Import pass
+          </button>
           {!hasGuest && <button data-action={firstRun ? "secondary" : "quiet"} disabled={picked}
             type="button"
             onClick={() => {
@@ -287,7 +298,7 @@ export function WhoIsWatchingGate() {
             Continue as guest
           </button>}
         </div>
-      </div>
+      </div>}
     </motion.div>
   );
 }

@@ -38,7 +38,7 @@ export function useOverlayFocus(initial: RefObject<HTMLElement | null>) {
 export function containTab(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== "Tab" || event.defaultPrevented) return;
   const stops = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-    "button, input, select, summary, iframe, [href], [tabindex='0']",
+    "button, input, textarea, select, summary, iframe, [href], [tabindex='0']",
   )).filter((node) => node.tabIndex >= 0 && !node.matches(":disabled") && !node.closest("[inert]") && node.getClientRects().length);
   if (!stops.length) return;
   const current = stops.findIndex((el) => document.activeElement === el);

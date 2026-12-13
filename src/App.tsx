@@ -1,5 +1,5 @@
 import { useProfileStore } from "./store/useProfileStore";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
@@ -102,6 +102,7 @@ function DeepLinkHandler() {
 function RoutedApp() {
   const location = useLocation();
   const navigate = useNavigate();
+  const showDock = useAppStore((s) => s.cinema.dock);
   const choosingProfile = useProfileStore((s) => s.pickerOpen);
   const providers = useAppStore((s) => s.providers);
 
@@ -226,7 +227,7 @@ function RoutedApp() {
           </motion.div>
         </AnimatePresence>
       </AppShell>
-      {!choosingProfile && <MiniPlayerDock />}
+      {!choosingProfile && showDock && location.pathname !== "/settings" && <MiniPlayerDock />}
       {!choosingProfile && <CommandPalette />}
       <SourcesModal />
       <TitleDetailModal />
@@ -237,9 +238,16 @@ function RoutedApp() {
 }
 
 export default function App() {
+  const cinema = useAppStore((s) => s.cinema);
+  useLayoutEffect(() => {
+    const root = document.documentElement.dataset;
+    root.tone = cinema.tone;
+    root.compact = String(cinema.compact);
+    root.still = String(cinema.still);
+  }, [cinema]);
   return (
     <QueryClientProvider client={queryClient}>
-      <MotionConfig reducedMotion="user">
+      <MotionConfig reducedMotion={cinema.still ? "always" : "user"}>
         <BrowserRouter>
           <RoutedApp />
         </BrowserRouter>

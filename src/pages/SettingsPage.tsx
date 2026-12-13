@@ -1,3 +1,7 @@
+import { useSearchParams } from "react-router-dom";
+import { PersonalCinema, ProfileHeader } from "../components/profile/PersonalCinema";
+import { CinemaPassPanel } from "../components/profile/CinemaPassPanel";
+import "./settings.css";
 import { motion } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { ExternalLink, Server, Trash2, Upload } from "lucide-react";
@@ -221,7 +225,14 @@ function BackdropPicker() {
   );
 }
 
+const sections = [
+  ["personal", "Personalize"], ["transfer", "Transfer"],
+  ["device", "Device"], ["data", "Data"],
+] as const;
+
 export function SettingsPage() {
+  const [params, setParams] = useSearchParams();
+  const page = sections.find(([key]) => key === params.get("section"))?.[0] ?? "personal";
   const glass = useAppearanceStore((state) => state.glass);
   const setGlass = useAppearanceStore((state) => state.setGlass);
   const windowGlass = useAppearanceStore((state) => state.windowGlass);
@@ -350,44 +361,38 @@ export function SettingsPage() {
   const clearRecent = useSearchHistoryStore((state) => state.clearRecent);
 
   return (
-    <div className="cx-settings mx-auto max-w-4xl px-4 pb-10 pt-6 sm:px-6 lg:px-8">
-      <motion.div variants={stagger} initial="hidden" animate="show">
-        <motion.h1
-          variants={rise}
-          className="catalogue-title"
-        >
-          Settings
-        </motion.h1>
-        <motion.p
-          variants={rise}
-          className="mt-1 text-sm text-ink-dim"
-        >
-          Appearance applies to everyone on this device. Lists and viewing history belong to each profile.
-        </motion.p>
-
-        <nav className="mt-5 flex flex-wrap gap-x-2 gap-y-1" aria-label="Settings sections">
-          {["Appearance", "Streaming sources", "Quick switch", "Your data", "About"].map((name) => (
-            <button
-              data-action="quiet"
-              type="button"
-              key={name}
-              className="min-h-11 rounded-ctl bg-white/5 px-3 text-sm font-medium transition-colors hover:bg-white/10"
-              onClick={() => {
-                const target = document.getElementById(name.toLowerCase().replaceAll(" ", "-"));
-                target?.focus({ preventScroll: true });
-                target?.scrollIntoView({ block: "start" });
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </nav>
-        <div className="mt-6 space-y-5">
+    <div className="cx-settings studio">
+      <ProfileHeader />
+      <nav className="studio-tabs" aria-label="Settings sections">
+        {sections.map(([key, label]) => (
+          <button key={key} type="button" aria-current={page === key ? "page" : undefined}
+            onClick={() => setParams(key === "personal" ? {} : { section: key }, { replace: true })}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {page === "personal" && <PersonalCinema />}
+      {page === "transfer" && <div className="studio-columns studio-transfer">
+        <aside>
+          <h2>Switch devices</h2>
+          <p>Use a Cryonex pass to copy this profile to another browser or device. No account needed.</p>
+          <ol>
+            <li>Create a pass with a private code.</li>
+            <li>Move the encrypted text or file to your other device.</li>
+            <li>Choose Import pass and unlock it with that code.</li>
+          </ol>
+          <p>Your code alone can’t retrieve your library. Make a fresh pass to transfer later changes.</p>
+        </aside>
+        <CinemaPassPanel />
+      </div>}
+      {page === "device" && <motion.div key="device" variants={stagger} initial="hidden" animate="show"
+        className="studio-legacy space-y-5">
+          <p className="text-sm text-ink-dim">Glass, backdrops and shortcuts are shared on this device. Sources belong to each profile.</p>
           <SectionCard
             title="Appearance"
           >
             <div className="divide-y divide-hairline">
-              <AppearanceRow
+              {"__TAURI_INTERNALS__" in window && <AppearanceRow
                 title="Desktop window"
                 description="The whole window turns frosted glass over your desktop. Off gives a solid charcoal window."
                 checked={windowGlass}
@@ -400,7 +405,7 @@ export function SettingsPage() {
                       : "Desktop glass off",
                   });
                 }}
-              />
+              />}
               <AppearanceRow
                 title="Glass surfaces"
                 description="Frosted translucent panels on modals, rows and the player bar. The dock is glass either way."
@@ -652,6 +657,9 @@ export function SettingsPage() {
             </div>
           </SectionCard>
 
+      </motion.div>}
+      {page === "data" && <motion.div key="data" variants={stagger} initial="hidden" animate="show"
+        className="studio-legacy space-y-5">
           <SectionCard
             title="Your data"
             description="Clearing removes the active profile's records on this device."
@@ -715,14 +723,11 @@ export function SettingsPage() {
             description="Cryonex, a personal cinema hub."
           >
             <p className="text-sm leading-relaxed text-ink-dim">
-              Cryonex plays TMDB titles through embed sources you control.
-              Popups, redirects and ad networks are blocked inside every
-              player frame by a native WebKit content blocker, and the
-              sandbox stays on unless a source opts out.
+              Cryonex uses TMDB information and the playback sources you choose.
+              Each browser stores your library locally. Save a pass before clearing your browser data.
             </p>
           </SectionCard>
-        </div>
-      </motion.div>
+      </motion.div>}
     </div>
   );
 }

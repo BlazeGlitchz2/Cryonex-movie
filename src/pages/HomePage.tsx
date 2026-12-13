@@ -58,10 +58,18 @@ export function HomePage() {
   const films = useQuery({ queryKey: ["top-rated-movies"], queryFn: fetchTopRatedMovies, ...standardQueryOptions });
   const [category, setCategory] = useState<MediaType>("movie");
   const popular = category === "movie" ? movies : series;
+  const saved = useAppStore((s) => s.watchlist);
+  const libraryFirst = useAppStore((s) => s.cinema.home === "library");
   const hasHistory = useAppStore((s) => s.continueWatching.length > 0);
 
   return (
     <div className="scope-screen film-home">
+      {libraryFirst && <div className="scope-shelves cx-first">
+        <h1 className="catalogue-title">Your library</h1>
+        <ContinueWatchingRow />
+        {saved.length ? <MediaRow title="My List" items={saved.slice(0, 12).map((e) => ({ ...e, genreIds: [] }))}
+          actionTo="/my-list" /> : <Link to="/movies" className="text-ink-dim underline underline-offset-4">Browse movies to save to My List</Link>}
+      </div>}
       <BentoHero items={weekly.data ?? []} series={weekly.isPending ? [] : series.data ?? []}
         films={weekly.isPending ? [] : films.data ?? []}
         loading={weekly.isLoading || series.isLoading || films.isLoading}
@@ -69,7 +77,7 @@ export function HomePage() {
         onRetry={() => { void weekly.refetch(); void series.refetch(); void films.refetch(); }}
       />
       <div className="scope-shelves">
-        <ContinueWatchingRow />
+        {!libraryFirst && <ContinueWatchingRow />}
         <Shelf>
           <SceneRail title="Popular now" items={popular.data ?? []} loading={popular.isLoading}
             error={queryErrorMessage(popular.error)} onRetry={() => void popular.refetch()}

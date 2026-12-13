@@ -205,3 +205,41 @@ Cryonex timing tiers, ease-in-out family, token
   half the light diameter because the gradients already fade to
   transparent, which halves the GPU cost without dimming the light.
   Purpose: the room keeps breathing between artwork spills.
+
+## Your cinema and device transfer
+
+- **Settings → Personalize** uses the current viewer’s namespace, not
+  device defaults. Color preview is original vector art. Tone changes
+  the room and control colors, never the video. First on Home can put
+  saved titles and bookmarks ahead of recommendations. Movies/TV use
+  the profile’s default layout unless the URL explicitly overrides it.
+  Width and light preferences are starting points; theater controls
+  still override them for the session. The dock stays out of Settings.
+- **Settings → Transfer → Create pass**. Choose a unique 12–128 character
+  code or generate one, keep it separately, then copy the encrypted pass
+  or save the text file. On the other browser choose **Import pass** at
+  launch or in Transfer. Enter both pieces and check the preview. This is
+  a manual snapshot: there is no account lookup by short code, live sync,
+  recovery, or server storage. Use HTTPS or localhost and a current browser.
+- A new import gets a fresh ID, separate search history and default
+  providers. Merge is explicit: retain the active identity and sources,
+  union the list by type and title ID, take the newest timestamp per
+  episode, and replace preferences only if selected. A merge exceeding
+  the store's 500 saved-position limit is refused rather than pruned.
+  Save your own pass before merging if you need a fallback.
+- The v1 format contains a random salt and IV, PBKDF2-SHA256
+  (600,000 iterations) and authenticated AES-256-GCM ciphertext. Payloads
+  can use gzip; parsing and decompression are bounded. Only profile name,
+  tile color, library metadata, episode progress, and the eight cinema
+  options transfer. No sources, player configuration, searches, account
+  data, wallpaper files, movies, or desktop-specific settings travel.
+  The local stores still hold the current profile in normal browser storage.
+- Verify with Node 24+: `node --test tests/*.mjs`, `npm run lint`,
+  `npm run build`. For isolated browser QA build with
+  `VITE_TMDB_API_KEY=fixture npm run build`, serve at
+  `npm run preview -- --host 127.0.0.1 --port 14771 --strictPort`,
+  and run `node tests/browser/cinema-pass.mjs` with Chrome and Playwright.
+  For a separate Playwright installation, set PLAYWRIGHT_PATH to its
+  index.mjs. CINEMA_SHOTS can point at an existing directory. Requests
+  for metadata and external players are intercepted with local fixtures.
+  Rebuild without the fixture key before using a normal preview.

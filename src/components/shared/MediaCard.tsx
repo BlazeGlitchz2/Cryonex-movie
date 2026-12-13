@@ -148,7 +148,8 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
   const [focused, setFocused] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const hoverPointer = useHoverPointer();
-  const reduceMotion = useReducedMotion();
+  const still = useAppStore((s) => s.cinema.still);
+  const reduceMotion = useReducedMotion() || still;
   const dwellSlot = useContext(DwellSlotContext);
   const dwellTimer = useRef<number | null>(null);
   const panelOpen = hovered || focused;

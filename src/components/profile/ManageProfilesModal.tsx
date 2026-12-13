@@ -145,6 +145,7 @@ function ProfileEditor({
           onChange={(event) => setName(event.target.value)}
           onBlur={() => setTouchedName(true)}
           autoFocus
+          maxLength={120}
           placeholder="Your name"
           className="mt-1 w-full rounded-ctl border border-hairline bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-dim max-lg:min-h-11 max-lg:text-base"
         />

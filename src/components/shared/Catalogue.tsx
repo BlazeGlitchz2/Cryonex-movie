@@ -9,6 +9,7 @@ import {
   fetchPopularMovies, fetchPopularTv, fetchTopRatedMovies,
   fetchTopRatedTv, fetchUpcomingMovies,
 } from "../../services/tmdb";
+import { useAppStore } from "../../store/useAppStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem, MediaType } from "../../types/media";
 import { SceneCard } from "./SceneRail";
@@ -95,10 +96,11 @@ export function Catalogue({ type }: { type: MediaType }) {
   if (order === "title") data.sort((a, b) => a.title.localeCompare(b.title));
   const heading = genre?.name ?? selected.label;
   const loading = waitingForGenre || feed.isPending;
-  const wide = params.get("layout") === "scenes";
+  const preferredLayout = useAppStore((s) => s.cinema.layout);
+  const wide = (params.get("layout") ?? preferredLayout) === "scenes";
   const resetFeed = (next: Record<string, string>, clearSort = false) => {
     const updated = new URLSearchParams(next);
-    if (wide) updated.set("layout", "scenes");
+    if (params.has("layout")) updated.set("layout", wide ? "scenes" : "posters");
     if (!clearSort && order !== "default") updated.set("order", order);
     setText("");
     setParams(updated);
@@ -119,7 +121,7 @@ export function Catalogue({ type }: { type: MediaType }) {
                 aria-label={mode === "scenes" ? "Widescreen view" : "Poster view"}
                 onClick={() => {
                   const next = new URLSearchParams(params);
-                  if (mode === "scenes") next.set("layout", mode);
+                  if (mode !== preferredLayout) next.set("layout", mode);
                   else next.delete("layout");
                   setParams(next, { replace: true });
                 }}>

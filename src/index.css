@@ -1089,3 +1089,44 @@ html[data-window-glass="true"] .scope-shell { background: rgb(8 10 16 / .42); }
 @media (max-width: 370px) {
   .detail-actions > :first-child button, .detail-actions > :last-child button { padding-inline: .75rem; }
 }
+
+/* A viewer chooses the room light, not a filter on titles or film frames. */
+[data-tone=midnight] { --scope-night: #080a10; --scope-ice: #a3eafa; --cx-horizon: #367396; }
+[data-tone=amber] { --scope-night: #19130f; --scope-ice: #ffe2a4; --cx-horizon: #c56735; }
+[data-tone=rose] { --scope-night: #1c1018; --scope-ice: #ffd1dc; --cx-horizon: #b74764; }
+[data-tone=silver] { --scope-night: #060607; --scope-ice: #f8f8f8; --cx-horizon: #797979; }
+html[data-tone]:not([data-tone=midnight]) {
+  --color-canvas: var(--scope-night);
+  --color-surface: color-mix(in srgb, var(--scope-ice) 5%, var(--scope-night));
+  --color-surface-2: color-mix(in srgb, var(--scope-ice) 10%, var(--scope-night));
+  --cx-tool: color-mix(in srgb, var(--scope-ice) 11%, var(--scope-night));
+  --cx-tool-hover: color-mix(in srgb, var(--scope-ice) 18%, var(--scope-night));
+  --cx-selected: color-mix(in srgb, var(--scope-ice) 15%, var(--scope-night));
+  --cx-line: color-mix(in srgb, var(--scope-ice) 30%, transparent);
+  --cx-muted: color-mix(in srgb, var(--scope-ice) 35%, #d3d3d3);
+}
+html[data-tone] .scope-shell { background: color-mix(in srgb, var(--scope-night) 87%, transparent); }
+html[data-tone][data-window-glass=true] .scope-shell { background: color-mix(in srgb, var(--scope-night) 42%, transparent); }
+html[data-tone] .scope-mast:is([data-bleed=false],[data-scrolled=true]) {
+  background-color: color-mix(in srgb, var(--scope-night) 96%, transparent);
+}
+html[data-tone] [data-action=choice][aria-pressed=true] { border-color: var(--scope-ice); }
+.scope-shelves.cx-first { padding-top: calc(var(--scope-header) + 2rem); padding-bottom: 2rem; gap: 1.6rem; }
+html[data-compact=true] .scope-catalogue .catalogue-grid {
+  grid-template-columns: repeat(auto-fill,minmax(clamp(112px,9.3vw,175px),1fr));
+  gap: 1.15rem .8rem;
+}
+html[data-compact=true] .scope-catalogue .scene-grid {
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,205px),1fr));
+  gap: 1.15rem .8rem;
+}
+@media(max-width:640px) {
+  html[data-compact=true] .scope-catalogue .catalogue-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem .55rem; }
+  html[data-compact=true] .scope-catalogue .scene-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem .65rem; }
+}
+html[data-still=true] *, html[data-still=true] *::before, html[data-still=true] *::after {
+  animation: none !important;
+  transition-duration: 0s !important;
+  scroll-behavior: auto !important;
+}
+html[data-still=true] .scene-card:is(:hover,:focus-within) .scene-shot img { scale: none; }

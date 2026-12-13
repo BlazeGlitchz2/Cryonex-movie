@@ -98,8 +98,8 @@ export default function WatchPage() {
   const providers = useAppStore((state) => state.providers);
   const activeProviderId = useAppStore((state) => state.activeProviderId);
   const setActiveProvider = useAppStore((state) => state.setActiveProvider);
-  const cinemaDim = useAppStore((state) => state.cinemaDim);
-  const toggleCinemaDim = useAppStore((state) => state.toggleCinemaDim);
+  const cinema = useAppStore((state) => state.cinema);
+  const [cinemaDim, setDim] = useState(cinema.dim);
   const isInWatchlist = useAppStore((state) =>
     state.isInWatchlist(id, mediaType),
   );
@@ -112,8 +112,8 @@ export default function WatchPage() {
   const setSourcesOpen = useUIStore((state) => state.setSourcesOpen);
   const pushToast = useToastStore((state) => state.pushToast);
 
-  const [wide, setWide] = useState(false);
-  const [playback, setPlayback] = useState<{ session: string; state: PlaybackState; keepGuide: boolean }>();
+  const [widthOverride, setWidthOverride] = useState<boolean | null>(null);
+  const [playback, setPlayback] = useState<{ session: string; state: PlaybackState }>();
   const focusPlayer = useRef(false);
 
   useServerPreconnect(providers);
@@ -209,15 +209,11 @@ export default function WatchPage() {
   const state = playback?.session === session ? playback.state : null;
   const onPlayback = useCallback((value: PlaybackState) => {
     setPlayback((last) => last?.session === session && last.state === value
-      ? last : { session, state: value, keepGuide: false });
+      ? last : { session, state: value });
   }, [session]);
-  const wideTheater = wide || (state === "playing" && !playback?.keepGuide);
-  const toggleWidth = () => {
-    if (state === "playing") {
-      setWide(false);
-      setPlayback({ session, state, keepGuide: wideTheater });
-    } else setWide(!wide);
-  };
+  const wideTheater = widthOverride ?? (cinema.width === "wide" ||
+    (cinema.width === "auto" && state === "playing"));
+  const toggleWidth = () => setWidthOverride(!wideTheater);
 
   const playerSrc = activeProvider
     ? applyResumeParam(
@@ -425,7 +421,7 @@ export default function WatchPage() {
               wide={wideTheater}
               onToggleWide={toggleWidth}
               onPlayback={onPlayback}
-              onToggleLights={toggleCinemaDim}
+              onToggleLights={() => setDim(!cinemaDim)}
               sandboxed={!(compatibilityMode || (activeProvider.sandboxBypass ?? false))}
             />
           ) : (

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useAppStore } from "../../store/useAppStore";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAppearanceStore } from "../../store/useAppearanceStore";
 import type { AmbientPreset } from "../../store/useAppearanceStore";
@@ -272,7 +273,9 @@ export function AmbientBackdrop() {
 
   // custom without a stored wallpaper renders nothing, so the previous
   // preset still gets its crossfade out before the wallpaper arrives
-  const hasCustomArt = ambientBackdrop !== "custom" || wallpaper !== null;
+  const still = useAppStore((s) => s.cinema.still);
+  const hasCustomArt = ambientBackdrop !== "custom" ||
+    (wallpaper !== null && (!still || wallpaper.kind === "dataurl"));
 
   return (
     <AnimatePresence>

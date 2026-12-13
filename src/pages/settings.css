@@ -1,0 +1,163 @@
+.studio {
+  --cx-target: 44px;
+  width: min(100% - 2 * var(--scope-edge), 1230px);
+  margin: 0 auto;
+  padding-block: clamp(1.8rem,4.6vh,4rem) 4rem;
+}
+.studio-heading, .studio-heading button, .studio-links, .studio-tabs, .studio-control {
+  display: flex;
+  align-items: center;
+}
+.studio-heading { justify-content: space-between; gap: .65rem 1.5rem; flex-wrap: wrap; }
+.studio h1 {
+  font: 700 clamp(2rem,4.25vw,4rem)/1.13 var(--font-display);
+  letter-spacing: -.06em;
+}
+.studio-heading button {
+  min-height: 44px;
+  gap: .7rem;
+  max-width: 100%;
+  padding-right: .3rem;
+  color: var(--cx-muted);
+  border-radius: var(--radius-ctl);
+}
+.studio-heading button:hover { color: white; }
+.studio-heading button span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px; height: 40px;
+  font: 700 1rem var(--font-display);
+  border-radius: 50%;
+}
+.studio-heading strong {
+  max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-weight: 600;
+}
+.studio-tabs {
+  margin: 1.35rem 0 clamp(1.5rem,3.2vw,2.8rem);
+  border-bottom: 1px solid var(--color-rim);
+  gap: clamp(1.5rem,3vw,3rem);
+}
+.studio-tabs button {
+  min-height: 50px;
+  color: var(--cx-muted);
+  font-size: 1rem;
+  font-weight: 550;
+  border-bottom: 3px solid transparent;
+}
+.studio-tabs button:hover { color: white; }
+.studio-tabs button[aria-current] { color: var(--scope-ice); border-color: currentColor; }
+.studio-columns {
+  display: grid;
+  grid-template-columns: minmax(0, .93fr) minmax(0, 1fr);
+  gap: clamp(2rem, 6vw, 6.5rem);
+  align-items: start;
+}
+.studio-columns aside { position: sticky; top: 1.25rem; }
+.studio-columns :is(h2,h3), .studio-legacy h2 { font-family: var(--font-display); }
+.studio-columns h2, .studio-legacy h2 { font-size: clamp(1.25rem,2vw,1.65rem); font-weight: 600; letter-spacing: -.04em; }
+.studio-columns p { color: var(--cx-muted); margin-top: .4rem; font-size: .93rem; line-height: 1.55; max-width: 55ch; }
+.studio-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  isolation: isolate;
+  aspect-ratio: 540/346;
+  background: var(--scope-night);
+}
+.studio-frame::after {
+  position: absolute; inset: 0;
+  border: 1px solid #ffffff24;
+  background: linear-gradient(135deg, #030609b0, transparent 55%);
+  border-radius: inherit;
+  content: "";
+}
+.studio-frame svg { width: 100%; height: 100%; }
+.studio-frame > div { position: absolute; top: 9%; left: 6%; z-index: 1; }
+.studio-frame span {
+  display: block;
+  font-size: .7rem;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  font-weight: 650;
+  color: #f5f8fc;
+}
+.studio-frame strong {
+  display: block;
+  font: 700 clamp(1.75rem,3.55vw,3.3rem)/1.18 var(--font-display);
+  letter-spacing: -.055em;
+}
+.studio-proof figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 0;
+  color: var(--cx-muted);
+  margin-block: 1.1rem;
+  font-size: .83rem;
+}
+.studio-proof figcaption span + span { border-left: 1px solid #ffffff45; padding-left: .75rem; margin-left: .75rem; }
+.studio-links { flex-wrap: wrap; gap: .5rem; }
+.studio-links [data-action] { padding-inline: .8rem; }
+.studio-controls section + section { margin-top: 1.65rem; }
+.studio-swatches { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .8rem; margin-top: 1.15rem; }
+.studio-swatches button {
+  text-align: left;
+  font: 550 .875rem/1.45 var(--font-body);
+  color: var(--cx-muted);
+  border-radius: 8px;
+  min-height: 76px;
+}
+.studio-swatches button span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 50px;
+  border-radius: 8px;
+  padding-inline: .7rem;
+  margin-bottom: .5rem;
+  background: linear-gradient(117deg, var(--cx-horizon), var(--scope-ice));
+  color: var(--scope-night);
+}
+.studio-swatches button[aria-pressed=true] { color: var(--scope-ice); }
+.studio-swatches button[aria-pressed=true] span { outline: 2px solid white; outline-offset: 2px; }
+.studio-swatches button:hover span { outline: 2px solid currentColor; outline-offset: 2px; }
+.studio-control { justify-content: space-between; gap: 1rem; padding-block: 1rem; }
+.studio-control + .studio-control { border-top: 1px solid var(--color-rim); }
+.studio-control h3 { font-size: .96rem; font-weight: 600; letter-spacing: -.018em; }
+.studio-control p { font-size: .875rem; margin-top: .2rem; }
+.studio-control .cx-choices { flex: none; flex-wrap: wrap; background: var(--color-surface); }
+.studio-control .cx-choices button[aria-checked=true] { background: var(--cx-selected); border-color: var(--cx-line); }
+.studio-control .cx-choices button { min-height: 44px; padding-inline: .75rem; }
+.studio-transfer aside h2 { font-size: clamp(1.6rem,3vw,2.65rem); line-height: 1.25; }
+.studio-transfer aside p { max-width: 44ch; }
+.studio-transfer ol { counter-reset: steps; margin: 1.5rem 0; }
+.studio-transfer li { display: flex; gap: 1rem; align-items: baseline; padding-block: .9rem; border-top: 1px solid var(--color-rim); }
+.studio-transfer li::before { counter-increment: steps; content: counter(steps,decimal-leading-zero); font: 600 .82rem var(--font-display); color: var(--scope-ice); }
+.studio-legacy { max-width: 53rem; }
+@media (max-width: 1050px) {
+  .studio-control:has(.cx-choices) { flex-direction: column; align-items: start; gap: .7rem; }
+}
+@media (max-width: 780px) {
+  .studio-columns { grid-template-columns: minmax(0,1fr); gap: 1.6rem; }
+  .studio-columns aside { position: static; }
+  .studio-heading button span { width: 32px; height: 32px; }
+  .studio-heading button { font-size: .85rem; gap: .4rem; }
+  .studio-tabs { justify-content: space-between; gap: 0; flex-wrap: wrap; margin-top: .75rem; }
+  .studio-tabs button { font-size: .875rem; }
+  .studio-frame { aspect-ratio: 2.25; }
+  .studio-frame::after { background: linear-gradient(115deg, #030609c2, transparent 66%); }
+  .studio-proof figcaption { margin: .75rem 0; }
+  .studio-links [data-action] { font-size: .8rem; padding-inline: .6rem; }
+  .studio-swatches { gap: .6rem; }
+  .studio-swatches button { font-size: .78rem; }
+  .studio-transfer .cinema-pass { grid-row: 1; }
+  .studio-transfer aside { border-top: 1px solid var(--color-rim); padding-top: 1.4rem; }
+}
+@media (max-width: 390px) {
+  .studio-heading strong { max-width: 7ch; }
+  .studio-tabs button { font-size: .8rem; }
+  .studio-swatches button { font-size: .72rem; }
+  .studio-control .cx-choices button { padding-inline: .6rem; }
+}

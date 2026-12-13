@@ -1,3 +1,4 @@
+import { DEFAULT_CINEMA, readCinema, type Cinema } from "./cinema";
 import { create } from "zustand";
 import { useProfileStore } from "./useProfileStore";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -40,6 +41,8 @@ interface AppState {
   episodeProgress: Record<string, EpisodeProgressEntry>;
   providers: StreamProvider[];
   activeProviderId: string;
+  cinema: Cinema;
+  setCinema: (patch: Partial<Cinema>) => void;
   cinemaDim: boolean;
   isInWatchlist: (id: number, mediaType: MediaType) => boolean;
   toggleWatchlist: (entry: Omit<WatchlistEntry, "addedAt">) => void;
@@ -321,7 +324,7 @@ function resolveActiveProvider(
   return providers.find((p) => p.enabled)?.id ?? "";
 }
 
-const MAX_EPISODE_PROGRESS_ENTRIES = 500;
+export const MAX_EPISODE_PROGRESS_ENTRIES = 500;
 
 function pruneEpisodeProgress(
   progress: Record<string, EpisodeProgressEntry>,
@@ -374,6 +377,8 @@ export const useAppStore = create<AppState>()(
       episodeProgress: {},
       providers: DEFAULT_PROVIDERS,
       activeProviderId: DEFAULT_PROVIDERS[0].id,
+      cinema: DEFAULT_CINEMA,
+      setCinema: (patch) => set(({ cinema }) => ({ cinema: { ...cinema, ...patch } })),
       cinemaDim: false,
       isInWatchlist: (id, mediaType) =>
         get().watchlist.some(
@@ -689,7 +694,17 @@ export const useAppStore = create<AppState>()(
             state.episodeProgress ?? seedEpisodeProgress(entries),
         } as AppState;
       },
+      // A pre-customization v8 profile may not contain cinema at all.
+      merge: (persisted, current) => {
+        const previous = persisted as Partial<AppState> | undefined;
+        return {
+          ...current, ...previous,
+          cinema: readCinema(previous?.cinema) ?? DEFAULT_CINEMA,
+          cinemaDim: false,
+        };
+      },
       partialize: (state) => ({
+        cinema: state.cinema,
         watchlist: state.watchlist,
         continueWatching: state.continueWatching,
         episodeProgress: state.episodeProgress,
