@@ -111,7 +111,9 @@ interface BentoHeroProps {
 }
 
 export function BentoHero({ items, series, films, loading, error, onRetry }: BentoHeroProps) {
-  const picks = lineup(items, series, films);
+  const hidden = useAppStore((s) => s.taste.hidden);
+  const excluded = new Set(hidden.map(titleKey));
+  const picks = lineup(items, series, films).filter(({ item }) => !excluded.has(titleKey(item)));
   const [start, setStart] = useState(0);
   const [selected, setSelected] = useState(0);
   const phone = useSyncExternalStore(subscribePhone, () => PHONE.matches);

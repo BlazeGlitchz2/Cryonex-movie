@@ -6,7 +6,7 @@ import { ChoiceGroup } from "../components/shared/ChoiceGroup";
 import { MediaCard } from "../components/shared/MediaCard";
 import { TmdbImage } from "../components/shared/TmdbImage";
 import { buildWatchPath, standardQueryOptions } from "../components/shared/catalogueUtils";
-import { fetchAnime, fetchGenres } from "../services/tmdb";
+import { fetchAnime, fetchGenres, type CatalogueItem } from "../services/tmdb";
 import { RESUME_MIN_SECONDS } from "../services/watchProgress";
 import { useAppStore } from "../store/useAppStore";
 import { sameTitle } from "../store/taste";
@@ -18,12 +18,38 @@ const formats = [{ id: "tv", label: "Series" }, { id: "movie", label: "Films" }]
 const sorts = [{ id: "popular", label: "Popular" }, { id: "top", label: "Top rated" }, { id: "new", label: "Latest" }] as const;
 const number = (n: number) => String(n).padStart(2, "0");
 
+// Rank only the feature reel. Preserve the catalogue's selected sort and
+// keep hidden titles searchable. Shrink tiny vote samples toward neutral.
+function reel(items: CatalogueItem[], hidden: MediaItem[]) {
+  const scored = items.flatMap((item) => {
+    if (!item.backdropPath || hidden.some((h) => sameTitle(h, item))) return [];
+    const votes = Math.max(0, item.voteCount ?? 0);
+    const quality = (item.voteAverage * votes + 6 * 100) / (votes + 100);
+    const era = item.releaseYear ? Math.floor(item.releaseYear / 10) : null;
+    return [{ item, era, quality }];
+  });
+  const chosen: MediaItem[] = [];
+  const eras = new Set<number | null>();
+  const genres = new Set<number>();
+  const score = ({ item, era, quality }: typeof scored[number]) => quality
+    + (eras.has(era) ? 0 : .65)
+    + (item.genreIds.some((g) => g !== 16 && !genres.has(g)) ? .6 : 0);
+  while (chosen.length < 5 && scored.length) {
+    scored.sort((a, b) => score(b) - score(a));
+    const { item, era } = scored.shift()!;
+    chosen.push(item);
+    eras.add(era);
+    item.genreIds.forEach((genre) => genres.add(genre));
+  }
+  return chosen;
+}
+
 function AnimeFeature({ items }: { items: MediaItem[] }) {
   const location = useLocation();
   const [index, setIndex] = useState(0);
   const open = useUIStore((s) => s.openDetail);
   const hidden = useAppStore((s) => s.taste.hidden);
-  const picks = items.filter((t) => t.backdropPath && !hidden.some((h) => sameTitle(h, t))).slice(0, 5);
+  const picks = reel(items, hidden);
   const current = index < picks.length ? index : 0;
   const item = picks[current];
   const saved = useAppStore((s) => !!item && s.isInWatchlist(item.id, item.mediaType));

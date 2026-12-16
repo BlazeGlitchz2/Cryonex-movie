@@ -4,14 +4,16 @@ import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { BentoHero } from "../components/home/BentoHero";
 import { ContinueWatchingRow } from "../components/home/ContinueWatchingRow";
+import { ForYou } from "../components/home/ForYou";
 import { Top10Row } from "../components/home/Top10Row";
 import { MediaRow } from "../components/shared/MediaRow";
 import { SceneRail } from "../components/shared/SceneRail";
 import { queryErrorMessage, standardQueryOptions } from "../components/shared/catalogueUtils";
 import {
-  fetchMediaDetails, fetchPopularMovies, fetchPopularTv, fetchTopRatedMovies,
+  fetchPopularMovies, fetchPopularTv, fetchTopRatedMovies,
   fetchTopRatedTv, fetchTrendingAll,
 } from "../services/tmdb";
+import { useProfileStore } from "../store/useProfileStore";
 import { useAppStore } from "../store/useAppStore";
 import type { MediaType } from "../types/media";
 
@@ -27,20 +29,6 @@ function Shelf({ children }: { children: ReactNode }) {
       )}
     </div>
   );
-}
-
-function RelatedTitles() {
-  const last = useAppStore((s) => s.continueWatching[0]);
-  const related = useQuery({
-    queryKey: ["details", last?.mediaType, last?.id],
-    queryFn: () => fetchMediaDetails(last!.mediaType, last!.id),
-    enabled: !!last,
-    ...standardQueryOptions,
-  });
-  if (!last) return null;
-  return <MediaRow title={"Because you watched " + last.title}
-    items={related.data?.similar ?? []} loading={related.isLoading}
-    error={queryErrorMessage(related.error)} onRetry={() => void related.refetch()} hideWhenEmpty />;
 }
 
 function RatedSeries() {
@@ -60,7 +48,7 @@ export function HomePage() {
   const popular = category === "movie" ? movies : series;
   const saved = useAppStore((s) => s.watchlist);
   const libraryFirst = useAppStore((s) => s.cinema.home === "library");
-  const hasHistory = useAppStore((s) => s.continueWatching.length > 0);
+  const profile = useProfileStore((s) => s.activeProfileId);
 
   return (
     <div className="scope-screen film-home">
@@ -78,6 +66,7 @@ export function HomePage() {
       />
       <div className="scope-shelves">
         {!libraryFirst && <ContinueWatchingRow />}
+        <ForYou key={profile} />
         <Shelf>
           <SceneRail title="Popular now" items={popular.data ?? []} loading={popular.isLoading}
             error={queryErrorMessage(popular.error)} onRetry={() => void popular.refetch()}
@@ -88,7 +77,6 @@ export function HomePage() {
             </div>
           </SceneRail>
         </Shelf>
-        {hasHistory && <Shelf><RelatedTitles /></Shelf>}
         <Shelf>
           <Top10Row title="Top-rated movies" items={films.data ?? []} loading={films.isLoading}
             error={queryErrorMessage(films.error)} onRetry={() => void films.refetch()}

@@ -1,0 +1,70 @@
+.for-you { --cx-target: 44px; min-width: 0; }
+.for-you .scope-rail { scroll-margin-top: 1rem; }
+.for-you .scope-rail-head { margin-bottom: 0; flex-wrap: wrap; gap: .4rem 1.25rem; }
+.for-you .pick-toggle { color: var(--scope-ice); min-width: 44px; }
+.for-you .pick-toggle[aria-expanded=true] { background: var(--cx-selected); }
+.pick-hint:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  color: var(--cx-muted);
+  font-size: .9rem;
+  min-height: 44px;
+  margin-bottom: .45rem;
+}
+.pick-hint span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pick-hint button { color: var(--scope-ice); }
+.pick-tuning {
+  margin-block: .75rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--cx-line);
+  font-size: .875rem;
+}
+.pick-tuning p { max-width: 72ch; color: var(--cx-muted); }
+.pick-tuning b { display: flex; gap: .65rem; align-items: center; margin: 1rem 0 .4rem; }
+.pick-titles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .25rem;
+  overflow: auto;
+  max-height: 11rem;
+  overscroll-behavior: contain;
+}
+.pick-titles button { max-width: 100%; text-align: left; }
+.pick-titles button svg { flex: none; }
+.pick-titles button span { overflow-wrap: anywhere; }
+.for-you .scope-track > .scene-card { display: flex; flex-direction: column; min-width: min(248px, 84vw); }
+.pick-reason {
+  font-size: .86rem;
+  line-height: 1.36;
+  margin: .35rem 0 auto;
+  color: var(--scope-ice);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.for-you .scene-quick { align-items: center; }
+.for-you .scene-quick > .taste-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  width: auto;
+  height: auto;
+  margin-left: auto;
+  background: none;
+  border: none;
+}
+.for-you .taste-actions button { display: grid; place-items: center; }
+@media (max-width: 765px) {
+  .for-you .scope-rail-head { gap: .2rem; justify-content: space-between; }
+  .for-you .pick-toggle span { display: none; }
+  .pick-hint:not(:empty) { font-size: .795rem; line-height: 1.5; }
+  .pick-hint span:only-child { white-space: normal; }
+  .for-you .cx-choices button { font-size: .775rem; padding-inline: .5rem; }
+}
+@media (max-width: 359px) {
+  .for-you .cx-choices button { padding-inline: .31rem; }
+  .for-you .scope-rail-head h2 { flex-basis: 100%; }
+}

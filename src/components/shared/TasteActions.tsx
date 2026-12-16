@@ -4,8 +4,9 @@ import { useAppStore } from "../../store/useAppStore";
 import { useToastStore } from "../../store/useToastStore";
 import type { MediaItem } from "../../types/media";
 
-export function TasteActions({ item, onRate }: {
+export function TasteActions({ item, onRate, compact }: {
   item: MediaItem;
+  compact?: boolean;
   onRate?: (item: MediaItem, vote: keyof Taste) => void;
 }) {
   const taste = useAppStore((s) => s.taste);
@@ -29,11 +30,11 @@ export function TasteActions({ item, onRate }: {
         const Icon = positive ? ThumbsUp : ThumbsDown;
         const selected = taste[vote].some((t) => sameTitle(t, item));
         const title = positive ? "More like " + item.title : "Hide " + item.title + " from suggestions";
-        return <button type="button" data-action="choice" key={vote}
+        return <button type="button" data-action={compact ? "icon" : "choice"} data-vote={vote} key={vote}
           aria-pressed={selected} aria-label={title} title={selected ? "Undo" : title}
           onClick={() => rate(vote, selected)}>
           <Icon size={16} aria-hidden fill={selected ? "currentColor" : "none"} />
-          {selected ? (positive ? "Liked" : "Hidden") : (positive ? "More like this" : "Not for me")}
+          {!compact && (selected ? (positive ? "Liked" : "Hidden") : (positive ? "More like this" : "Not for me"))}
         </button>;
       })}
     </div>

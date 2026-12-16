@@ -7,9 +7,18 @@ import { useAppStore } from "../../store/useAppStore";
 import { useToastStore } from "../../store/useToastStore";
 import { RESUME_MIN_SECONDS } from "../../services/watchProgress";
 import { TmdbImage } from "./TmdbImage";
+import { TasteActions } from "./TasteActions";
+import type { Taste } from "../../store/taste";
 import { buildWatchPath } from "./catalogueUtils";
 
-export function SceneCard({ item, rank, showArt = true }: { item: MediaItem; rank?: number; showArt?: boolean }) {
+interface Feedback {
+  reason: string;
+  onRate: (item: MediaItem, vote: keyof Taste) => void;
+}
+
+export function SceneCard({ item, rank, showArt = true, feedback }: {
+  item: MediaItem; rank?: number; showArt?: boolean; feedback?: Feedback;
+}) {
   const location = useLocation();
   const open = useUIStore((s) => s.openDetail);
   const { id, mediaType, title, posterPath, backdropPath, voteAverage, releaseYear, overview } = item;
@@ -40,6 +49,7 @@ export function SceneCard({ item, rank, showArt = true }: { item: MediaItem; ran
           {last?.season != null && last.episode != null && ` · S${last.season} E${last.episode}`}
         </span>
       </button>
+      {feedback && <p className="pick-reason" title={feedback.reason}>{feedback.reason}</p>}
       <div className="scene-quick">
         <Link state={{ from: location.pathname + location.search }} data-action="play" to={buildWatchPath(mediaType, id, last?.season, last?.episode)} title={play} aria-label={`${play} ${title}`}>
           <Play size={16} fill="currentColor" aria-hidden />{play}
@@ -52,6 +62,7 @@ export function SceneCard({ item, rank, showArt = true }: { item: MediaItem; ran
           }}>
           {saved ? <Check size={19} aria-hidden /> : <Plus size={19} aria-hidden />}
         </button>
+        {feedback && <TasteActions item={item} compact onRate={feedback.onRate} />}
       </div>
     </article>
   );
@@ -66,9 +77,13 @@ interface Props {
   actionTo?: string;
   children?: ReactNode;
   ranked?: boolean;
+  resetKey?: string;
+  feedback?: (index: number) => Feedback;
+  intro?: ReactNode;
+  empty?: ReactNode;
 }
 
-export function SceneRail({ title, items, loading, error, onRetry, actionTo, children, ranked }: Props) {
+export function SceneRail({ title, items, loading, error, onRetry, actionTo, children, ranked, feedback, intro, empty, resetKey }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [artLimit, setArtLimit] = useState(2);
   const [left, setLeft] = useState(false);
@@ -96,7 +111,7 @@ export function SceneRail({ title, items, loading, error, onRetry, actionTo, chi
       observer.disconnect();
       el.removeEventListener("scroll", update);
     };
-  }, [actionTo, items.length, loading, error]);
+  }, [actionTo, items.length, loading, error, resetKey]);
 
   function step(direction: number) {
     const el = ref.current;
@@ -118,7 +133,8 @@ export function SceneRail({ title, items, loading, error, onRetry, actionTo, chi
           <button type="button" onClick={() => step(1)} disabled={!right} aria-label={`Scroll ${title} right`}><ChevronRight size={19} /></button>
         </div>}
       </div>
-      {(error || (!loading && !items.length)) ? (
+      {intro}
+      {!loading && !error && !items.length && empty ? empty : (error || (!loading && !items.length)) ? (
         <p role="status" className="py-4 text-sm text-ink-dim">{error || "No titles are available here right now."}{" "}
           <button type="button" data-action="quiet" onClick={onRetry}>Try again</button>
         </p>
@@ -135,7 +151,8 @@ export function SceneRail({ title, items, loading, error, onRetry, actionTo, chi
             case "ArrowRight": sibling = card?.nextElementSibling; break;
             default: return;
           }
-          const match = target.matches("a") ? ".scene-quick a"
+          const match = target.dataset.vote ? '[data-vote="' + target.dataset.vote + '"]'
+            : target.matches("a") ? ".scene-quick a"
             : target.hasAttribute("aria-pressed") ? ".scene-quick button" : ".scene-open";
           const item = sibling?.querySelector<HTMLElement>(match);
           if (item) {
@@ -145,7 +162,7 @@ export function SceneRail({ title, items, loading, error, onRetry, actionTo, chi
           }
         }}>
           {loading ? Array.from({ length: 5 }, (_, i) => <div key={i} className="scene-card shimmer aspect-video rounded-card" />)
-            : items.map((item, i) => <SceneCard key={`${item.mediaType}-${item.id}`} item={item} showArt={i < artLimit} rank={ranked ? i + 1 : undefined} />)}
+            : items.map((item, i) => <SceneCard key={`${item.mediaType}-${item.id}`} item={item} feedback={feedback?.(i)} showArt={i < artLimit} rank={ranked ? i + 1 : undefined} />)}
         </div>
       )}
     </section>
