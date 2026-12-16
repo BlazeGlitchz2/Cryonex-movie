@@ -68,12 +68,13 @@ try {
   await page.goto(origin+"/watch/movie/1");
   await page.locator("[data-brand=y2k]").first().waitFor({state:"attached"});
   assert.equal(await html.getAttribute("data-site-theme"),"y2k");
-  const theater = page.locator(".booth").first();
-  assert.equal(await theater.evaluate(el=>{
-    el.setAttribute("data-dim","true");
-    const css=getComputedStyle(el);
-    return css.backgroundColor+" / "+css.backgroundImage;
-  }),"rgb(0, 0, 0) / none");
+  await page.getByRole("button",{name:"Cinema dim",exact:true}).first().click();
+  await page.waitForFunction(()=>{
+    const theater=document.querySelector(".booth[data-dim=true]");
+    if(!theater)return false;
+    const css=getComputedStyle(theater);
+    return css.backgroundColor==="rgb(0, 0, 0)" && css.backgroundImage==="none";
+  });
   await cx.close();
   console.log(width+": 14 distinct marks and themed surfaces; preview routes, cancel/apply, details, theater");
  }
