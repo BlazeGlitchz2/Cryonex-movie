@@ -54,6 +54,7 @@
   text-decoration: none;
 }
 .cl-nav svg { flex: none; }
+.cl-mobile-text { display: none; }
 .cl-nav :is(button, a):hover, .cl-nav button[aria-pressed="true"] {
   background: #fcf4e325;
   color: var(--cl-paper);
@@ -98,6 +99,7 @@
 }
 .cl-feature-art, .cl-poster-art { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .cl-feature-art { object-position: 65% center; }
+.cl-feature-art[data-loaded="false"], .cl-poster-art[data-loaded="false"] { visibility: hidden; }
 .cl-feature::after, .cl-poster::after {
   position:absolute;
   z-index:0;
@@ -136,8 +138,10 @@
   .cl-profile-phone { display:grid; }
   .cl-masthead { display:none; }
   .cl-content { padding:17px 13px 32px; }
-  .cl-nav { display:flex; overflow-x:auto; gap:4px; margin-top:8px; scrollbar-width:thin; padding: 3px 4px 7px; scroll-padding: 4px; }
-  .cl-nav :is(button, a) { width:max-content; flex:0 0 auto; min-height:44px; padding:0 8px; gap:6px; font-size:.76rem; }
+  .cl-nav { display:flex; flex-wrap:wrap; gap:2px 5px; margin-top:8px; }
+  .cl-nav :is(button, a) { width:auto; min-height:44px; padding:0 6px; gap:5px; font-size:.75rem; }
+  .cl-desktop-text { display:none; }
+  .cl-mobile-text { display:inline; }
   .cl-nav svg { width:15px; height:15px; }
   .cl-nav-label { display:none; }
   .cl-stage, .cl-stage[data-sides="1"] { grid-template-columns:repeat(2,minmax(0,1fr)); }

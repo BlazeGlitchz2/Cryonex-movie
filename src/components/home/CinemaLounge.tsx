@@ -34,7 +34,10 @@ function FeaturedTitle({ item, entry }: LoungeTitle) {
   const progress = progressFraction(entry?.positionSeconds, entry?.durationSeconds);
   return (
     <article className="cl-feature">
-      <TmdbImage className="cl-feature-art" path={item.backdropPath || item.posterPath} size="w1280" width={1280} height={720} fetchPriority="high" />
+      <TmdbImage className="cl-feature-art" path={item.backdropPath || item.posterPath} size="w1280" width={1280} height={720} fetchPriority="high"
+        fallback={item.backdropPath && item.posterPath
+          ? <TmdbImage className="cl-feature-art" path={item.posterPath} size="w780" width={780} height={1170} fallback={null} />
+          : null} />
       <div className="cl-feature-copy">
         <p className="cl-feature-kind">Cryonex <span /> {series}</p>
         <h3>{item.title}</h3>
@@ -122,7 +125,7 @@ export function CinemaLounge({ section, onSectionChange, featured, search, child
             <button type="button" aria-pressed={section === "list"} onClick={() => onSectionChange("list")}>
               <Bookmark size={18} aria-hidden /><span>My List</span>
             </button>
-            <Link to="/continue"><Clock3 size={18} aria-hidden /><span>Continue watching</span></Link>
+            <Link to="/continue" aria-label="Continue watching"><Clock3 size={18} aria-hidden /><span className="cl-desktop-text">Continue watching</span><span className="cl-mobile-text" aria-hidden>Continue</span></Link>
             <Link to="/settings"><Settings2 size={18} aria-hidden /><span>Settings</span></Link>
           </nav>
         </aside>
