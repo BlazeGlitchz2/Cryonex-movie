@@ -2,8 +2,6 @@
    outside decorative layers. Artwork and every rail retain the same source. */
 .booth {
   --deck-edge: var(--booth-line);
-  --deck-key: var(--cx-tool);
-  --deck-key-ink: var(--cx-paper);
   --deck-radius: var(--radius-ctl);
   --deck-face: var(--font-display);
   --deck-type: var(--font-body);
@@ -43,7 +41,7 @@
 }
 .booth .booth-next:disabled { opacity: .7; }
 .booth .booth-program :is(.booth-chapter-id, .booth-format) + h2 { margin-top: .32rem; }
-.booth .booth-projector:is([data-full=false]) { box-shadow: 0 0 0 1px var(--deck-edge); }
+.booth .booth-projector[data-full=false] { box-shadow: 0 0 0 1px var(--deck-edge); }
 .booth .booth-panel .booth-still { border-radius: var(--radius-card); }
 .booth .booth-rail .booth-still small { border-radius: min(6px, var(--radius-ctl)); }
 .booth .booth-season select { font-family: var(--deck-type); }
@@ -247,11 +245,15 @@ html[data-site-theme=y2k] .booth :is(.booth-icon,.booth-ctl,.booth-next,.booth-s
   border: 1px solid #365366; box-shadow: var(--deck-rim); border-radius: 8px;
   font: 700 .89rem/1.3 var(--deck-type); letter-spacing: 0;
 }
-html[data-site-theme=y2k] .booth :is(.booth-tools, .booth-native, .booth-actions) .booth-icon { border-radius: 50%; }
-html[data-site-theme=y2k] .booth .booth-projector .booth-play {
+html[data-site-theme=y2k] .booth :is(.booth-tools,.booth-native,.booth-actions) :is(button,a).booth-icon { border-radius: 50%; }
+html[data-site-theme=y2k] .booth .booth-source button:not([aria-haspopup]) svg {
+  stroke-width: 3; width: 19px; height: 19px; filter: drop-shadow(0 1px #e9fcff);
+}
+html[data-site-theme=y2k] .booth .booth-projector .booth-native .booth-play {
   background: radial-gradient(ellipse at 50% 0, #edffff,#9beaf9 38%,#319bcd 56%,#a7f5fa 95%);
   border: 1px solid #295877;
 }
+html[data-site-theme=y2k] .booth .booth-native .booth-play svg { translate: 1px 0; }
 html[data-site-theme=y2k] .booth .booth-skip span { font: bold .59rem system-ui; transform: translateY(.5px); }
 html[data-site-theme=y2k] .booth :is(.booth-icon,.booth-ctl,.booth-source button,.booth-next,.booth-tabs button):not(:disabled):is(:hover,:focus-visible,[aria-pressed=true],[aria-selected=true],[aria-expanded=true]) {
   background: var(--deck-pressed); color: #071f36; border-color: #052c48;
@@ -302,7 +304,10 @@ html[data-site-theme=y2k] .booth .booth-bookmark .booth-meter {
   height: 7px; box-shadow: 0 1px #effaff; border: 1px solid #315b6d; background: #254351;
 }
 html[data-site-theme=y2k] .booth .booth-bookmark .booth-meter span { background: repeating-linear-gradient(90deg,#8dffff 0 5px,#4ba2ac 5px 6px); }
-html[data-site-theme=y2k] .booth .booth-bookmark input { color: #efffff; }
+html[data-site-theme=y2k] .booth .booth-bookmark input { color: #efffff; background: #061e32; }
+html[data-site-theme=y2k] .booth .booth-bookmark input::placeholder { color: #acbcc8; }
+html[data-site-theme=y2k] .booth .booth-bookmark input:focus-visible { outline: 2px solid #8de7ff; outline-offset: -4px; }
+html[data-site-theme=y2k] .booth .booth-current .booth-information { color: #c4dbe9; }
 html[data-site-theme=y2k] .booth .booth-bookmark [role=alert] { color: #822339; }
 html[data-site-theme=y2k] .booth .booth-bookmark .booth-saved strong { font: 750 .98rem var(--deck-face); }
 html[data-site-theme=y2k] .booth :is(.booth-saved p, .booth-saved strong + span) { color: #183b53; }
@@ -339,11 +344,24 @@ html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) .booth-proj
 }
 html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) .booth-program :is(.booth-synopsis,.booth-tagline,.booth-synopsis button,.booth-saved p,.booth-saved strong + span,.booth-hint,.booth-notice p,.booth-bookmark p,.booth-information) { color: #c6d3db; }
 html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) .booth-projector[data-full=true] :is(.booth-tools,.booth-native) { color: #fff; background: #000; }
+html[data-site-theme=index] .booth:is([data-dim=true],[data-playing=true]) .booth-program { --color-emerald: #98f1a9; }
 html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) .booth-program [role=alert] { color: #ffbdbd; }
 html[data-site-theme=index] .booth:is([data-dim=true],[data-playing=true]) .booth-program :is(button,.booth-ctl,.booth-next) {
   color: #fff; background: #161816; border-color: #b7b59d;
 }
-html[data-site-theme=y2k] .booth:is([data-dim=true],[data-playing=true]) :is(.booth-program,.booth-main) :is(.booth-icon,.booth-ctl,.booth-next) { background: #152d3d; color: #f5fcff; text-shadow: none; box-shadow: none; }
+html[data-site-theme=y2k] .booth:is([data-dim=true],[data-playing=true]) :is(.booth-actions,.booth-program,.booth-main,.booth-tabs, .booth-pages),
+html[data-site-theme=y2k] .booth .booth-projector[data-full=true] {
+  --deck-key: #152d3d; --deck-key-ink: #f5fcff; --deck-rim: none;
+  --deck-pressed: #5fcbec; --deck-inset: inset 0 2px 3px #000;
+}
+html[data-site-theme=y2k] .booth:is([data-dim=true],[data-playing=true]) :is(.booth-actions,.booth-program,.booth-main,.booth-tabs,.booth-pages) :is(button,a),
+html[data-site-theme=y2k] .booth .booth-projector[data-full=true] button { text-shadow: none; }
+html[data-site-theme=y2k] .booth:is([data-dim=true],[data-playing=true]) .booth-steps .booth-next:not(:disabled) {
+  background: #152d3d; color: #f5fcff;
+}
+html[data-site-theme=y2k] .booth:is([data-dim=true],[data-playing=true]) .booth-steps .booth-next:not(:disabled):hover {
+  background: #23516c;
+}
 html[data-site-theme=y2k] .booth:is([data-dim=true],[data-playing=true]) .booth-program :is(button,input):focus-visible,
 html[data-site-theme=y2k] .booth:is([data-dim=true],[data-playing=true]) .booth-main button:focus-visible { outline-color: #adf6ff; }
 @media (max-width:730px) {
