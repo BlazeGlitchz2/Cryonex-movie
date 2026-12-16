@@ -1,0 +1,305 @@
+/* Define on html so a portal, native dialog or mini-player sees the same look as its opener. */
+html[data-site-theme] {
+  --site-title: "Sora", system-ui, sans-serif;
+  --site-serif: Georgia, "Times New Roman", serif;
+  --site-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --site-tracking: -.045em;
+  --site-rule: linear-gradient(90deg, var(--cx-line), transparent);
+  --site-chrome: linear-gradient(115deg, var(--color-surface-2), var(--color-surface) 72%);
+}
+html[data-site-theme=screening] {
+  --site-night: #080a10;
+  --site-light: #a3eafa;
+  --site-field: radial-gradient(90% 58% at 90% 0%, #1e3d5c42, transparent);
+}
+html[data-site-theme=horizon] {
+  --site-night: #09151e;
+  --site-light: #b2e7ff;
+  --site-field: linear-gradient(178deg, #35678769, #10283450 25%, transparent 62%);
+  --radius-ctl: 12px;
+  --radius-card: 13px;
+  --site-tracking: -.035em;
+}
+html[data-site-theme=journal] {
+  --site-night: #171411;
+  --site-light: #f0c689;
+  --site-title: var(--site-serif);
+  --site-tracking: -.028em;
+  --site-field: linear-gradient(120deg, #77533521, transparent 62%);
+  --radius-ctl: 4px;
+  --radius-card: 4px;
+  --radius-hero: 6px;
+}
+html[data-site-theme=guide] {
+  --site-night: #0a141c;
+  --site-light: #81efda;
+  --site-field: repeating-linear-gradient(90deg, #8ad6d009 0 1px, transparent 1px 8.33vw);
+  --site-title: var(--site-mono);
+  --radius-ctl: 5px;
+  --radius-card: 5px;
+  --radius-hero: 8px;
+}
+html[data-site-theme=cinema-lounge] {
+  --site-night: #15160f;
+  --site-light: #e6e8b2;
+  --site-field: radial-gradient(90% 120% at 4% 8%, #944c2830, transparent 65%),
+    radial-gradient(80% 60% at 72% 0, #808d3240, transparent);
+  --site-chrome: linear-gradient(110deg, #382b23, #212718 67%, #181b13);
+  --radius-ctl: 12px;
+  --radius-card: 17px;
+  --radius-hero: 24px;
+}
+html[data-site-theme=crossbar] {
+  --site-night: #102013;
+  --site-light: #d7f498;
+  --site-field: radial-gradient(ellipse 109% 44% at 78% -12%, transparent 72%, #e9ffbc12 73%, transparent 83%),
+    radial-gradient(ellipse 115% 58% at 24% -19%, transparent 72%, #efffc311 73%, transparent 87%),
+    linear-gradient(157deg, #849c375e, #28451b3b 48%, transparent 81%);
+  --site-title: "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --site-tracking: -.035em;
+  --radius-ctl: 8px;
+  --radius-card: 7px;
+}
+html[data-site-theme=marquee] {
+  --site-night: #190f11;
+  --site-light: #f4cc90;
+  --site-field: radial-gradient(ellipse 80% 90% at 50% -10%, #a4773838, transparent 72%),
+    linear-gradient(90deg, #6d1f2720, transparent 15% 85%, #6d1f2720);
+  --site-chrome: linear-gradient(110deg, #31191b, #221516 60%, #331c1f);
+  --site-rule: linear-gradient(90deg, transparent, #d49a52 24% 76%, transparent);
+  --site-title: var(--site-serif);
+  --site-tracking: .015em;
+  --radius-ctl: 3px;
+  --radius-card: 3px;
+  --radius-hero: 8px;
+}
+html[data-site-theme=index] {
+  --site-night: #1b1c17;
+  --site-light: #ffd1a8;
+  --site-field: linear-gradient(115deg, #a4957133, transparent 55%);
+  --site-title: var(--site-serif);
+  --site-tracking: -.04em;
+  --site-chrome: linear-gradient(115deg, #373329, #25241e);
+  --radius-ctl: 2px;
+  --radius-card: 2px;
+  --radius-hero: 2px;
+}
+html[data-site-theme=after-hours] {
+  --site-night: #091220;
+  --site-light: #94daff;
+  --site-field: radial-gradient(85% 56% at 80% 0%, #326cac4f, transparent),
+    repeating-linear-gradient(#cde4fd08 0 1px, transparent 1px 4px);
+  --site-rule: linear-gradient(90deg, #85c6ef 0 20%, #387cb3 20% 35%, #2b506e 35% 100%);
+  --radius-ctl: 2px;
+  --radius-card: 3px;
+  --radius-hero: 4px;
+}
+html[data-site-theme=orbit] {
+  --site-night: #090d19;
+  --site-light: #d5eaff;
+  --site-field: radial-gradient(ellipse 105% 67% at 83% -18%, #557dbc66, transparent 76%),
+    linear-gradient(148deg, #1427407d, transparent 66%);
+  --site-title: "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --site-tracking: -.035em;
+  --radius-ctl: 18px;
+  --radius-card: 15px;
+  --radius-hero: 23px;
+}
+html[data-site-theme=y2k] {
+  --site-night: #0a1b2c;
+  --site-light: #90f2fa;
+  --site-field: repeating-linear-gradient(0deg, #ddffff08 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 95% 57% at 52% 0%, #3178a878, transparent);
+  --site-title: "Trebuchet MS", Tahoma, "Sora", system-ui, sans-serif;
+  --site-tracking: -.038em;
+  --site-chrome: linear-gradient(#265273, #153856 48%, #0c293f 51%, #194560);
+  --site-metal: repeating-linear-gradient(0deg, #e6fcff47 0 1px, transparent 1px 3px),
+    linear-gradient(116deg, #91b5c6, #ecf9fc 26%, #aac8d4 57%, #e9fcff 77%, #94b5c2);
+  --site-gel: linear-gradient(#f5ffff, #bce4f2 47%, #89c7de 50%, #d2f4fb);
+  --site-rule: linear-gradient(90deg, #779eb8, #d8f9ff 35%, #5c98bc 85%, #d6f5ff);
+  --radius-ctl: 8px;
+  --radius-card: 11px;
+  --radius-hero: 16px;
+}
+html[data-site-theme=mosaic] {
+  --site-night: #191b26;
+  --site-light: #ffb697;
+  --site-field: radial-gradient(ellipse 72% 63% at 5% 0, #94658845, transparent),
+    radial-gradient(ellipse 55% 72% at 98% 10%, #e2916940, transparent);
+  --site-rule: linear-gradient(90deg, #ffc0a4 0 15%, #bb86af 15% 24%, #998bc1 24% 51%, #677d9e 51%);
+  --radius-ctl: 11px;
+  --radius-card: 19px;
+  --radius-hero: 26px;
+}
+html[data-site-theme=video-store] {
+  --site-night: #211410;
+  --site-light: #ffda87;
+  --site-field: repeating-linear-gradient(0deg, transparent 0 63px, #ffc4800c 63px 64px),
+    linear-gradient(119deg, #773b273e, transparent 67%);
+  --site-chrome: linear-gradient(#532920, #351915);
+  --site-rule: linear-gradient(90deg, #e66648 0 14%, #ffa34c 14% 24%, #f1d08c 24%);
+  --site-title: "Trebuchet MS", "Sora", system-ui, sans-serif;
+  --radius-ctl: 5px;
+  --radius-card: 5px;
+  --radius-hero: 7px;
+}
+html[data-site-theme=quick] {
+  --site-night: #101319;
+  --site-light: #d2dcff;
+  --site-field: linear-gradient(90deg, #657bff12, transparent 30%);
+  --site-title: var(--font-body);
+  --site-tracking: -.025em;
+  --radius-ctl: 6px;
+  --radius-card: 6px;
+  --radius-hero: 8px;
+}
+
+/* Keep the viewer's room light independent of the interface and its preview swatches. */
+html[data-site-theme][data-tone], html[data-site-theme]:not([data-tone]) {
+  --scope-night: var(--site-night);
+  --scope-ice: var(--site-light);
+  --color-canvas: var(--scope-night);
+  --color-surface: color-mix(in srgb, var(--scope-ice) 6%, var(--scope-night));
+  --color-surface-2: color-mix(in srgb, var(--scope-ice) 11%, var(--scope-night));
+  --color-hairline: color-mix(in srgb, var(--scope-ice) 13%, transparent);
+  --color-rim: color-mix(in srgb, var(--scope-ice) 24%, transparent);
+  --cx-tool: color-mix(in srgb, var(--scope-ice) 12%, var(--scope-night));
+  --cx-tool-hover: color-mix(in srgb, var(--scope-ice) 21%, var(--scope-night));
+  --cx-selected: color-mix(in srgb, var(--scope-ice) 17%, var(--scope-night));
+  --cx-line: color-mix(in srgb, var(--scope-ice) 32%, transparent);
+  --cx-muted: color-mix(in srgb, var(--scope-ice) 33%, #d3d3d3);
+  --color-ink-dim: var(--cx-muted);
+  --site-panel: linear-gradient(115deg, var(--color-surface), var(--scope-night));
+  --site-alpha: 89%;
+}
+html[data-site-theme][data-tone]:not([data-tone=midnight]) {
+  --scope-night: color-mix(in srgb, var(--site-night) 84%, var(--cx-horizon));
+  --scope-ice: color-mix(in srgb, var(--site-light) 57%, var(--site-tone));
+}
+html[data-site-theme][data-tone=amber] { --site-tone: #ffe2a4; }
+html[data-site-theme][data-tone=rose] { --site-tone: #ffd1dc; }
+html[data-site-theme][data-tone=silver] { --site-tone: #f8f8f8; }
+html[data-site-theme][data-window-glass=true] {
+  --site-alpha: 42%;
+  --color-canvas: color-mix(in srgb, var(--scope-night) 60%, transparent);
+}
+html[data-site-theme] .scope-shell,
+html[data-site-theme][data-window-glass=true] .scope-shell {
+  background: var(--site-field), color-mix(in srgb, var(--scope-night) var(--site-alpha), transparent);
+}
+html[data-site-theme] .scope-mast:is([data-bleed=false], [data-scrolled=true]) {
+  background: var(--site-rule) bottom / 100% 1px no-repeat, var(--site-chrome);
+}
+html[data-site-theme] :is(.scope-mobile, .cx-resume.material-dock, .cx-live-look, .library-sheet) {
+  background: var(--site-chrome);
+  border-color: var(--cx-line);
+}
+html[data-site-theme] :is(.scope-mobile, .cx-resume.material-dock, .scope-links) {
+  border-radius: calc(var(--radius-ctl) + 5px);
+}
+html[data-site-theme] :is(.scope-mobile > :is(button,a), .scope-links a, .scope-mast .scope-find) {
+  border-radius: var(--radius-ctl);
+}
+html[data-site-theme] :is(.scope-links, .scope-mast .scope-find, .cx-live-look select) {
+  background-color: color-mix(in srgb, var(--scope-night) 70%, transparent);
+  color: var(--cx-muted);
+  border-color: var(--cx-line);
+}
+html[data-site-theme] :is(.scope-mobile, .scope-links) :is(a,button)[aria-current] {
+  color: var(--scope-ice);
+  background: var(--cx-selected);
+  box-shadow: inset 0 -2px var(--scope-ice);
+}
+html[data-site-theme] :is(.scope-find, .scope-icon):hover,
+html[data-site-theme] .scope-links a:not([aria-current]):hover {
+  background-color: var(--cx-tool-hover);
+  color: #fff;
+}
+html[data-site-theme] .scope-drawer .material-sidebar,
+html[data-site-theme] :is(.material-modal, .scope-mast [role=menu], .source-sheet) {
+  background: var(--site-panel);
+  border-color: var(--cx-line);
+}
+html[data-site-theme] .material-sidebar a[aria-current=page] { color: var(--scope-ice); }
+html[data-site-theme] :is(.find-veil, .cut-veil) {
+  background: color-mix(in srgb, var(--scope-night) 86%, transparent);
+}
+html[data-site-theme] :is(.scope-search.material-modal.find-room, .cut-room.detail-sheet.material-modal) {
+  --cut-line: var(--color-rim);
+  --cut-text: var(--cx-muted);
+  background: var(--site-field), var(--scope-night);
+}
+html[data-site-theme] .find-field { background: var(--site-chrome); }
+html[data-site-theme] .find-results [aria-selected=true] {
+  background: var(--cx-selected);
+  box-shadow: inset 3px 0 var(--scope-ice);
+}
+html[data-site-theme] .booth {
+  --booth-line: var(--color-rim);
+  --booth-muted: var(--cx-muted);
+  background: var(--site-field), var(--scope-night);
+}
+html[data-site-theme] .booth-projector:not([data-full=true]) :is(.booth-tools, .booth-native) {
+  background: var(--site-chrome);
+}
+html[data-site-theme] :is(.watch-party, .studio-look-demo, .cinema-pass) {
+  --party-accent: var(--scope-ice);
+  background: var(--site-panel);
+  border-color: var(--cx-line);
+  border-radius: var(--radius-card);
+}
+html[data-site-theme] :is(.studio h1, .catalogue-title, .browse-count h2, .queue-heading h2, .booth-heading h1,
+    .cut-about h2, .find-field input, .find-preview h2, .studio-columns h2, .studio-legacy h2,
+    .studio-look-demo h3, .library-sheet h2, .viewer-content h1, .viewer-name strong) {
+  font-family: var(--site-title);
+  letter-spacing: var(--site-tracking);
+}
+html[data-site-theme] :is(.studio-frame, .queue-still, .find-poster, .booth-still, .cut-still .deferred-art) {
+  border-radius: var(--radius-card);
+}
+html[data-site-theme] :is(.cx-choices, .scope-pick, .browse-options label, .anime-search, .find-year) {
+  background-color: var(--color-surface);
+  border-color: var(--cx-line);
+}
+html[data-site-theme] :is(.cx-choices, .scope-pick) button {
+  border-radius: max(2px, var(--radius-ctl) - 2px);
+}
+html[data-site-theme] :is(.cx-choices, .scope-pick) button:is([aria-checked=true],[aria-pressed=true]) {
+  background-color: var(--cx-selected);
+  border-color: var(--cx-line);
+  color: var(--scope-ice);
+}
+html[data-site-theme] :is(.studio-tabs, .queue-nav, .booth-head) {
+  background: var(--site-rule) bottom / 100% 1px no-repeat;
+}
+html[data-site-theme] .studio-style-option > span:last-child,
+html[data-site-theme] :is(.queue-empty, .queue-hint, .queue-label small, .queue-nav a:not([aria-current])) {
+  color: var(--cx-muted);
+}
+html[data-site-theme] .studio-style-option:hover { border-color: var(--scope-ice); }
+html[data-site-theme] :is(.studio-style-option:has(input:checked), .browse-bar .catalogue-tabs button[aria-pressed=true]) {
+  color: var(--scope-ice);
+  background-color: var(--cx-selected);
+}
+html[data-site-theme] :is(.studio-control, .studio-transfer li, .queue-entry, .library-sheet a, .viewer-entry-row) {
+  border-color: var(--color-rim);
+}
+html[data-site-theme] .material-card { background-color: var(--color-surface); border-color: var(--color-rim); }
+html[data-site-theme] .material-card:hover { border-color: var(--scope-ice); }
+
+/* Keep Anime's ink sweep, action framing and title lettering; only the surrounding room changes. */
+html[data-site-theme]:not([data-site-theme=screening]) .scope-shell[data-anime=true] {
+  --scope-night: inherit;
+  --scope-ice: inherit;
+  --cx-selected: inherit;
+  --cx-tool: inherit;
+  --cx-tool-hover: inherit;
+  --cx-muted: inherit;
+  --anime-ink: var(--scope-night);
+}
+html[data-site-theme]:not([data-site-theme=screening]) .scope-shell[data-anime=true] #canvas-scroll {
+  background: var(--site-field), var(--anime-ink);
+}
+html[data-site-theme]:not([data-site-theme=screening]) :is(.anime-mark, .anime-mark span) { color: var(--scope-ice); }
+html[data-site-theme]:not([data-site-theme=screening]) .anime-mark::before { background: var(--scope-ice); }
+html[data-site-theme] .anime-actions [data-action] { border-radius: var(--radius-ctl); }
