@@ -1,5 +1,6 @@
+import { FilmActionIcon } from "../shared/FilmActionIcon";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Check, ChevronDown, Clapperboard, Play, Plus, RotateCcw, Star, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Clapperboard, RotateCcw, Star, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { relatedPicks } from "../../services/recommendations";
@@ -46,7 +47,7 @@ function Save({ title }: { title: MediaItem }) {
       aria-label={saved ? `Remove ${title.title} from watchlist` : `Add ${title.title} to watchlist`}
       title={saved ? "Remove from My List" : "Add to My List"}
       onClick={() => toggle({ id, mediaType, title: title.title, overview, posterPath, backdropPath, voteAverage, releaseYear })}>
-      {saved ? <Check size={20} aria-hidden /> : <Plus size={20} aria-hidden />}
+      {saved ? <FilmActionIcon action="saved" size={20} /> : <FilmActionIcon action="save" size={20} />}
     </button>
   );
 }
@@ -255,7 +256,7 @@ function DetailOverlay({ item }: { item: Target }) {
                   )}
                   <div className="cut-play">
                     <button type="button" data-action="primary" onClick={() => play(path)}>
-                      <Play size={18} fill="currentColor" aria-hidden />
+                      <FilmActionIcon action="play" size={18} />
                       {saved?.finished ? "Play again" : canResume ? "Resume" : "Play"}
                       {showLabel && ` S${latest.season} E${latest.episode}`}
                     </button>

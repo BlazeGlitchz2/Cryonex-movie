@@ -1,5 +1,6 @@
+import { FilmActionIcon } from "./FilmActionIcon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, Play, Plus, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import type { MediaItem } from "../../types/media";
 import { useUIStore } from "../../store/useUIStore";
@@ -52,7 +53,7 @@ export function SceneCard({ item, rank, showArt = true, feedback }: {
       {feedback && <p className="pick-reason" title={feedback.reason}>{feedback.reason}</p>}
       <div className="scene-quick">
         <Link state={{ from: location.pathname + location.search }} data-action="play" to={withWatchPreview(buildWatchPath(mediaType, id, last?.season, last?.episode), location.search)} title={play} aria-label={`${play} ${title}`}>
-          <Play size={16} fill="currentColor" aria-hidden />{play}
+          <FilmActionIcon action="play" size={16} />{play}
         </Link>
         <button data-action="save" type="button" aria-pressed={saved} title={saved ? "Remove from My List" : "Save to My List"}
           aria-label={saved ? `Remove ${title} from watchlist` : `Add ${title} to watchlist`}
@@ -60,7 +61,7 @@ export function SceneCard({ item, rank, showArt = true, feedback }: {
             toggle({ id, mediaType, title, overview, posterPath, backdropPath, voteAverage, releaseYear });
             toast({ title: saved ? "Removed from My List" : "Saved to My List" });
           }}>
-          {saved ? <Check size={19} aria-hidden /> : <Plus size={19} aria-hidden />}
+          {saved ? <FilmActionIcon action="saved" size={19} /> : <FilmActionIcon action="save" size={19} />}
         </button>
         {feedback && <TasteActions item={item} compact onRate={feedback.onRate} />}
       </div>

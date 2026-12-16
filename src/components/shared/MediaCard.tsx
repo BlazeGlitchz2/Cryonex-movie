@@ -1,8 +1,9 @@
+import { FilmActionIcon } from "./FilmActionIcon";
 import { useToastStore } from "../../store/useToastStore";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { Variants } from "framer-motion";
-import { Check, Info, Play, Plus, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import {
   createContext,
   memo,
@@ -316,7 +317,7 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
             title={playLabel} aria-label={playLabel}
             className="pointer-events-auto grid size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80"
           >
-            <Play size={17} className="translate-x-[1px] fill-current" aria-hidden="true" />
+            <FilmActionIcon action="play" size={17} className="translate-x-[1px]" />
           </motion.button>
           <motion.button
             data-action="save"
@@ -343,9 +344,9 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
                 className="grid place-items-center"
               >
                 {inWatchlist ? (
-                  <Check size={18} aria-hidden="true" />
+                  <FilmActionIcon action="saved" size={18} />
                 ) : (
-                  <Plus size={18} aria-hidden="true" />
+                  <FilmActionIcon action="save" size={18} />
                 )}
               </motion.span>
             </AnimatePresence>
@@ -378,7 +379,7 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
               aria-label={`Details for ${item.title}`}
               className="pointer-events-none grid size-8 max-lg:size-11 place-items-center rounded-full border border-white/25 bg-black/55 text-white/85 backdrop-blur-sm transition-colors duration-250 hover:border-white hover:text-white group-hover:pointer-events-auto group-focus-within:pointer-events-auto [@media(pointer:coarse)]:size-11"
             >
-              <Info size={14} aria-hidden="true" />
+              <FilmActionIcon action="details" size={14} />
             </motion.button>
           </div>
 
@@ -439,7 +440,7 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
                 className="grid size-9 max-lg:size-11 place-items-center rounded-full bg-white text-black transition-colors duration-250 ease-in-out hover:bg-white/80 [@media(pointer:coarse)]:size-11"
                 title={playLabel} aria-label={playLabel}
               >
-                <Play size={16} className="translate-x-[1px] fill-current" aria-hidden="true" />
+                <FilmActionIcon action="play" size={16} className="translate-x-[1px]" />
               </motion.button>
               <motion.button
                 data-action="save"
@@ -466,9 +467,9 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
                     className="grid place-items-center"
                   >
                     {inWatchlist ? (
-                      <Check size={16} aria-hidden="true" />
+                      <FilmActionIcon action="saved" size={16} />
                     ) : (
-                      <Plus size={16} aria-hidden="true" />
+                      <FilmActionIcon action="save" size={16} />
                     )}
                   </motion.span>
                 </AnimatePresence>
