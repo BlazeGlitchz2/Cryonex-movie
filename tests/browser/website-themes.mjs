@@ -44,7 +44,7 @@ try {
   assert.equal(brands.size,14);
   assert.ok(surfaces.size>=13,"site themes need distinct canvas surfaces");
   await look.selectOption("y2k");
-  for(const [url, selector] of [["/settings",".studio"],["/series",".film-catalogue"],["/anime",".anime-page"],["/my-list",".scope-catalogue"],["/continue",".scope-catalogue"],["/",".rep-home"]]){
+  for(const [url, selector] of [["/settings",".studio"],["/series",".film-catalogue"],["/anime",".anime-page"],["/new",".scope-catalogue"],["/my-list",".scope-catalogue"],["/continue",".scope-catalogue"],["/",".rep-home"]]){
     await section.selectOption(url);
     await page.waitForURL(u=>u.pathname===url && u.searchParams.get("uiPreview")==="y2k");
     await page.locator(selector).first().waitFor();

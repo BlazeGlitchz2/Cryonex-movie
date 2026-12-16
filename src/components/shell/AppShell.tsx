@@ -31,7 +31,7 @@ function isTheaterRoute(pathname: string) {
 
 const PREVIEW_PAGES = [
   ["/", "Home"], ["/movies", "Movies"], ["/series", "Series"], ["/anime", "Anime"],
-  ["/my-list", "My List"], ["/continue", "Continue Watching"], ["/settings", "Settings"],
+  ["/new", "New & Popular"], ["/my-list", "My List"], ["/continue", "Continue Watching"], ["/settings", "Settings"],
 ] as const;
 
 function LiveLookBar({ style }: { style: UIStyle }) {
