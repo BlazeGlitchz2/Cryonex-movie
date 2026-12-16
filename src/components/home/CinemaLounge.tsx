@@ -18,6 +18,8 @@ const menu = [
   { id: "anime", label: "Anime", icon: Clapperboard },
 ] as const;
 
+const sectionNames = { movies: "Movies", series: "Series", anime: "Anime", search: "Search", list: "My List" } as const;
+
 type LoungeTitle = {
   item: MediaItem;
   entry?: ContinueWatchingEntry;
@@ -140,8 +142,10 @@ export function CinemaLounge({ section, onSectionChange, featured, search, child
               </div>
             </section>
           )}
-          {section === "search" && search}
+          {section !== "home" && <h1 className="cl-section-title">{sectionNames[section]}</h1>}
+          {search}
           {children}
+          {section !== "list" && <p className="cl-attribution">Title information and artwork from TMDB.</p>}
         </div>
       </div>
     </div>

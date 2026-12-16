@@ -149,3 +149,12 @@
   .cl-poster { min-height: clamp(150px, 37vw, 220px); }
   .cl-poster-art { object-position:center 35%; }
 }
+.cl-section-title {
+  margin: 0 0 17px;
+  color: var(--cl-paper);
+  font-size: clamp(1.8rem, 3vw, 2.7rem);
+  font-weight: 720;
+  line-height: 1.15;
+  letter-spacing: -.045em;
+}
+.cl-attribution { margin-top: 28px; color: var(--cl-muted); font-size: .72rem; }
