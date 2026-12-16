@@ -1,16 +1,18 @@
-import { ArrowRight, Bookmark, History, Search, Settings, UserRound } from "lucide-react";
+import { ArrowRight, Bookmark, Film, History, Info, Play, Search, Settings, UserRound } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useProfileStore } from "../../store/useProfileStore";
+import { useAppStore } from "../../store/useAppStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem } from "../../types/media";
+import { buildWatchPath } from "../shared/catalogueUtils";
 import TmdbImage from "../shared/TmdbImage";
 import { Signature } from "../shell/Signature";
 import type { HomeSection, HomeStyleProps } from "./HomeCatalogueTypes";
 import "./repertory-home.css";
 
-type Variant = "marquee" | "index" | "after-hours";
-const labels: Record<Variant, string> = { marquee: "Marquee", index: "Repertory Index", "after-hours": "After Hours" };
+type Variant = "marquee" | "index" | "after-hours" | "orbit" | "y2k";
+const labels: Record<Variant, string> = { marquee: "Marquee", index: "Repertory Index", "after-hours": "After Hours", orbit: "Orbit", y2k: "Y2K Media" };
 const destinations = [
   ["home", "Home"], ["movies", "Movies"], ["series", "Series"],
   ["anime", "Anime"], ["search", "Search"], ["list", "My List"],
@@ -94,6 +96,65 @@ function AfterHours({ featured }: { featured: MediaItem[] }) {
   </section>;
 }
 
+function Orbit({ featured }: { featured: MediaItem[] }) {
+  const items = featured.slice(0, 7);
+  const [key, select] = useState("");
+  const item = items.find((entry) => titleKey(entry) === key) ?? items[0];
+  const openDetail = useUIStore((s) => s.openDetail);
+  const location = useLocation();
+  const latest = useAppStore((s) => s.continueWatching.find((entry) => !entry.finished));
+  return <section className="rep-orbit" aria-labelledby="rep-orbit-title">
+    <div className="rep-orbit-art"><FeatureArt item={item} /></div>
+    <p className="rep-kicker" id="rep-orbit-title">Orbit · Featured titles</p>
+    <div className="rep-orbit-tiles" aria-label="Choose a featured title">
+      {items.map((entry, idx) => <button type="button" key={titleKey(entry)} aria-label={entry.title} aria-pressed={entry === item}
+        onFocus={() => select(titleKey(entry))} onClick={() => select(titleKey(entry))}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          const siblings = event.currentTarget.parentElement?.querySelectorAll("button");
+          const next = Math.max(0, Math.min(items.length - 1, idx + (event.key === "ArrowLeft" ? -1 : 1)));
+          siblings?.[next]?.focus();
+        }}><FeatureArt item={entry} poster /></button>)}
+    </div>
+    <div className="rep-orbit-copy">
+      <h1>{item.title}</h1><p className="rep-kicker">{metadata(item)}</p>
+      <p className="rep-clamp">{item.overview}</p>
+      <button type="button" className="rep-main-button" onClick={() => openDetail(item)}><Info size={16} /> Title details</button>
+    </div>
+    <div className="rep-orbit-activity" aria-label="Continue watching">
+      {latest ? <Link to={buildWatchPath(latest.mediaType,latest.id,latest.season,latest.episode)} state={{from:location.pathname+location.search}}>
+        <History size={19} /><span><small>Continue watching</small><strong>{latest.title}</strong></span><ArrowRight size={18} />
+      </Link> : <Link to="/continue"><History size={19} /><span><small>Your activity</small><strong>Continue watching</strong></span><ArrowRight size={18} /></Link>}
+    </div>
+  </section>;
+}
+
+function MediaDesktop({ featured }: { featured: MediaItem[] }) {
+  const items = featured.slice(0, 6);
+  const [key, select] = useState("");
+  const item = items.find((entry) => titleKey(entry) === key) ?? items[0];
+  const openDetail = useUIStore((s) => s.openDetail);
+  const location = useLocation();
+  return <section className="rep-media-window" aria-labelledby="rep-media-title">
+    <div className="rep-media-title"><Film aria-hidden="true" size={20} /><h1 id="rep-media-title">Cryonex Media Player</h1><span>Y2K Edition</span></div>
+    <div className="rep-media-body">
+      <div className="rep-media-screen"><FeatureArt item={item} />
+        <div className="rep-media-caption"><p className="rep-kicker">Selected · {metadata(item)}</p><h2>{item.title}</h2></div>
+      </div>
+      <div className="rep-media-playlist"><h2>Featured playlist</h2>
+        <ol>{items.map((entry, idx) => <li key={titleKey(entry)}><button type="button" aria-pressed={entry === item} onClick={() => select(titleKey(entry))}>
+          <span>{position(idx)}</span><strong>{entry.title}</strong>
+        </button></li>)}</ol>
+      </div>
+    </div>
+    <div className="rep-media-controls">
+      {item.mediaType === "movie" && <Link className="rep-main-button" to={buildWatchPath(item.mediaType,item.id)} state={{from:location.pathname+location.search}}><Play size={17} /> Play</Link>}
+      <button type="button" className="rep-main-button" onClick={() => openDetail(item)}><Info size={17} /> {item.mediaType === "tv" ? "Episodes and details" : "Details"}</button>
+    </div>
+  </section>;
+}
+
 export function RepertoryHome({ variant, section, onSectionChange, featured, search, children }: HomeStyleProps & { variant: Variant }) {
   const openProfiles = useProfileStore((s) => s.setPickerOpen);
   return <div className="rep-home" data-rep-variant={variant}>
@@ -112,7 +173,7 @@ export function RepertoryHome({ variant, section, onSectionChange, featured, sea
     <div className="rep-content">
       {section === "home" ? featured.length > 0 && (variant === "marquee" ?
         <Marquee featured={featured} browse={() => onSectionChange("movies")} /> :
-        variant === "index" ? <RepertoryIndex featured={featured} /> : <AfterHours featured={featured} />)
+        variant === "index" ? <RepertoryIndex featured={featured} /> : variant === "orbit" ? <Orbit featured={featured} /> : variant === "y2k" ? <MediaDesktop featured={featured} /> : <AfterHours featured={featured} />)
         : <header className="rep-scope-heading"><p className="rep-kicker">{labels[variant]}</p>
           <h1>{destinations.find(([id]) => id === section)?.[1]}</h1>
         </header>}
