@@ -29,6 +29,14 @@ try {
  await page.locator(".cx-live-look").getByRole("combobox",{name:"Page to preview"}).selectOption("/");
  const menu=page.locator(".bar-home");
  const tabs=menu.getByRole("tablist",{name:"Catalogue"});
+ const wave=menu.locator(".bar-stream").first();
+ await wave.waitFor({state:"attached"});
+ assert.equal(await wave.evaluate(e=>getComputedStyle(e).animationName),"none");
+ await page.emulateMedia({reducedMotion:"no-preference"});
+ assert.equal(await wave.evaluate(e=>getComputedStyle(e).animationName),"bar-drift");
+ await wave.evaluate(e=>Promise.all(e.getAnimations().map(a=>a.ready)));
+ assert.ok(await wave.evaluate(e=>e.getAnimations().some(a=>a.playState==="running")));
+ await page.emulateMedia({reducedMotion:"reduce"});
  const home=tabs.getByRole("tab",{name:"Home",exact:true});
  await home.focus();
  const hits=await page.evaluate(()=>window.menuHits);
@@ -47,5 +55,16 @@ try {
  // Focus exit is real menu behavior; gamepads synthesize this same key path.
  await page.keyboard.press("Escape");
  assert.equal(await movie.evaluate(e=>e===document.activeElement),true);
- console.log("Crossbar: opt-in actual Web Audio, arrow focus, standard gamepad path, Escape return.");
+ await movie.focus();
+ await page.keyboard.press("ArrowLeft");
+ await tabs.getByRole("tab",{name:"Home",selected:true}).waitFor();
+ await page.keyboard.press("ArrowLeft");
+ const finderTab=tabs.getByRole("tab",{name:"Search",selected:true});
+ await finderTab.waitFor();
+ await page.keyboard.press("ArrowDown");
+ await menu.locator("input[type=search]:focus").waitFor();
+ await page.evaluate(()=>{window.buttons[1].pressed=true;});
+ await page.waitForFunction(()=>document.activeElement?.getAttribute("aria-selected")==="true" && document.activeElement?.textContent?.trim()==="Search");
+ await page.evaluate(()=>{window.buttons[1].pressed=false;});
+ console.log("Crossbar: real Web Audio, arrow focus, standard controller navigation/back and reduced-motion wave.");
 } finally {await browser.close();}
