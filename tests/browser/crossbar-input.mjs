@@ -32,7 +32,7 @@ try {
  await home.focus();
  const hits=await page.evaluate(()=>window.menuHits);
  await page.keyboard.press("ArrowRight");
- await tabs.getByRole("tab",{name:"Search"}).getAttribute("aria-selected").then(x=>assert.equal(x,"true"));
+ await tabs.getByRole("tab",{name:"Search",selected:true}).waitFor();
  await page.waitForFunction(n=>window.menuHits>n,hits);
  await page.evaluate(()=>{window.buttons[15].pressed=true;});
  await tabs.getByRole("tab",{name:"Movies",selected:true}).waitFor();
