@@ -1,8 +1,10 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Play, Plus, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ChoiceGroup } from "../components/shared/ChoiceGroup";
+import { ThemeIcon } from "../components/shell/ThemeIcon";
+import { FilmActionIcon } from "../components/shared/FilmActionIcon";
 import { MediaCard } from "../components/shared/MediaCard";
 import { CatalogueResults } from "../components/shared/CatalogueResults";
 import { CatalogueEnd } from "../components/home/CatalogueEnd";
@@ -88,12 +90,12 @@ function AnimeFeature({ items }: { items: MediaItem[] }) {
         <div className="anime-actions">
           <Link to={withWatchPreview(buildWatchPath(mediaType, id, entry?.season, entry?.episode), location.search)}
             state={{ from: location.pathname + location.search }} data-action="primary" aria-label={play + " " + title}>
-            <Play size={18} fill="currentColor" aria-hidden />{play}
+            <FilmActionIcon action="play" size={18} />{play}
           </Link>
           <button type="button" data-action="choice" aria-pressed={saved}
             aria-label={saved ? "Remove " + title + " from watchlist" : "Add " + title + " to watchlist"}
             onClick={() => toggle({ id, mediaType, title, overview, posterPath, backdropPath, voteAverage, releaseYear })}>
-            {saved ? <Check size={18} aria-hidden /> : <Plus size={18} aria-hidden />}{saved ? "Saved" : "My List"}
+            <FilmActionIcon action={saved ? "saved" : "save"} size={18} />{saved ? "Saved" : "My List"}
           </button>
           <button type="button" data-action="quiet" onClick={() => open({ id, mediaType })}>Details<ChevronRight size={17} aria-hidden /></button>
         </div>
@@ -170,7 +172,7 @@ export default function AnimePage() {
             <input type="text" name="term" maxLength={120} aria-label="Search anime" placeholder="Search anime"
               enterKeyHint="search" defaultValue={query} />
             {query && <button type="button" data-action="quiet" onClick={() => change({ q: "" })} aria-label="Clear anime search"><X size={18} /></button>}
-            <button type="submit" data-action="quiet" aria-label="Run anime search"><Search size={20} /></button>
+            <button type="submit" data-action="quiet" aria-label="Run anime search"><ThemeIcon role="search" size={20} /></button>
           </form>
         </div>
         <div className="anime-tools">

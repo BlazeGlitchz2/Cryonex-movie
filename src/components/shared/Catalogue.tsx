@@ -9,6 +9,8 @@ import {
   fetchPopularMovies, fetchPopularTv, fetchTopRatedMovies,
   fetchTopRatedTv, fetchUpcomingMovies,
 } from "../../services/tmdb";
+import { MediaGlyph } from "../shell/MediaGlyph";
+import { useSiteStyle } from "../shell/siteStyleContext";
 import { useAppStore } from "../../store/useAppStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem, MediaType } from "../../types/media";
@@ -34,6 +36,7 @@ const collections = {
 
 export function PickTitle({ items }: { items: Pick<MediaItem, "id" | "mediaType">[] }) {
   const openDetail = useUIStore((s) => s.openDetail);
+  const y2k = useSiteStyle() === "y2k";
   if (items.length < 2) return null;
   return (
     <button
@@ -46,7 +49,7 @@ export function PickTitle({ items }: { items: Pick<MediaItem, "id" | "mediaType"
       title="Open a random title from these results"
       className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-ctl border border-hairline bg-white/5 px-3.5 text-sm font-semibold transition-colors duration-250 hover:bg-white/10"
     >
-      <Shuffle size={16} aria-hidden />Pick for me
+      {y2k ? <MediaGlyph name="dice" size={19} /> : <Shuffle size={16} aria-hidden />}Pick for me
     </button>
   );
 }
@@ -75,6 +78,7 @@ function Select({ label, value, onChange, children, sort = false }: {
 }
 
 export function Catalogue({ type }: { type: MediaType }) {
+  const y2k = useSiteStyle() === "y2k";
   const [params, setParams] = useSearchParams();
   const group = collections[type];
   const selected = group.find((c) => c.id === params.get("collection")) ?? group[0];
@@ -146,7 +150,7 @@ export function Catalogue({ type }: { type: MediaType }) {
                   next.set("layout", mode);
                   setParams(next, { replace: true });
                 }}>
-                {mode === "theme" ? <PanelsTopLeft size={17} aria-hidden /> : mode === "scenes" ? <GalleryHorizontal size={17} aria-hidden /> : <LayoutGrid size={17} aria-hidden />}
+                {y2k ? <MediaGlyph name={mode === "theme" ? "menu" : mode} size={20} /> : mode === "theme" ? <PanelsTopLeft size={17} aria-hidden /> : mode === "scenes" ? <GalleryHorizontal size={17} aria-hidden /> : <LayoutGrid size={17} aria-hidden />}
               </button>
             ))}
           </div>
