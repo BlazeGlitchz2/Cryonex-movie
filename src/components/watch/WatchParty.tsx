@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, Radio, UsersRound } from "lucide-react";
+import { Copy, Radio } from "lucide-react";
+import { TheaterIcon } from "./TheaterIcon";
 import { useLocation } from "react-router-dom";
 import { formatPlaybackTime } from "../../services/watchProgress";
 import "./watch-party.css";
@@ -274,7 +275,7 @@ export default function WatchParty({ media, video }: { media: RoomMedia; video: 
   };
   return <section className="watch-party" aria-label="Watch party">
     <button type="button" className="booth-ctl party-heading" aria-expanded={expanded} onClick={() => setOpenOverride(!expanded)}>
-      <UsersRound size={19} aria-hidden /> {connection ? "Watch party · " + (connection.host ? "Hosting" : "Guest") : fromInvite ? "Watch party invite" : "Watch together"}
+      <TheaterIcon command="party" size={19} /> {connection ? "Watch party · " + (connection.host ? "Hosting" : "Guest") : fromInvite ? "Watch party invite" : "Watch together"}
     </button>
     {expanded && <div className="party-body">
       {!connection ? <>

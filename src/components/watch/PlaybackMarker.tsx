@@ -1,4 +1,4 @@
-import { Bookmark, RotateCcw, Play } from "lucide-react";
+import { TheaterIcon } from "./TheaterIcon";
 import { useId, useRef, useState } from "react";
 import { formatTimeLeft, progressFraction, formatPlaybackTime, MAX_PLAYBACK_SECONDS, RESUME_MIN_SECONDS } from "../../services/watchProgress";
 
@@ -62,12 +62,12 @@ export function PlaybackMarker({ requested, restart, reload, status, saved, dura
         </div>
         <div className="booth-marker-actions">
           {status === "manual" && <button type="button" className="booth-ctl" onClick={reload}>
-            <Play size={15} aria-hidden />Replay from here
+            <TheaterIcon command="play" size={15} />Replay from here
           </button>}
           {(finished || hasTime) && (
             <button type="button" className="booth-ctl" onClick={restart}
               aria-label={finished ? "Watch again" : "Restart from beginning"} title={finished ? "Watch again" : "Restart from beginning"}>
-              <RotateCcw size={15} aria-hidden />{finished ? "Watch again" : "Restart"}
+              <TheaterIcon command="rewind" size={15} />{finished ? "Watch again" : "Restart"}
             </button>
           )}
           <button type="button" className="booth-ctl" ref={toggle} aria-expanded={editing} aria-controls={editing ? id + "-form" : undefined}
@@ -77,7 +77,7 @@ export function PlaybackMarker({ requested, restart, reload, status, saved, dura
               setError("");
               setEditing(true);
             }}>
-            <Bookmark size={16} aria-hidden />{editing ? "Cancel" : "Save time"}
+            <TheaterIcon command="bookmark" size={16} />{editing ? "Cancel" : "Save time"}
           </button>
         </div>
       </div>

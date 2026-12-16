@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { TheaterIcon } from "./TheaterIcon";
 import { episodeProgressKey, formatPlaybackTime, progressFraction, RESUME_MIN_SECONDS } from "../../services/watchProgress";
 import { fetchSeasonEpisodes } from "../../services/tmdb";
 import { useAppStore } from "../../store/useAppStore";
@@ -81,7 +81,7 @@ export default function EpisodeList({
               <option key={s.id} value={s.seasonNumber}>{s.name || `Season ${s.seasonNumber}`}</option>
             ))}
           </select>
-          <ChevronDown size={15} aria-hidden />
+          <TheaterIcon command="down" size={15} />
         </label>
         {entries && <span>{entries.length} {entries.length === 1 ? "episode" : "episodes"}</span>}
         {entries && entries.length > 10 && (
@@ -91,9 +91,9 @@ export default function EpisodeList({
         {!(edges.start && edges.end) && (
           <div className="booth-pages">
             <button className="booth-icon" type="button" aria-label="Earlier episodes" disabled={edges.start}
-              onClick={() => turnPage(-1)}><ChevronLeft size={19} aria-hidden /></button>
+              onClick={() => turnPage(-1)}><TheaterIcon command="left" size={19} /></button>
             <button className="booth-icon" type="button" aria-label="More episodes" disabled={edges.end}
-              onClick={() => turnPage(1)}><ChevronRight size={19} aria-hidden /></button>
+              onClick={() => turnPage(1)}><TheaterIcon command="right" size={19} /></button>
           </div>
         )}
       </div>
@@ -142,8 +142,8 @@ export default function EpisodeList({
               }}>
               <span className="booth-still">
                 <TmdbImage path={item.stillPath} alt="" size="w342" width={342} height={192}
-                  className="size-full object-cover" fallback={<Play size={19} aria-hidden />} />
-                {status && <small>{saved?.finished && !current && <Check size={12} />}{status}</small>}
+                  className="size-full object-cover" fallback={<TheaterIcon command="play" size={19} />} />
+                {status && <small>{saved?.finished && !current && <TheaterIcon command="saved" size={12} />}{status}</small>}
                 {fraction !== null && <span className="booth-tick"><span style={{ width: `${fraction * 100}%` }} /></span>}
               </span>
               <span className="booth-chapter-copy">

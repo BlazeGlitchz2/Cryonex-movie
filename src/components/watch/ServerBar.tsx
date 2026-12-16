@@ -1,4 +1,4 @@
-import { Maximize, Minimize, Moon, PanelRightClose, PanelRightOpen, RefreshCw, Sun } from "lucide-react";
+import { TheaterIcon } from "./TheaterIcon";
 import { ServerDropdown } from "../shared/ServerDropdown";
 
 interface ServerBarProps {
@@ -28,21 +28,21 @@ export default function ServerBar({
             <ServerDropdown align="start" side="bottom" onSelectProvider={onSelect} activeOverrideId={activeProviderId} eligibleProviderIds={eligibleProviderIds} showCycleButtons />
           </div>
           <button className="booth-icon" type="button" aria-label="Reload frame" title="Reload frame"
-            disabled={pending} onClick={onReload}><RefreshCw size={17} aria-hidden /></button>
+            disabled={pending} onClick={onReload}><TheaterIcon command="reload" size={17} /></button>
           <button type="button" className="booth-icon" aria-pressed={dimmed} aria-label="Cinema dim"
             onClick={onToggleLights} title={dimmed ? "Restore lighting" : "Dim the theater"}>
-            {dimmed ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+            {dimmed ? <TheaterIcon command="restore" size={18} /> : <TheaterIcon command="dim" size={18} />}
           </button>
           <button className="booth-icon booth-width" type="button" aria-pressed={wide} aria-label={widthAction}
             title={widthAction} onClick={onToggleWide}>
-            {wide ? <PanelRightOpen size={18} aria-hidden /> : <PanelRightClose size={18} aria-hidden />}
+            {wide ? <TheaterIcon command="narrow" size={18} /> : <TheaterIcon command="wide" size={18} />}
           </button>
         </>
       )}
       {onToggleFullscreen && (
         <button className="booth-icon" type="button" aria-label={fullscreenAction} title={fullscreenAction}
           onClick={onToggleFullscreen}>
-          {full ? <Minimize size={19} aria-hidden /> : <Maximize size={19} aria-hidden />}
+          {full ? <TheaterIcon command="collapse" size={19} /> : <TheaterIcon command="expand" size={19} />}
         </button>
       )}
     </div>

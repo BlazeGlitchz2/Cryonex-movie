@@ -1,0 +1,363 @@
+/* Keep every playback surface, including portal controls and native captions,
+   outside decorative layers. Artwork and every rail retain the same source. */
+.booth {
+  --deck-edge: var(--booth-line);
+  --deck-key: var(--cx-tool);
+  --deck-key-ink: var(--cx-paper);
+  --deck-radius: var(--radius-ctl);
+  --deck-face: var(--font-display);
+  --deck-type: var(--font-body);
+  --deck-label: var(--scope-ice);
+  --deck-track: var(--site-tracking);
+}
+.booth .booth-format, .booth .booth-chapter-id {
+  font: 650 .8rem/1.45 var(--deck-type);
+  color: var(--deck-label);
+  letter-spacing: .055em;
+}
+.booth .booth-format { display: inline-block; text-transform: uppercase; letter-spacing: .16em; }
+.booth .booth-current h2 { letter-spacing: var(--deck-track); font-family: var(--deck-face); }
+.booth .booth-program { border-radius: var(--radius-hero); }
+.booth .booth-about { flex-wrap: wrap; }
+.booth .booth-about > div { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.booth .booth-information { flex-wrap: wrap; row-gap: .35rem; overflow-wrap: anywhere; }
+.booth .booth-recovery { border-radius: var(--deck-radius); border-color: var(--deck-edge); }
+.booth .booth-recovery-toggle input { accent-color: var(--scope-ice); }
+.booth .booth-recovery summary { min-height: 44px; display: list-item; padding-block: .55rem; }
+.booth .watch-party { min-width: 0; border-radius: var(--deck-radius); }
+.booth .watch-party .party-heading::after {
+  content: ""; margin-inline-start: auto; width: .52rem; height: .52rem;
+  border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg) translateY(-2px);
+}
+.booth .watch-party .party-heading[aria-expanded=true]::after { transform: rotate(225deg) translateY(-2px); }
+.booth .booth-tabs { flex-wrap: wrap; row-gap: 0; }
+.booth .booth-tabs button { letter-spacing: var(--deck-track); }
+.booth .booth-tabs button[aria-selected=true] { font-weight: 750; }
+.booth .booth-ctl, .booth :is(.booth-icon, .booth-ctl, .booth-next) svg,
+.booth .booth-source button { flex-shrink: 0; }
+.booth .booth-source button[aria-haspopup] { flex-shrink: 1; }
+.booth .booth-tools, .booth .booth-native { font-family: var(--deck-type); }
+.booth .booth-marker-actions > button { max-width: 100%; overflow-wrap: anywhere; }
+.booth :is(.booth-native, .booth-tools, .booth-marker-actions) .lucide {
+  stroke-width: var(--cx-glyph-width, 1.9);
+}
+.booth .booth-next:disabled { opacity: .7; }
+.booth .booth-program :is(.booth-chapter-id, .booth-format) + h2 { margin-top: .32rem; }
+.booth .booth-projector:is([data-full=false]) { box-shadow: 0 0 0 1px var(--deck-edge); }
+.booth .booth-panel .booth-still { border-radius: var(--radius-card); }
+.booth .booth-rail .booth-still small { border-radius: min(6px, var(--radius-ctl)); }
+.booth .booth-season select { font-family: var(--deck-type); }
+.booth .booth-pages button { border-radius: var(--deck-radius); }
+.booth .booth-tabs { padding-inline: 2px; }
+.booth .booth-tabs button:focus-visible { outline-offset: -3px; }
+.booth .booth-timeline { font-variant-numeric: tabular-nums; }
+.booth .booth-timeline span { white-space: nowrap; }
+.booth .booth-rail .booth-season { max-width: 100%; }
+@media (min-width:1001px) {
+  .booth .booth-rail .booth-season { max-width: calc(100% - 370px); }
+  .booth .booth-rail .booth-season input { min-width: 0; }
+}
+@media (max-width:420px) {
+  .booth .booth-tabs { gap: clamp(.65rem,4vw,1rem); }
+  .booth .booth-tabs button { font-size: .89rem; }
+}
+
+/* SCREENING – sparse ink, the current chapter indicated by a cold line. */
+html[data-site-theme=screening] .booth .booth-current { border-inline-start: 3px solid var(--scope-ice); padding-inline-start: 1rem; }
+html[data-site-theme=screening] .booth .booth-format { font-size: .72rem; }
+html[data-site-theme=screening] .booth .booth-marker-actions .booth-ctl { border-radius: 999px; }
+
+/* HORIZON – bring the same full-width panorama through to its right-hand title. */
+html[data-site-theme=horizon] .booth .booth-art { width: 100%; height: 100svh; mask-image: linear-gradient(black, transparent); }
+html[data-site-theme=horizon] .booth[data-playing=false][data-dim=false] .booth-art { opacity: .24; }
+html[data-site-theme=horizon] .booth .booth-program { background: linear-gradient(90deg, transparent, #09151ecc); }
+html[data-site-theme=horizon] .booth .booth-current h2 { font-weight: 780; line-height: 1.02; }
+html[data-site-theme=horizon] .booth .booth-tabs { border-top: 1px solid var(--booth-line); }
+html[data-site-theme=horizon] .booth .booth-tabs button[aria-selected=true] { box-shadow: 0 -3px var(--scope-ice); border-color: transparent; }
+html[data-site-theme=horizon] .booth .booth-tools .booth-icon { background: #142f40; border-radius: 12px; }
+
+/* FILM JOURNAL – typeset programme, hairline split, deckle-free paper and ink. */
+html[data-site-theme=journal] .booth .booth-program {
+  padding-block: 1.35rem .2rem; border-block: 1px solid #c7a47770; border-radius: 0;
+}
+html[data-site-theme=journal] .booth :is(.booth-tagline,.booth-format) { font-style: italic; color: #e5cfaa; }
+html[data-site-theme=journal] .booth .booth-current h2 { font-weight: 500; line-height: 1.13; }
+html[data-site-theme=journal] .booth .booth-tabs { gap: 1.25rem; }
+html[data-site-theme=journal] .booth .booth-tabs button { font-weight: 500; font-style: italic; }
+html[data-site-theme=journal] .booth .booth-marker-actions .booth-ctl { border: 1px solid #c7a47780; border-radius: 0; background: none; }
+html[data-site-theme=journal] .booth .booth-tools .booth-icon { border-radius: 0; border-inline-start: 1px solid var(--booth-line); }
+
+/* VIEWING GUIDE – channel listings and keyed groups, no invented channel IDs. */
+html[data-site-theme=guide] .booth {
+  --deck-line: #91e4da40;
+  --deck-track: -.045em;
+}
+html[data-site-theme=guide] .booth .booth-program { padding: 1rem; border: 1px solid var(--deck-line); background: #0a141cdb; }
+html[data-site-theme=guide] .booth .booth-current h2 { font-size: clamp(1.65rem, 2.6vw, 3.6rem); }
+html[data-site-theme=guide] .booth :is(.booth-format,.booth-chapter-id) {
+  background: #9dfae0; color: #071b23; padding: .2rem .55rem; width: fit-content;
+}
+html[data-site-theme=guide] .booth .booth-tabs { gap: 0; }
+html[data-site-theme=guide] .booth .booth-tabs button { border: 1px solid var(--deck-line); padding-inline: clamp(.3rem, 1vw, 1rem); }
+html[data-site-theme=guide] .booth .booth-tabs button[aria-selected=true] { background: #153a3c; color: #b9fff2; box-shadow: inset 0 -3px; }
+html[data-site-theme=guide] .booth .booth-lineup { gap: 4px; }
+html[data-site-theme=guide] .booth .booth-chapter { border: 1px solid var(--deck-line); padding: .4rem; }
+html[data-site-theme=guide] .booth :is(.booth-icon,.booth-source button) { border-radius: 3px; border-color: var(--deck-line); }
+
+/* CINEMA LOUNGE – the same smoked olive surfaces and segmented glass controls. */
+html[data-site-theme=cinema-lounge] .booth .booth-program {
+  padding: clamp(1rem, 2vw, 2rem); background: linear-gradient(135deg,#3d3928bb,#15180fbb);
+  border: 1px solid #b4a47966; border-radius: 24px; box-shadow: inset 0 1px #eeeed629, 0 15px 32px #0002;
+}
+html[data-site-theme=cinema-lounge] .booth :is(.booth-icon,.booth-ctl) { border-radius: 13px; }
+html[data-site-theme=cinema-lounge] .booth .booth-tabs { gap: .25rem; }
+html[data-site-theme=cinema-lounge] .booth .booth-tabs button { padding-inline: .75rem; border-radius: 11px; }
+html[data-site-theme=cinema-lounge] .booth .booth-tabs button[aria-selected=true] { background: #ebe5ce24; box-shadow: inset 0 1px #fffffc29; }
+html[data-site-theme=cinema-lounge] .booth .booth-tools .booth-icon { border: 1px solid #fff2; background-color: #fff1; }
+
+/* CROSSBAR – airy floating command strip and luminous active text. */
+html[data-site-theme=crossbar] .booth .booth-program { padding-block: .8rem; }
+html[data-site-theme=crossbar] .booth .booth-current h2 { font-weight: 420; text-shadow: 1px 3px 10px #000; }
+html[data-site-theme=crossbar] .booth .booth-tabs button[aria-selected=true] { text-shadow: 0 0 12px #eeffad91; border-color: transparent; }
+html[data-site-theme=crossbar] .booth .booth-tabs button[aria-selected=true]::before {
+  display: inline-block; content: ""; border: .3em solid transparent; border-left-color: currentColor;
+}
+html[data-site-theme=crossbar] .booth :is(.booth-icon,.booth-ctl) svg { filter: drop-shadow(0 0 4px #edff9c87); }
+html[data-site-theme=crossbar] .booth .booth-chapter[aria-current=true] .booth-still { box-shadow: 0 0 12px #c8ff6f40; }
+
+/* MARQUEE – gold proscenium, punched ticket dividers, illuminated billing. */
+html[data-site-theme=marquee] .booth .booth-program { border-block: 4px double #d6af78; padding-block: 1rem; }
+html[data-site-theme=marquee] .booth .booth-current h2 { line-height: 1.15; font-weight: 540; color: #ffe1b0; font-size: clamp(1.7rem,2.7vw,3.65rem); }
+html[data-site-theme=marquee] .booth .booth-format { letter-spacing: .32em; font-size: .74rem; }
+html[data-site-theme=marquee] .booth .booth-tabs { border-bottom: 1px dashed #f0c58978; }
+html[data-site-theme=marquee] .booth .booth-icon { border: 1px solid #d9be804e; color: #ffdf9f; border-radius: 4px; }
+html[data-site-theme=marquee] .booth .booth-native .booth-play { color: #1b1212; }
+html[data-site-theme=marquee] .booth .booth-projector[data-full=false] { box-shadow: 0 0 0 1px #ac8451, 0 0 0 4px #1e1214, 0 0 0 5px #7a593c; }
+
+/* REPERTORY INDEX – paper programme with a vermilion top rule and ink stamps. */
+html[data-site-theme=index] .booth .booth-program {
+  --booth-muted: #544e3e; --booth-line: #28272055; --scope-ice: #8e3520;
+  --deck-label: #83311e; --color-emerald: #1d6443; --color-ink-dim: #544e3e;
+  color: #242720; background: #eae5d5; border: 1px solid #f8f6ea; border-top: 5px solid #a44130;
+  padding: 1rem 1.2rem;
+}
+html[data-site-theme=index] .booth .booth-program :is(.booth-tagline,.booth-synopsis,.booth-ctl,.booth-icon,.booth-synopsis button,.booth-next:disabled) { color: #242720; }
+html[data-site-theme=index] .booth .booth-program :is(.booth-icon,.booth-ctl,.booth-next) { background: transparent; border: 1px solid #736d5b; border-radius: 0; text-shadow: none; }
+html[data-site-theme=index] .booth .booth-program :is(.booth-icon,.booth-ctl,.booth-next):not(:disabled):hover { background: #ddd3bb; }
+html[data-site-theme=index] .booth .booth-program .booth-current h2 { font-size: clamp(1.75rem,2.6vw,3.5rem); font-weight: 500; line-height: 1.12; }
+html[data-site-theme=index] .booth .booth-program form input { color: #f6f0dd; }
+html[data-site-theme=index] .booth .booth-program [role=alert] { color: #842616; }
+html[data-site-theme=index] .booth .booth-program .booth-meter { background: #29271d35; }
+html[data-site-theme=index] .booth .booth-tabs button { font-style: italic; font-weight: 500; }
+html[data-site-theme=index] .booth .booth-tools .booth-icon { border-radius: 0; background: #242720; border: 1px solid #f0e9db47; }
+
+/* AFTER HOURS – numbered tape listings, a phosphor toolbar and a signal stripe. */
+html[data-site-theme=after-hours] .booth .booth-program { border-top: 5px solid #89d6ff; padding: 1rem; background: #102242; }
+html[data-site-theme=after-hours] .booth .booth-current h2 { text-transform: uppercase; font-size: clamp(1.5rem,2.7vw,3rem); }
+html[data-site-theme=after-hours] .booth .booth-tabs { gap: 0; }
+html[data-site-theme=after-hours] .booth .booth-tabs button { padding-inline: .55rem; border-inline-start: 1px solid #afdeff3a; font-size: .88rem; text-transform: uppercase; }
+html[data-site-theme=after-hours] .booth .booth-tabs button[aria-selected=true] { color: #081d36; background: #a5e1ff; }
+html[data-site-theme=after-hours] .booth :is(.booth-icon,.booth-ctl) { border-radius: 0; border-color: #668fd481; }
+html[data-site-theme=after-hours] .booth .booth-still { border-radius: 0; }
+html[data-site-theme=after-hours] .booth .booth-chapter-copy { padding: .5rem; background: #102242; }
+
+/* ORBIT – focus rings, control discs and translucent activity cards. */
+html[data-site-theme=orbit] .booth .booth-program {
+  padding: clamp(1rem,1.6vw,1.55rem);
+  background: radial-gradient(ellipse at 85% 5%,#4d6f9a62,transparent 64%),#10192799;
+  box-shadow: inset 0 1px #e5f7ff54, inset 0 0 1px 1px #bfd2ff27; border-radius: 25px;
+}
+html[data-site-theme=orbit] .booth .booth-current h2 { font-weight: 460; letter-spacing: -.05em; }
+html[data-site-theme=orbit] .booth .booth-tools .booth-icon { border-radius: 50%; background: #b9d3ff1c; }
+html[data-site-theme=orbit] .booth .booth-tools .booth-icon:hover { box-shadow: inset 0 0 0 2px #dbf5ff, 0 0 9px #a3d5ff78; }
+html[data-site-theme=orbit] .booth .booth-tabs button[aria-selected=true] { border-color: #e7f5ff; box-shadow: 0 3px 5px -3px #88c9ff; }
+html[data-site-theme=orbit] .booth .booth-steps .booth-next,
+html[data-site-theme=orbit] .booth .booth-marker-actions .booth-ctl { border-radius: 999px; }
+
+/* MOSAIC – cut-corner picture blocks, coral and lavender gallery tabs. */
+html[data-site-theme=mosaic] .booth .booth-program { padding: 1.1rem; background: linear-gradient(128deg,#382634,#212335 77%); border-radius: 22px 5px 22px 5px; }
+html[data-site-theme=mosaic] .booth .booth-current h2 { font-weight: 780; }
+html[data-site-theme=mosaic] .booth .booth-tabs { gap: .4rem; }
+html[data-site-theme=mosaic] .booth .booth-tabs button { border-radius: 12px 3px 12px 3px; padding-inline: .72rem; border: 1px solid var(--booth-line); }
+html[data-site-theme=mosaic] .booth .booth-tabs button[aria-selected=true] { background: #ffd2c4; color: #2a1d2e; box-shadow: inset 0 -3px #c195c9; }
+html[data-site-theme=mosaic] .booth .booth-icon { border-radius: 13px 4px 13px 4px; background-color: #fff1; }
+html[data-site-theme=mosaic] .booth :is(.booth-still,.booth-chapter) { border-radius: 17px 5px 17px 5px; }
+
+/* VIDEO STORE – a striped case spine, stamped labels and dark flat switches. */
+html[data-site-theme=video-store] .booth .booth-program {
+  border-radius: 6px; padding: 1.25rem 1rem .75rem 1.6rem;
+  background: linear-gradient(90deg,#ee7047 0 4px,#ffac58 4px 8px,#fed889 8px 12px,transparent 12px), #2d1c17;
+}
+html[data-site-theme=video-store] .booth .booth-current h2 { text-transform: uppercase; font-weight: 700; letter-spacing: 0; }
+html[data-site-theme=video-store] .booth :is(.booth-format,.booth-chapter-id) { color: #ffe9bf; text-transform: uppercase; letter-spacing: .125em; }
+html[data-site-theme=video-store] .booth .booth-tabs { gap: .5rem; }
+html[data-site-theme=video-store] .booth .booth-tabs button { border: 1px solid #fec9784d; padding-inline: .85rem; border-radius: 3px; text-transform: uppercase; letter-spacing: .085em; }
+html[data-site-theme=video-store] .booth .booth-tabs button[aria-selected=true] { background: #fed889; color: #251208; border-color: #fff4d0; }
+html[data-site-theme=video-store] .booth .booth-icon { border-radius: 3px; border: 1px solid #f6a04753; }
+
+/* QUICK BROWSE – compact facts; do not shrink interactive hit targets. */
+html[data-site-theme=quick] .booth .booth-program { border-inline-start: 1px solid var(--booth-line); padding-inline-start: 1rem; }
+html[data-site-theme=quick] .booth .booth-current h2 { font-size: clamp(1.45rem,2.1vw,2.5rem); }
+html[data-site-theme=quick] .booth .booth-tabs { gap: 1rem; }
+html[data-site-theme=quick] .booth .booth-tabs button { font-size: .9rem; }
+html[data-site-theme=quick] .booth .booth-icon { border-radius: 6px; }
+html[data-site-theme=quick] .booth .booth-tagline { font-size: .92rem; margin-top: .5rem; }
+html[data-site-theme=quick] .booth .booth-format { display: none; }
+
+/* Y2K MEDIA – satin body, engraved surround, VFD wells and shallow gel keys.
+   Hardware never sits on the film; the glass belongs to the controls below it. */
+html[data-site-theme=y2k] .booth {
+  --deck-edge: #86a9bd;
+  --deck-trim: repeating-linear-gradient(0deg, #ffffff17 0 1px, #5d78890b 1px 2px),
+    linear-gradient(111deg, #a3b7c3, #f4fbff 23%, #bed2dd 46%, #f0f7fa 76%, #90adbe);
+  --deck-key: linear-gradient(#fdffff 0%, #dcebf1 40%, #b0cad9 48%, #8ca9bc 52%, #d1e3eb 94%, #d7e7ee);
+  --deck-key-ink: #06223c;
+  --deck-well: repeating-linear-gradient(transparent 0 2px, #7dfbff06 2px 3px), linear-gradient(160deg,#031522,#0b2a3e);
+  --deck-label: #90f2fa;
+  --deck-radius: 8px;
+  --deck-pressed: linear-gradient(#79bddc,#a6f1ff 44%,#54b4db 50%,#7de7f3);
+  --deck-rim: inset 0 1px #fff, inset 0 -2px 1px #365f7a82, 0 1px #f8fcffbd, 0 -1px #31547270;
+  --deck-inset: inset 0 2px 4px #021220cc, 0 1px #ecfeff;
+  --deck-type: "Trebuchet MS", Tahoma, system-ui, sans-serif;
+  --deck-face: "Oxanium", var(--font-display);
+}
+.booth .deck-glyph { display: block; flex: none; filter: drop-shadow(0 1px #efffff8c); }
+html[data-site-theme=y2k] .booth :is(.booth-native, .booth-tools, .booth-saved, .booth-synopsis, .booth-recovery, .party-body, .booth-about) {
+  font-family: var(--deck-type);
+}
+html[data-site-theme=y2k] .booth .booth-heading {
+  background: var(--deck-well); border: 1px solid #011924; box-shadow: var(--deck-inset);
+  padding: .35rem .75rem; border-radius: 5px; flex: 1;
+}
+html[data-site-theme=y2k] .booth .booth-heading h1 {
+  font: 650 .95rem/1.45 var(--deck-face); color: var(--deck-label);
+  text-shadow: 0 0 6px #5bd4ff66; letter-spacing: .035em;
+}
+html[data-site-theme=y2k] .booth .booth-heading h1 span { font: 600 .8rem var(--deck-face); color: #cff9ff; }
+html[data-site-theme=y2k] .booth .booth-projector[data-full=false] {
+  box-shadow: 0 0 0 2px #233441, 0 0 0 3px #a8c7d5, 0 0 0 7px #7895a7,
+    0 1px 0 8px #cbdde5, 0 14px 20px #020b1782;
+}
+html[data-site-theme=y2k] .booth .booth-projector[data-full=false] :is(.booth-tools,.booth-native) {
+  background: var(--deck-trim); border-top: 1px solid #ebffff; border-bottom: 1px solid #526f81;
+  color: #163954;
+}
+html[data-site-theme=y2k] .booth :is(.booth-icon,.booth-ctl,.booth-next,.booth-source button:not([aria-haspopup]),.booth-tabs button,.booth-bookmark [type=submit]) {
+  background: var(--deck-key); color: var(--deck-key-ink); text-shadow: 0 1px #ffffffac;
+  border: 1px solid #365366; box-shadow: var(--deck-rim); border-radius: 8px;
+  font: 700 .89rem/1.3 var(--deck-type); letter-spacing: 0;
+}
+html[data-site-theme=y2k] .booth :is(.booth-tools, .booth-native, .booth-actions) .booth-icon { border-radius: 50%; }
+html[data-site-theme=y2k] .booth .booth-projector .booth-play {
+  background: radial-gradient(ellipse at 50% 0, #edffff,#9beaf9 38%,#319bcd 56%,#a7f5fa 95%);
+  border: 1px solid #295877;
+}
+html[data-site-theme=y2k] .booth .booth-skip span { font: bold .59rem system-ui; transform: translateY(.5px); }
+html[data-site-theme=y2k] .booth :is(.booth-icon,.booth-ctl,.booth-source button,.booth-next,.booth-tabs button):not(:disabled):is(:hover,:focus-visible,[aria-pressed=true],[aria-selected=true],[aria-expanded=true]) {
+  background: var(--deck-pressed); color: #071f36; border-color: #052c48;
+  box-shadow: var(--deck-rim), 0 0 6px #18d8ff70;
+}
+html[data-site-theme=y2k] .booth :is(.booth-icon,.booth-ctl,.booth-source button,.booth-tabs button):not(:disabled):active {
+  box-shadow: var(--deck-inset); filter: none;
+}
+html[data-site-theme=y2k] .booth :is(.booth-source button[aria-haspopup],.booth-season select,.booth-queue input,.booth-timeline) {
+  background: var(--deck-well); color: var(--deck-label); border-radius: 6px;
+  border: 1px solid #002139; box-shadow: var(--deck-inset);
+}
+html[data-site-theme=y2k] .booth .booth-source button[aria-haspopup]:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]) {
+  background: #104666; color: #e8ffff; border-color: #28c5ed;
+}
+html[data-site-theme=y2k] .booth .booth-source button[aria-haspopup] :is(.text-ink,.text-ink-dim) { color: inherit; }
+html[data-site-theme=y2k] .booth .booth-source button[aria-haspopup] .text-ink { font: 600 .88rem var(--deck-face); }
+html[data-site-theme=y2k] .booth .booth-native .booth-timeline {
+  font: 600 .84rem var(--deck-face); margin-inline: .25rem;
+  padding-inline: .65rem; letter-spacing: .025em;
+}
+html[data-site-theme=y2k] .booth .booth-timeline input {
+  background: linear-gradient(to right,#90f2fa var(--booth-played),#31536b var(--booth-played)) center / 100% 6px no-repeat;
+}
+html[data-site-theme=y2k] .booth .booth-timeline input::-webkit-slider-thumb {
+  width: 13px; height: 21px; border: 1px solid #a2d2ed; border-radius: 3px;
+  background: linear-gradient(90deg,#f6ffff,#7fa3bb 34%,#1b4260 45% 59%,#d0e8f5 60%,#94afbd);
+}
+html[data-site-theme=y2k] .booth .booth-native [role=alert] { background: #290f20; color: #ffe5eb; }
+html[data-site-theme=y2k] .booth .booth-program {
+  padding: .8rem; border-radius: 14px 14px 23px 14px;
+  background: var(--deck-trim); color: #0a2338;
+  border: 1px solid #d9f4ff; box-shadow: inset 0 1px #fff, inset 0 -3px #5b798c90, 0 5px 14px #030c1977;
+  --booth-muted: #244156; --color-ink-dim: #244156; --booth-line: #597b91;
+}
+html[data-site-theme=y2k] .booth .booth-current {
+  border: 1px solid #143248; border-radius: 7px; background: var(--deck-well);
+  box-shadow: var(--deck-inset); color: #dcfbff; padding: .85rem; --booth-muted: #bcdce8;
+}
+html[data-site-theme=y2k] .booth .booth-current h2 {
+  font: 660 clamp(1.44rem, 2.4vw, 2.95rem)/1.06 var(--deck-face); letter-spacing: -.035em;
+  color: #bdfafe; text-shadow: 0 0 7px #6fcbf74a;
+}
+html[data-site-theme=y2k] .booth :is(.booth-chapter-id,.booth-format) { font: 600 .76rem var(--deck-face); text-transform: uppercase; letter-spacing: .12em; }
+html[data-site-theme=y2k] .booth :is(.booth-synopsis,.booth-synopsis button,.booth-tagline,.booth-notice p) { color: #102c40; }
+html[data-site-theme=y2k] .booth .booth-bookmark { margin: .95rem .25rem .35rem; }
+html[data-site-theme=y2k] .booth .booth-bookmark .booth-meter {
+  height: 7px; box-shadow: 0 1px #effaff; border: 1px solid #315b6d; background: #254351;
+}
+html[data-site-theme=y2k] .booth .booth-bookmark .booth-meter span { background: repeating-linear-gradient(90deg,#8dffff 0 5px,#4ba2ac 5px 6px); }
+html[data-site-theme=y2k] .booth .booth-bookmark input { color: #efffff; }
+html[data-site-theme=y2k] .booth .booth-bookmark [role=alert] { color: #822339; }
+html[data-site-theme=y2k] .booth .booth-bookmark .booth-saved strong { font: 750 .98rem var(--deck-face); }
+html[data-site-theme=y2k] .booth :is(.booth-saved p, .booth-saved strong + span) { color: #183b53; }
+html[data-site-theme=y2k] .booth .booth-steps { margin-top: .85rem; }
+html[data-site-theme=y2k] .booth .booth-steps .booth-next:not(:disabled) {
+  background: var(--deck-pressed); color: #07263d; border-color: #355770;
+}
+html[data-site-theme=y2k] .booth .booth-recovery { margin-top: 1.3rem; background: #061e32b0; }
+html[data-site-theme=y2k] .booth .booth-rail { border-top: 1px solid #769db5; }
+html[data-site-theme=y2k] .booth .booth-tabs { gap: .25rem; padding-top: .3rem; }
+html[data-site-theme=y2k] .booth .booth-tabs button { border-radius: 10px 10px 2px 2px; padding-inline: clamp(.6rem,1.35vw,1.4rem); }
+html[data-site-theme=y2k] .booth .booth-tabs button[aria-selected=true] { box-shadow: inset 0 -4px #043759, inset 0 1px #fff; }
+html[data-site-theme=y2k] .booth .booth-rail .booth-season { top: 4px; }
+html[data-site-theme=y2k] .booth .booth-program :is(button,input):focus-visible,
+html[data-site-theme=y2k] .booth .booth-tools button:focus-visible, html[data-site-theme=y2k] .booth .booth-native button:focus-visible {
+  outline: 2px solid #002b51; outline-offset: -4px;
+}
+html[data-site-theme=y2k] .booth .booth-tools button[aria-haspopup]:focus-visible { outline-color: #e3fcff; }
+
+/* Fullscreen / dim / active media: stage blackout always beats skin chrome.
+   Suppress the light boxes too, without hiding their labels or functionality. */
+html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) {
+  background: #000;
+}
+html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) :is(.booth-tools,.booth-native,.booth-head,.booth-program,.watch-party,.booth-recovery,.booth-current) {
+  color: #f4f6f9; background: transparent; box-shadow: none; border-color: #a0b8ce44;
+  --booth-muted: #b9c5d0; --deck-label: #caf7ff; --scope-ice: #caf7ff;
+}
+html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) .booth-projector[data-full=false] {
+  box-shadow: none; background: #000;
+}
+html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) .booth-projector[data-full=false] :is(.booth-native,.booth-tools) {
+  background: #090d15; color: #e4edf9;
+}
+html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) .booth-program :is(.booth-synopsis,.booth-tagline,.booth-synopsis button,.booth-saved p,.booth-saved strong + span,.booth-hint,.booth-notice p,.booth-bookmark p,.booth-information) { color: #c6d3db; }
+html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) .booth-projector[data-full=true] :is(.booth-tools,.booth-native) { color: #fff; background: #000; }
+html[data-site-theme] .booth:is([data-dim=true],[data-playing=true]) .booth-program [role=alert] { color: #ffbdbd; }
+html[data-site-theme=index] .booth:is([data-dim=true],[data-playing=true]) .booth-program :is(button,.booth-ctl,.booth-next) {
+  color: #fff; background: #161816; border-color: #b7b59d;
+}
+html[data-site-theme=y2k] .booth:is([data-dim=true],[data-playing=true]) :is(.booth-program,.booth-main) :is(.booth-icon,.booth-ctl,.booth-next) { background: #152d3d; color: #f5fcff; text-shadow: none; box-shadow: none; }
+html[data-site-theme=y2k] .booth:is([data-dim=true],[data-playing=true]) .booth-program :is(button,input):focus-visible,
+html[data-site-theme=y2k] .booth:is([data-dim=true],[data-playing=true]) .booth-main button:focus-visible { outline-color: #adf6ff; }
+@media (max-width:730px) {
+  html[data-site-theme=y2k] .booth .booth-head { margin-inline: 0; padding-inline: 0; }
+  html[data-site-theme=y2k] .booth .booth-heading { background: none; border: none; box-shadow: none; padding: 0; }
+  html[data-site-theme=y2k] .booth .booth-heading h1 { font-size: .9rem; }
+  html[data-site-theme=y2k] .booth .booth-projector[data-full=false] { box-shadow: none; }
+  html[data-site-theme=y2k] .booth .booth-actions { gap: .25rem; }
+  html[data-site-theme=y2k] .booth .booth-recovery { margin-top: .65rem; }
+  .booth .booth-steps { margin-top: .7rem; }
+}
+@media (max-width:375px) {
+  html[data-site-theme] .booth .booth-tabs button { padding-inline: .35rem; font-size: .85rem; }
+  html[data-site-theme] .booth .booth-tabs { gap: .3rem; }
+  html[data-site-theme] .booth .booth-about { grid-template-columns: minmax(0, 1fr); }
+  html[data-site-theme] .booth .booth-about img { display: none; }
+}

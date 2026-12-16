@@ -9,9 +9,11 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Check, Plus, Search, Settings2, SkipBack, SkipForward, Star } from "lucide-react";
+import { Star } from "lucide-react";
+import { TheaterIcon } from "../components/watch/TheaterIcon";
 import { Signature } from "../components/shell/Signature";
 import "../components/watch/theater.css";
+import "../components/watch/theater-themes.css";
 import {
   fetchMediaDetails,
   fetchSeasonEpisodes,
@@ -404,7 +406,7 @@ export default function WatchPage() {
       {ambientColor && !cinemaDim && <div aria-hidden className="booth-wash" style={{ backgroundColor: ambientColor }} />}
       <header className="booth-head" data-tauri-drag-region>
         <Link to={backTo} aria-label="Back to browse" title="Back to browse" className="booth-back">
-          <ArrowLeft size={20} aria-hidden /><Signature />
+          <TheaterIcon command="back" size={20} /><Signature />
         </Link>
         <div className="booth-heading">
           <h1 id="watch-heading" tabIndex={-1} title={details?.title} aria-live="polite">
@@ -421,12 +423,12 @@ export default function WatchPage() {
                 toggleWatchlist({ id, mediaType, title, overview, posterPath, backdropPath, voteAverage, releaseYear });
                 pushToast({ title: isInWatchlist ? "Removed from My List" : "Saved to My List" });
               }}>
-              {isInWatchlist ? <Check size={17} /> : <Plus size={17} />}
+              {isInWatchlist ? <TheaterIcon command="saved" size={17} /> : <TheaterIcon command="add" size={17} />}
               <span>{isInWatchlist ? "In My List" : "My List"}</span>
             </button>
           )}
-          <button type="button" className="booth-icon" aria-label="Open search" title="Search" onClick={() => setCommandOpen(true)}><Search size={19} /></button>
-          <Link to="/settings" className="booth-icon" aria-label="Open settings" title="Settings"><Settings2 size={19} /></Link>
+          <button type="button" className="booth-icon" aria-label="Open search" title="Search" onClick={() => setCommandOpen(true)}><TheaterIcon command="search" size={19} /></button>
+          <Link to="/settings" className="booth-icon" aria-label="Open settings" title="Settings"><TheaterIcon command="settings" size={19} /></Link>
         </div>
       </header>
 
@@ -487,6 +489,7 @@ export default function WatchPage() {
           </div>}
 
           <div className="booth-current">
+            {!series && details && <span className="booth-format">Movie</span>}
             {series && <div className="booth-chapter-id">
               <span>Season {season}</span>
               <span>Episode {episode}</span>
@@ -520,7 +523,7 @@ export default function WatchPage() {
                 disabled={!previousTarget || episodesQuery.isPending}
                 title={previousTarget ? `Previous: S${previousTarget.season} E${previousTarget.episode}` : "No previous episode"}
                 onClick={() => previousTarget && navigateEpisode(previousTarget.season, previousTarget.episode)}>
-                <SkipBack size={17} fill="currentColor" aria-hidden />
+                <TheaterIcon command="previous" size={17} solid />
               </button>
               <button type="button" className="booth-next" aria-label="Next Episode"
                 aria-describedby={tabIdBase + "-next"}
@@ -534,7 +537,7 @@ export default function WatchPage() {
                   {nextTarget && <small>Up next · S{nextTarget.season} E{nextTarget.episode}</small>}
                   <b id={tabIdBase + "-next"}>{episodesQuery.isPending ? "Loading episodes…" : nextTitle}</b>
                 </span>
-                <SkipForward size={18} fill="currentColor" aria-hidden />
+                <TheaterIcon command="next" size={18} solid />
               </button>
             </div>
           )}

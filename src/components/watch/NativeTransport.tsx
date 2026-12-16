@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent } from "react";
-import { Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from "lucide-react";
+import { TheaterIcon } from "./TheaterIcon";
 import { formatPlaybackTime } from "../../services/watchProgress";
 
 // A finite metadata duration does not mean a stream lets us seek.
@@ -99,17 +99,17 @@ export function NativeTransport({ video }: { video: HTMLVideoElement }) {
     <div className="booth-native" role="group" aria-label="Video playback" onKeyDown={shortcuts}>
       <button className="booth-icon booth-play" type="button" onClick={toggle} aria-keyshortcuts="K"
         aria-label={playing ? "Pause video" : "Play video"} title={playing ? "Pause (K)" : "Play (K)"} disabled={pending} aria-busy={pending}>
-        {playing ? <Pause size={18} fill="currentColor" aria-hidden /> : <Play size={18} fill="currentColor" aria-hidden />}
+        {playing ? <TheaterIcon command="pause" size={18} solid /> : <TheaterIcon command="play" size={18} solid />}
       </button>
       {range && (
         <>
           <button type="button" className="booth-icon booth-skip" onClick={() => seek(video.currentTime - 10)}
             disabled={time <= range.start} aria-label="Back 10 seconds" aria-keyshortcuts="J" title="Back 10 seconds (J)">
-            <RotateCcw size={25} aria-hidden /><span aria-hidden>10</span>
+            <TheaterIcon command="rewind" size={25} /><span aria-hidden>10</span>
           </button>
           <button type="button" className="booth-icon booth-skip" onClick={() => seek(video.currentTime + 10)}
             disabled={time >= range.end} aria-label="Forward 10 seconds" aria-keyshortcuts="L" title="Forward 10 seconds (L)">
-            <RotateCw size={25} aria-hidden /><span aria-hidden>10</span>
+            <TheaterIcon command="forward" size={25} /><span aria-hidden>10</span>
           </button>
           <div className="booth-timeline">
             <span>{formatPlaybackTime(time)}</span>
@@ -123,7 +123,7 @@ export function NativeTransport({ video }: { video: HTMLVideoElement }) {
       )}
       <button type="button" className="booth-icon" aria-label={muted ? "Unmute video" : "Mute video"}
         aria-keyshortcuts="M" title={muted ? "Unmute (M)" : "Mute (M)"} onClick={mute}>
-        {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+        {muted ? <TheaterIcon command="unmute" size={19} /> : <TheaterIcon command="mute" size={19} />}
       </button>
       {error && <span role="alert">{error}</span>}
     </div>

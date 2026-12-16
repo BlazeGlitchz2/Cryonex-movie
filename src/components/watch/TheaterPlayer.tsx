@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { RefreshCw, SkipForward } from "lucide-react";
+import { TheaterIcon } from "./TheaterIcon";
 import { useElementFullscreen } from "../../hooks/useElementFullscreen";
 import { observePlayerFrame, type PositionReporter } from "../../services/watchProgress";
 import { confirmedMediaError, OPENING_HINT_MS, OPENING_LIMIT_MS, PLAYBACK_STALL_MS,
@@ -213,9 +213,9 @@ export default function TheaterPlayer({
           </span>
           {pending ? <span className="shimmer" aria-hidden /> : (
             <div>
-              <button type="button" className="booth-ctl" onClick={onReload}><RefreshCw size={16} />Retry</button>
+              <button type="button" className="booth-ctl" onClick={onReload}><TheaterIcon command="reload" size={16} />Retry</button>
               {onNextServer && <button type="button" className="booth-ctl" onClick={onNextServer}>
-                <SkipForward size={16} />Try next server
+                <TheaterIcon command="next" size={16} />Try next server
               </button>}
             </div>
           )}
