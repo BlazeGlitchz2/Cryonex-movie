@@ -9,7 +9,15 @@ try {
   for (const width of [1440, 390]) {
     const context = await browser.newContext({ viewport: { width, height: 930 }, reducedMotion: "reduce", serviceWorkers: "block",
       storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "cryonex-profiles", value: JSON.stringify(saved) }] }] } });
-    await context.route("**/*", (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await context.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) return route.continue();
+      if (url.hostname !== "api.themoviedb.org") return route.abort();
+      const tv = url.pathname.includes("/tv");
+      const item = { id: 10, title: "Night Crossing", name: "Night Crossing", media_type: tv ? "tv" : "movie",
+        release_date: "2019-01-01", first_air_date: "2019-01-01", vote_average: 8, vote_count: 1400, genre_ids: [18], genres: [], overview: "A quiet science-fiction story.", status: "Released" };
+      return route.fulfill({ json: url.pathname.endsWith("/10") ? item : { results: [item] } });
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(6000);
     page.on("pageerror", e => errors.push(e.message));
@@ -40,8 +48,16 @@ try {
     }
     const overflow=await page.evaluate(() => document.body.scrollWidth-innerWidth);
     assert.ok(overflow<=1, `Page overflow at ${width}px`);
+    const height = async () => {
+      await page.goto(origin);
+      return (await page.locator(".film-screen").boundingBox())?.height ?? 0;
+    };
+    const quickHeight = await height();
+    await page.goto(origin + "/settings");
     await page.getByRole("button", { name: "Reset preferences" }).click();
     assert.equal(await root.getAttribute("data-ui-style"), "screening");
+    const normalHeight = await height();
+    assert.ok(quickHeight > 0 && normalHeight > quickHeight + 20, `Quick browse should condense spotlight at ${width}: ${quickHeight} v ${normalHeight}`);
     await context.close();
   }
   assert.deepEqual(errors, []);
