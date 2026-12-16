@@ -33,3 +33,9 @@ hover and scrolling normally are silent. Short envelopes and timing limits
 keep repeats from stacking, and unsupported/blocked audio never prevents
 navigation. No console sound files are loaded or distributed. The wave
 respects system and app reduced-motion preferences.
+
+The Crossbar maps the browser's standard gamepad D-pad and left stick to its
+existing keyboard movement. Confirm and back follow the same focus rules.
+It only reads connected controllers while the Crossbar home is visible and
+doesn't steer the menu through an open details panel or a focused input.
+See [MDN, Using the Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API/Using_the_Gamepad_API).

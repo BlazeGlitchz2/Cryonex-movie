@@ -7,6 +7,7 @@ import { MiniPlayerDock } from "./components/dock/MiniPlayerDock";
 import { SiteStyle } from "./components/shell/siteStyleContext";
 import { brandFavicon } from "./components/shell/brandIdentity";
 import { readUIPreview, readUIStyle } from "./store/cinema";
+import { CrossbarGamepad } from "./components/shell/CrossbarGamepad";
 import { CrossbarAudio } from "./components/shell/CrossbarAudio";
 import { AppShell } from "./components/shell/AppShell";
 import CommandPalette from "./components/search/CommandPalette";
@@ -205,6 +206,7 @@ function RoutedApp() {
     <SiteStyle.Provider value={style}>
       <DeepLinkHandler />
       <CrossbarAudio />
+      <CrossbarGamepad />
       <AppShell>
         <AnimatePresence
           mode="wait"
