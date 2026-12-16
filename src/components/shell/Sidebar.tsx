@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import {
   Bookmark,
   ChevronsUpDown,
+  PanelsTopLeft,
   Clock,
   Film,
   Flame,
@@ -48,6 +49,7 @@ const BROWSE: NavItem[] = [
   { to: "/new", label: "New & Popular", icon: Flame },
   { to: "/series", label: "TV Shows", icon: Monitor },
   { to: "/movies", label: "Movies", icon: Film },
+  { to: "/anime", label: "Anime", icon: PanelsTopLeft },
   { to: "/my-list", label: "My List", icon: Bookmark },
 ];
 

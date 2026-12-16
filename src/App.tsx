@@ -29,6 +29,7 @@ const routes = {
   "/movies": () => import("./pages/MoviesPage"),
   "/my-list": () => import("./pages/MyListPage"),
   "/new": () => import("./pages/NewAndPopularPage"),
+  "/anime": () => import("./pages/AnimePage"),
   "/series": () => import("./pages/SeriesPage"),
   "/settings": () => import("./pages/SettingsPage"),
   "/watch": () => import("./pages/WatchPage"),
@@ -37,6 +38,7 @@ const ContinueWatchingPage = lazy(routes["/continue"]);
 const MoviesPage = lazy(routes["/movies"]);
 const MyListPage = lazy(routes["/my-list"]);
 const NewAndPopularPage = lazy(routes["/new"]);
+const AnimePage = lazy(routes["/anime"]);
 const SeriesPage = lazy(routes["/series"]);
 const SettingsPage = lazy(routes["/settings"]);
 const WatchPage = lazy(routes["/watch"]);
@@ -83,7 +85,7 @@ function DeepLinkHandler() {
         if (u.protocol !== "cryonex:") return;
         // Non-special schemes put the first segment in host: cryonex://watch/x/1 => host "watch", pathname "/x/1".
         const path = `${u.host ? `/${u.host}` : ""}${u.pathname}${u.search}`;
-        if (path !== "/" && !path.startsWith("/watch/") && !/^\/(movies|series|new|my-list|continue)(\/|$)/.test(path)) return;
+        if (path !== "/" && !path.startsWith("/watch/") && !/^\/(movies|series|anime|new|my-list|continue)(\/|$)/.test(path)) return;
         void import("@tauri-apps/api/core").then(({ invoke }) => invoke("log_nav", { url: path })).catch(() => {});
         navigate(path);
       } catch { /* not a valid link; ignore */ }
@@ -208,6 +210,7 @@ function RoutedApp() {
                 <Routes location={location}>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/new" element={<NewAndPopularPage />} />
+                  <Route path="/anime" element={<AnimePage />} />
                   <Route path="/series" element={<SeriesPage />} />
                   <Route path="/movies" element={<MoviesPage />} />
                   <Route path="/my-list" element={<MyListPage />} />

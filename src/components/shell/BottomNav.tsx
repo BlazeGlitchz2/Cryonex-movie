@@ -1,4 +1,4 @@
-import { Bookmark, ChevronRight, Clock, Film, Flame, History, Home, Menu, Monitor, Settings2, X } from "lucide-react";
+import { Bookmark, ChevronRight, Clock, Film, Flame, History, Home, Menu, Monitor, PanelsTopLeft, Settings2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAppStore } from "../../store/useAppStore";
@@ -9,6 +9,7 @@ const tabs = [
   { to: "/", label: "Home", Icon: Home },
   { to: "/movies", label: "Movies", Icon: Film },
   { to: "/series", label: "TV Shows", Icon: Monitor },
+  { to: "/anime", label: "Anime", Icon: PanelsTopLeft },
   { to: "/my-list", label: "My List", Icon: Bookmark },
 ];
 const more = [
@@ -38,7 +39,7 @@ export function BottomNav() {
               document.getElementById("canvas-scroll")?.scrollTo(0, 0);
             }
           }}>
-            <Icon size={21} aria-hidden /><span>{label}</span>
+            <Icon size={21} aria-hidden /><span>{to === "/series" ? <>TV<span className="max-[390px]:sr-only"> Shows</span></> : label}</span>
           </NavLink>
         ))}
         <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-library"

@@ -1,0 +1,184 @@
+.scope-shell[data-anime=true] {
+  --anime-ink: #120d14;
+  --scope-night: var(--anime-ink);
+  --scope-ice: #ffbb6b;
+  --cx-selected: #412531;
+  --cx-tool: #2a202a;
+  --cx-tool-hover: #47323d;
+  --cx-muted: #e6dadc;
+}
+.scope-shell[data-anime=true] #canvas-scroll { background: var(--anime-ink); scroll-padding-top: 1rem; }
+.scope-shell[data-anime=true] .scope-links { background: none; box-shadow: none; }
+.scope-shell[data-anime=true] .scope-links [aria-current=page] {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -3px var(--scope-ice);
+  font-weight: 700;
+}
+.anime-page { --cx-target: 44px; color: #fff9f1; }
+.anime-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: clamp(2rem, 6vw, 8rem) var(--scope-edge) clamp(4rem, 6vw, 7rem);
+  min-height: clamp(395px, 36vw, 690px);
+  background: #2c1c28;
+}
+.anime-backdrop {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 35%;
+}
+.anime-hero:not(.shimmer)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg,#0d080e 0%,#100914bd 32%,transparent 68%),
+    linear-gradient(0deg,#140a15c9,transparent 60%);
+}
+.anime-hero:not(.shimmer)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(circle, #d77a6655 .9px, transparent 1.25px) 0 0 / 5px 5px;
+  mask-image: radial-gradient(ellipse 35% 58% at top left,#000,transparent), radial-gradient(ellipse 26% 52% at bottom right,#000,transparent);
+}
+.anime-swipe { position: absolute; inset: auto 0 -1px; width: 100%; height: 4vw; color: var(--scope-ice); }
+.anime-copy { width: min(52vw, 760px); text-shadow: 0 1px 8px #100911a1; }
+.anime-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: .8rem;
+  color: #ffd397;
+  font: 700 .8rem/1.25 var(--font-display);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.anime-mark::before {
+  content: "";
+  width: 2.15rem;
+  height: 1.55rem;
+  background: #ffb849;
+  clip-path: polygon(0 100%,48% 11%,100% 0,58% 75%);
+}
+.anime-mark span { color: #ffbd61; letter-spacing: .06em; font-size: 1.3rem; font-style: italic; }
+.anime-copy h2, .anime-toolbar h1 {
+  font: 800 clamp(3rem, 6vw, 7.5rem)/1.03 var(--font-display);
+  transform: skewX(-13deg);
+  letter-spacing: -.065em;
+  color: #fff;
+}
+.anime-copy h2 {
+  overflow-wrap: anywhere;
+  margin: .55rem 0 1rem;
+  text-wrap: balance;
+  padding-inline: .07em .12em;
+}
+.anime-copy h2.anime-long { font-size: clamp(2rem, 3.4vw, 4rem); }
+.anime-meta { display: flex; gap: 1rem; font-weight: 700; font-size: 1.03rem; color: #fff0d5; font-variant-numeric: tabular-nums; }
+.anime-meta span + span::before { content: "/"; margin-right: 1rem; color: #dda069; }
+.anime-copy p {
+  max-width: 34em;
+  margin-block: .5rem;
+  font-size: clamp(.95rem, 1.22vw, 1.22rem);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+.anime-actions,.anime-pagination,.anime-pages,.anime-toolbar,.anime-tools,.anime-search { display: flex; align-items: center; }
+.anime-actions { margin-top: 1.4rem; gap: .65rem; }
+.anime-actions [data-action] { min-height: 48px; font-size: .98rem; border-radius: .45rem; text-shadow: none; }
+.anime-actions [data-action=primary] { padding-inline: 2rem; }
+.anime-actions [data-action=quiet], .anime-pagination [data-action=quiet] { color: #fff; text-shadow: 0 1px 5px black; gap: .25rem; }
+.anime-pagination { font-variant-numeric: tabular-nums; gap: .6rem; font-size: 1.15rem; text-shadow: 0 1px 6px black; }
+.anime-library {
+  position: relative;
+  padding: 1.5rem var(--scope-edge) 2rem;
+  min-width: 0;
+}
+.anime-hero + .anime-library { margin-top: -2vw; padding-top: 0; }
+.anime-toolbar { column-gap: clamp(1.5rem, 3vw, 4rem); row-gap: .8rem; flex-wrap: wrap; }
+.anime-toolbar h1 { font-size: clamp(2.4rem, 4.45vw, 5.3rem); }
+.anime-library .cx-choices { gap: 1.4rem; background: none; border: 0; border-radius: 0; padding: 0; }
+.anime-library .cx-choices button {
+  font: 500 .98rem/1.2 var(--font-display);
+  padding-inline: .2rem;
+  min-height: 44px;
+  border-radius: 0;
+  border: 0;
+  letter-spacing: -.025em;
+}
+.anime-toolbar .cx-choices button { font-size: clamp(1.1rem,1.6vw,1.7rem); }
+.anime-library .cx-choices button[aria-checked=true] {
+  color: var(--scope-ice);
+  background: transparent;
+  box-shadow: inset 0 -3px var(--scope-ice);
+  font-weight: 700;
+}
+.anime-search { margin-left: auto; width: min(32vw,25rem); border-bottom: 1px solid #dfcbd5; }
+.anime-search:focus-within { border-color: var(--scope-ice); }
+.anime-search input { flex: 1; min-width: 0; font-size: 1rem; min-height: 44px; padding-inline: .5rem; }
+.anime-search input::placeholder { color: #d5bfcb; font-style: italic; }
+.anime-tools { justify-content: space-between; gap: .55rem; margin-block: .85rem 1.15rem; flex-wrap: wrap; }
+.anime-tools h2 { font-weight: 650; overflow-wrap: anywhere; }
+.anime-tools select { min-height: 44px; max-width: 100%; padding-inline: .5rem; color: #fff9f1; background: var(--anime-ink); font-weight: 600; }
+.anime-grid { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 1.35rem clamp(.75rem,1.15vw,1.55rem); }
+.anime-pages,.anime-status { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 2rem 1rem; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.anime-note { color: #cbbec6; font-size: .83rem; margin-top: 1.25rem; text-align: center; }
+@media (min-width: 1750px) { .anime-grid { grid-template-columns: repeat(7, minmax(0,1fr)); } }
+@media (max-width: 1150px) { .anime-grid { grid-template-columns: repeat(5, minmax(0,1fr)); } }
+@media (max-width: 885px) {
+  .anime-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .anime-copy { width: 65vw; }
+  .anime-pagination { gap: 0; font-size: .93rem; }
+  .anime-actions [data-action] { min-height: 44px; }
+  .anime-actions [data-action=primary] { padding-inline: 1rem; }
+}
+@media (max-width: 680px) {
+  .anime-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .anime-hero { padding: 34vw var(--scope-edge) 2.2rem; min-height: 328px; }
+  .anime-hero:not(.shimmer)::before { background: linear-gradient(0deg,#0d030ef0 22%,#100914b5 54%,transparent 92%); }
+  .anime-copy { width: 100%; }
+  .anime-copy h2 { font-size: clamp(2rem,9.6vw,3.2rem); margin-block: .3rem .6rem; }
+  .anime-copy h2.anime-long { font-size: clamp(1.55rem,6.8vw,2.23rem); }
+  .anime-mark,.anime-meta { font-size: .8rem; gap: .6rem; }
+  .anime-mark span { font-size: 1rem; }
+  .anime-meta span + span::before { margin-right: .6rem; }
+  .anime-copy p { font-size: .89rem; }
+  .anime-actions { margin-top: .88rem; gap: .45rem; }
+  .anime-actions [data-action] { padding-inline: .55rem; font-size: .875rem; gap: .35rem; }
+  .anime-actions [data-action]:not([data-action=quiet]) { flex: 1; }
+  .anime-pagination { position: absolute; inset: .5rem .55rem auto auto; background: #0b0410c4; border-radius: var(--radius-ctl); font-size: .85rem; }
+  .anime-pagination [data-action] { width: 44px; }
+  .anime-search { width: 100%; }
+  .anime-toolbar { gap: .65rem 1.5rem; }
+  .anime-library .cx-choices { gap: .82rem; }
+  .anime-tools .cx-choices button,.anime-tools select { font-size: .83rem; }
+  .anime-tools select { width: 7.25rem; text-overflow: ellipsis; padding: 0; }
+  .anime-tools { margin-block: .45rem .7rem; }
+  .anime-hero + .anime-library { margin-top: 0; }
+}
+@media (max-width: 490px) {
+  .anime-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 366px) {
+  .anime-actions [data-action] { padding-inline: .4rem; font-size: .79rem; }
+  .anime-toolbar { column-gap: .9rem; }
+  .anime-library .cx-choices { gap: .42rem; }
+  .anime-toolbar h1 { font-size: 1.96rem; }
+  .anime-tools select { width: 6.25rem; }
+  .anime-pages { gap: .42rem; }
+  .anime-pages [data-action] { padding-inline: .65rem; }
+}

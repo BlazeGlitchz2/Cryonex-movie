@@ -30,6 +30,7 @@ const SECTION_BY_PATH: Record<string, string> = {
   "/": "Home",
   "/new": "New & Popular",
   "/series": "TV Shows",
+  "/anime": "Anime",
   "/movies": "Movies",
   "/my-list": "My List",
   "/continue": "Continue Watching",
@@ -153,7 +154,7 @@ export function TopBar({ desktop }: { desktop: boolean }) {
         </Link>
       </div>
       {desktop && <nav aria-label="Browse" className="scope-links">
-        {["/", "/movies", "/series", "/new", "/my-list"].map((path) => (
+        {["/", "/movies", "/series", "/anime", "/new", "/my-list"].map((path) => (
           <NavLink key={path} end to={path} onClick={() => {
             if (pathname === path) document.getElementById("canvas-scroll")?.scrollTo(0, 0);
           }}>{SECTION_BY_PATH[path]}</NavLink>

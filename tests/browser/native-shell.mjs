@@ -109,7 +109,8 @@ try {
     assert.ok(fits,"desktop navigation overlaps at "+width);
   }
   const nav = phone.getByRole("navigation",{name:"Primary"});
-  assert.equal(await nav.getByRole("link").count(),4);
+  assert.equal(await nav.getByRole("link").count(),5);
+  await nav.getByRole("link",{name:"Anime"}).waitFor();
   const browse = nav.getByRole("button",{name:"Browse"});
   const sheet = phone.getByRole("dialog",{name:"Browse and library"});
   await browse.tap();
