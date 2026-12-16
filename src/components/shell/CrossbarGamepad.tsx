@@ -42,14 +42,16 @@ export function CrossbarGamepad() {
       const ui = useUIStore.getState();
       const { pickerOpen, manageOpen } = useProfileStore.getState();
       const active = document.activeElement;
-      const blocking = pickerOpen || manageOpen || ui.commandOpen || ui.detail || ui.sourcesOpen ||
-        (active?.matches("input, textarea, select, [contenteditable=true]") ?? false);
+      const overlay = pickerOpen || manageOpen || ui.commandOpen || ui.detail || ui.sourcesOpen;
+      const editing = active?.matches("input, textarea, select, [contenteditable=true]") ?? false;
+      const leavingSearch = cmd === "Escape" && editing && !!active?.closest(".bar-search");
+      const blocking = overlay || (editing && !leavingSearch);
       if (!cmd) {
         retry = true;
         last = undefined;
         return;
       }
-      if (blocking || !retry) {
+      if (blocking || (!retry && !leavingSearch)) {
         retry = false;
         return;
       }
@@ -57,6 +59,11 @@ export function CrossbarGamepad() {
       if (repeat && (!cmd.startsWith("Arrow") || t < nextRepeat)) return;
       last = cmd;
       nextRepeat = t + (repeat ? 115 : 340);
+      if (leavingSearch) {
+        document.querySelector<HTMLElement>(initialTab)?.focus({ preventScroll: true });
+        playCrossbarTone("back");
+        return;
+      }
       let target = active instanceof HTMLElement && active.matches(menuControl) ? active : null;
       if (!target) {
         target = document.querySelector<HTMLElement>(initialTab);
