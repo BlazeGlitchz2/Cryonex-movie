@@ -10,13 +10,16 @@ export function CatalogueEnd({ hasNext, fetching, error, load, automatic, pageCo
   useEffect(() => {
     const node = sentinel.current;
     if (!node || !hasNext || fetching || error || !automatic || typeof IntersectionObserver === "undefined") return;
+    // The console scrolls a whole title at each arrow press. Using the
+    // viewport here clips its prefetch margin at the inner canvas edge.
+    const consoleRoot = node.closest(".bar-home") ? node.closest("#canvas-scroll") : null;
     let waitingForEntry = true;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting && waitingForEntry) {
         waitingForEntry = false;
         loadRef.current();
       } else if (!entry.isIntersecting) waitingForEntry = true;
-    }, { rootMargin: "0px 0px 200px 0px" });
+    }, { root: consoleRoot, rootMargin: consoleRoot ? "0px 0px 450px 0px" : "0px 0px 200px 0px" });
     observer.observe(node);
     return () => observer.disconnect();
   }, [hasNext, automatic, error, fetching, pageCount]);

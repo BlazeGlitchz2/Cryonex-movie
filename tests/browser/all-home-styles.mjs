@@ -71,8 +71,11 @@ try {
         const selected = page.locator(".bar-row:focus");
         await page.getByRole("tab",{name:"Home"}).click();
         await page.keyboard.press("ArrowDown");
-        for (let i=1; i<=54; i++) {
+        const depth = process.env.CX_LONG_CROSSBAR === "1" ? 118 : 54;
+        const route = [];
+        for (let i=1; i<=depth; i++) {
           await selected.waitFor();
+          route.push(await selected.getAttribute("data-title"));
           const offset = await selected.evaluate(el=>el.getBoundingClientRect().top-document.querySelector(".bar-nav").getBoundingClientRect().bottom);
           assert.ok(Math.abs(offset-30) <= 3,"Crossbar pivot: "+offset);
           if (i===18) assert.equal(await selected.getAttribute("data-title"),"movie:879001");
@@ -80,7 +83,14 @@ try {
           if (i===52) assert.equal(await selected.getAttribute("data-title"),"movie:17001");
           await page.keyboard.press("ArrowDown");
         }
-        await page.keyboard.press("ArrowUp");
+        assert.equal(new Set(route).size,depth);
+        if (depth === 118) {
+          assert.ok(await page.locator(".bar-row").count() < depth,"Offscreen shelves should be released");
+          for (const key of route.reverse()) {
+            await page.keyboard.press("ArrowUp");
+            assert.equal(await selected.getAttribute("data-title"),key,"Title changed on return");
+          }
+        } else await page.keyboard.press("ArrowUp");
         await page.keyboard.press("ArrowLeft");
         await page.getByRole("tab",{name:"Search",selected:true}).waitFor();
         await page.keyboard.press("ArrowDown");
