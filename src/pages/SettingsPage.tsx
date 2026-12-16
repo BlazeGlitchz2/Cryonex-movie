@@ -349,6 +349,15 @@ export function SettingsPage() {
   const activeProviderId = useAppStore((state) => state.activeProviderId);
   const enabled = providers.filter((provider) => provider.enabled);
   const active = enabled.find((provider) => provider.id === activeProviderId);
+  const cinemaOS = providers.find((provider) => provider.id === "cinemaos");
+  const setActiveProvider = useAppStore((state) => state.setActiveProvider);
+  const toggleProviderEnabled = useAppStore((state) => state.toggleProviderEnabled);
+  function useCinemaOS() {
+    if (!cinemaOS) return;
+    if (!cinemaOS.enabled) toggleProviderEnabled(cinemaOS.id);
+    setActiveProvider(cinemaOS.id);
+    pushToast({ title: "CinemaOS is now your default server", tone: "success" });
+  }
   const watchlist = useAppStore((state) => state.watchlist);
   const continueWatching = useAppStore((state) => state.continueWatching);
   const removeFromWatchlist = useAppStore(
@@ -535,6 +544,17 @@ export function SettingsPage() {
               </button>
             </div>
             <div className="mt-4 border-t border-hairline pt-2">
+              {cinemaOS && <div className="flex flex-col gap-3 border-b border-hairline py-3 md:flex-row md:items-center md:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm text-ink">CinemaOS</p>
+                  <p className="mt-1 text-sm text-ink-dim">{active?.id === cinemaOS.id
+                    ? "Your default server. Other enabled sources remain available as backups."
+                    : "Try CinemaOS first when you start a movie or episode."}</p>
+                </div>
+                {active?.id !== cinemaOS.id && <button data-action="secondary" type="button" onClick={useCinemaOS}>
+                  {cinemaOS.enabled ? "Make CinemaOS default" : "Enable CinemaOS and make default"}
+                </button>}
+              </div>}
               <div className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">
                   <p className="text-sm text-ink">Compatibility mode</p>

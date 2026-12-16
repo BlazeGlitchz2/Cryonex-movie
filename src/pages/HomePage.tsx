@@ -3,10 +3,13 @@ import { useInView } from "framer-motion";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CinemaLounge } from "../components/home/CinemaLounge";
+import { HomeMovieFeed } from "../components/home/HomeMovieFeed";
+import { RepertoryHome } from "../components/home/RepertoryHome";
+import { CommunityHome } from "../components/home/CommunityHome";
 import { CrossbarHome } from "../components/home/CrossbarHome";
 import { homeSections, useHomeCatalogue } from "../components/home/useHomeCatalogue";
 import type { HomeSection, HomeStyleProps } from "../components/home/HomeCatalogueTypes";
-import { readUIStyle } from "../store/cinema";
+import { readUIStyle, readUIPreview, isCommunityStyle, isRepertoryStyle } from "../store/cinema";
 import { BentoHero } from "../components/home/BentoHero";
 import { ContinueWatchingRow } from "../components/home/ContinueWatchingRow";
 import { ForYou } from "../components/home/ForYou";
@@ -94,10 +97,11 @@ function OriginalHome({ browse }: { browse: ReactNode }) {
         </Shelf>
         <Shelf><RatedSeries /></Shelf>
         <nav aria-label="More to explore" className="film-more">
-          <Link data-action="secondary" to="/movies">Browse movies</Link>
+          <a data-action="secondary" href="#home-movie-feed">Jump to more movies</a>
           <Link data-action="secondary" to="/series">Browse TV shows</Link>
           <Link data-action="quiet" to="/new">Coming soon</Link>
         </nav>
+        <HomeMovieFeed />
       </div>
     </div>
   );
@@ -115,13 +119,16 @@ function LoungeShelves() {
 }
 
 function HomeExperience() {
-  const style = useAppStore((s) => readUIStyle(s.cinema.uiStyle));
+  const savedStyle = useAppStore((s) => readUIStyle(s.cinema.uiStyle));
   const [params, setParams] = useSearchParams();
+  const style = readUIPreview(params.get("uiPreview")) ?? savedStyle;
   const current = params.get("browse");
   const section = homeSections.find(([key]) => key === current)?.[0] ?? "home";
   const useLounge = style === "cinema-lounge";
   const useCrossbar = style === "crossbar";
-  const customHome = useCrossbar || useLounge;
+  const repertory = isRepertoryStyle(style) ? style : null;
+  const community = isCommunityStyle(style) ? style : null;
+  const customHome = useCrossbar || useLounge || repertory !== null || community !== null;
   const onSectionChange = (value: HomeSection) => {
     if (section === value) return;
     const next = new URLSearchParams(params);
@@ -161,9 +168,12 @@ function HomeExperience() {
           <p>{queryErrorMessage(featured.error) ?? "Could not load featured titles."}</p>
           <button type="button" onClick={() => void featured.refetch()}>Retry featured titles</button>
         </div>}
+        {!useCrossbar && <HomeMovieFeed />}
       </> : grid,
     };
-    return useCrossbar ? <CrossbarHome {...styleProps} /> : <CinemaLounge {...styleProps} />;
+    if (community) return <CommunityHome {...styleProps} variant={community} />;
+    if (repertory) return <RepertoryHome {...styleProps} variant={repertory} />;
+    return useCrossbar ? <CrossbarHome {...styleProps} homeMovieFeed={section === "home" && <HomeMovieFeed />} /> : <CinemaLounge {...styleProps} />;
   }
   if (section === "home") return <OriginalHome browse={browseNav} />;
   return (

@@ -336,3 +336,39 @@ bottom of the current list and provides a Load more button. It keeps
 existing results on a page failure, offers retry, deduplicates by media
 type and ID, and stops when TMDB has no more pages. Discovery does not imply
 playback availability. Search is debounced and stale requests are aborted.
+
+### Repertory, console and community layouts
+
+Home layouts are original designs. Marquee pairs a widescreen presentation
+with ticket-like supporting picks; Repertory Index is a numbered paper film
+programme; After Hours is a blue broadcast-style guide. Orbit takes the
+focus-first navigation idea from the [official PS5 UX
+reveal](https://blog.playstation.com/?p=342291), without using Sony assets.
+Y2K Media borrows brushed hardware, playlist and window conventions from
+[the Webamp skin archive](https://skins.webamp.org/) and the [Synt-X community
+component](https://21st.dev/@aloksivastava1025/components/cue-synt-x-hardware-media-player),
+without importing code. Mosaic adapts the composition of a [community
+photowall](https://21st.dev/%40my/components/image-gallery) to film stills.
+Video Store treats real titles as tactile cases on browseable shelves,
+inspired by [Letterboxd's Video Store](https://letterboxd.com/video-store/).
+It does not imply a rental or stream is available.
+
+The Settings chooser stages a candidate layout. Live preview renders the
+real Home route with unsaved style state in the URL, not a duplicate mock
+or another profile. The preview bar can switch styles, cancel, or commit
+only the style field to the current profile. Home retains a movie feed
+under the featured content in every layout. It lazy-loads the first page
+near the section, shares the movie browse cache with the Movies tab and
+the standalone catalogue, and appends subsequent results in source order.
+An explicit Load more button remains available; duplicates do not trigger
+an unbounded fetch loop and a failed later page does not erase loaded titles.
+Dedicated Movies keeps its curated views plus the default paginated browse.
+
+Home background overrides remain local to the device. Pick the layout's
+own backdrop, a neutral background, a preset, custom two-colour gradient,
+or an uploaded photo, GIF or video. Reuse the existing browser wallpaper
+storage; don't upload these assets or include them in backup passes.
+Video is muted and inline, and animated uploads fall back to a still
+colour when app or system reduced motion is active. CinemaOS remains the
+sole primary and is default on a new profile, with a direct opt-in
+control for existing profiles that chose another source.

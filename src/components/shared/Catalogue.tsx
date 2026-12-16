@@ -1,11 +1,11 @@
 import { queryErrorMessage, standardQueryOptions } from "./catalogueUtils";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowDownWideNarrow, ChevronDown, Shuffle, GalleryHorizontal, LayoutGrid } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import "./catalogue.css";
 import {
-  fetchAiringTodayTv, fetchByGenre, fetchGenres,
+  fetchAiringTodayTv, fetchByGenre, fetchGenres, fetchHomeCataloguePage,
   fetchPopularMovies, fetchPopularTv, fetchTopRatedMovies,
   fetchTopRatedTv, fetchUpcomingMovies,
 } from "../../services/tmdb";
@@ -14,9 +14,13 @@ import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem, MediaType } from "../../types/media";
 import { SceneCard } from "./SceneRail";
 import { MediaCard } from "./MediaCard";
+import { CatalogueEnd } from "../home/CatalogueEnd";
+import { mergeCataloguePages, movieBrowseKey, nextCataloguePage } from "../home/cataloguePages";
+import "../home/home-catalogue.css";
 
 const collections = {
   movie: [
+    { id: "all", label: "Browse all", key: "all-movies", fetch: fetchPopularMovies },
     { id: "popular", label: "Popular", key: "popular-movies", fetch: fetchPopularMovies },
     { id: "top", label: "Top rated", key: "top-rated-movies", fetch: fetchTopRatedMovies },
     { id: "upcoming", label: "Coming soon", key: "upcoming-movies", fetch: fetchUpcomingMovies },
@@ -81,16 +85,31 @@ export function Catalogue({ type }: { type: MediaType }) {
   });
   const genre = genres.data?.find((g) => String(g.id) === params.get("genre"));
   const waitingForGenre = params.has("genre") && genres.isPending;
-  const feed = useQuery({
+  const paged = type === "movie" && (!!genre || selected.id === "all");
+  const single = useQuery({
     queryKey: genre ? ["by-genre", type, genre.id] : [selected.key],
     queryFn: genre ? () => fetchByGenre(type, genre.id) : selected.fetch,
-    enabled: !waitingForGenre,
+    enabled: !waitingForGenre && !paged,
     ...standardQueryOptions,
   });
+  const pages = useInfiniteQuery({
+    queryKey: movieBrowseKey(genre?.id),
+    queryFn: ({ pageParam, signal }) => fetchHomeCataloguePage({
+      mediaType: "movie", page: pageParam, genre: genre?.id,
+    }, signal),
+    initialPageParam: 1,
+    getNextPageParam: nextCataloguePage,
+    enabled: !waitingForGenre && paged,
+    ...standardQueryOptions,
+  });
+  const merged = useMemo(() => mergeCataloguePages(pages.data?.pages ?? []), [pages.data]);
+  const feed = paged ? pages : single;
+  const initialError = feed.isError && !feed.data;
+  const firstID = group[0].id;
   const order = params.get("order") ?? "default";
   const [text, setText] = useState("");
   const term = text.trim().toLocaleLowerCase();
-  const data = (feed.data ?? []).filter((item) => item.title.toLocaleLowerCase().includes(term));
+  const data = (paged ? merged.entries : single.data ?? []).filter((item) => item.title.toLocaleLowerCase().includes(term));
   if (order === "rating") data.sort((a, b) => b.voteAverage - a.voteAverage);
   if (order === "year") data.sort((a, b) => (b.releaseYear ?? 0) - (a.releaseYear ?? 0));
   if (order === "title") data.sort((a, b) => a.title.localeCompare(b.title));
@@ -106,7 +125,7 @@ export function Catalogue({ type }: { type: MediaType }) {
     setParams(updated);
   };
   const filtered = !!genre || order !== "default" || !!term;
-  const chooseFeed = (id: string) => resetFeed(id === "popular" ? {} : { collection: id });
+  const chooseFeed = (id: string) => resetFeed(id === firstID ? {} : { collection: id });
 
   return (
     <div className="scope-catalogue film-catalogue">
@@ -184,8 +203,8 @@ export function Catalogue({ type }: { type: MediaType }) {
         <div className="min-w-0">
           <div className="browse-count" aria-live="polite">
             <h2>{heading}</h2>
-            {!loading && !feed.isError && (
-              <span className="text-sm text-ink-dim">{data.length} {data.length === 1 ? "title" : "titles"}</span>
+            {!loading && !initialError && (
+              <span className="text-sm text-ink-dim">{data.length} {data.length === 1 ? "title" : "titles"}{paged && pages.hasNextPage ? " loaded" : ""}</span>
             )}
             {filtered && (
               <button type="button" data-action="quiet" className="ml-auto"
@@ -198,20 +217,20 @@ export function Catalogue({ type }: { type: MediaType }) {
             <div className={wide ? "scene-grid" : "catalogue-grid"} aria-label="Loading titles" aria-busy>
               {Array.from({ length: 10 }, (_, i) => <div key={i} className={wide ? "shimmer mb-12 aspect-video rounded-card" : "shimmer mb-12 aspect-[2/3] rounded-card"} />)}
             </div>
-          ) : feed.isError ? (
+          ) : initialError ? (
             <div role="alert">
               <p className="text-sm text-ink-dim">Could not load this collection. {queryErrorMessage(feed.error)}</p>
               <button data-action="primary" className="mt-3 h-11 rounded-ctl bg-accent px-4 text-sm font-bold text-canvas" type="button" disabled={feed.isFetching} onClick={() => void feed.refetch()}>Try again</button>
             </div>
           ) : !data.length && term ? (
             <div>
-              <p className="text-sm text-ink-dim">No titles match in this collection.</p>
+              <p className="text-sm text-ink-dim">{paged && pages.hasNextPage ? "No matches in the titles loaded so far." : "No titles match in this collection."}</p>
               <button data-action="secondary" className="mt-3" type="button" onClick={() => setText("")}>Clear search</button>
             </div>
           ) : !data.length ? (
             <div>
               <p className="text-sm text-ink-dim">No titles in this collection right now.</p>
-              <button data-action="secondary" className="mt-3 min-h-11 font-semibold" onClick={() => chooseFeed(selected.id === "popular" && !genre ? "top" : "popular")}>Browse another collection</button>
+              <button data-action="secondary" className="mt-3 min-h-11 font-semibold" onClick={() => chooseFeed(selected.id === firstID && !genre ? "top" : firstID)}>Browse another collection</button>
             </div>
           ) : wide ? (
             <div className="scene-grid">
@@ -224,6 +243,13 @@ export function Catalogue({ type }: { type: MediaType }) {
               ))}
             </div>
           )}
+          {paged && pages.data && (pages.hasNextPage || merged.entries.length > 0) &&
+            <div className="cx-catalogue-status"><CatalogueEnd
+              key={genre?.id ?? "all"} hasNext={pages.hasNextPage} fetching={pages.isFetchingNextPage}
+              error={pages.isFetchNextPageError ? queryErrorMessage(pages.error) ?? "Could not load more titles." : null}
+              pageCount={pages.data.pages.length} automatic={merged.newOnLastPage > 0 && !term && order === "default"}
+              load={() => { if (pages.hasNextPage && !pages.isFetching) void pages.fetchNextPage({ cancelRefetch: false }); }}
+            /></div>}
         </div>
       </div>
     </div>

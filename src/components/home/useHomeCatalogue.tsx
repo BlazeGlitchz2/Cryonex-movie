@@ -7,6 +7,7 @@ import type { MediaItem, MediaType } from "../../types/media";
 import { queryErrorMessage, standardQueryOptions } from "../shared/catalogueUtils";
 import type { HomeSection } from "./HomeCatalogueTypes";
 import "./home-catalogue.css";
+import { mergeCataloguePages, movieBrowseKey, nextCataloguePage } from "./cataloguePages";
 import { CatalogueEnd } from "./CatalogueEnd";
 
 export const homeSections = [
@@ -35,25 +36,20 @@ export function useHomeCatalogue(section: HomeSection, autoPage = true) {
   const waiting = isSearch && query.trim() !== settled;
   const state = useInfiniteQuery({
     ...standardQueryOptions,
-    queryKey: ["home-catalogue", anime ? "anime" : "catalogue", mediaType ?? "all", term],
+    queryKey: section === "movies" ? movieBrowseKey() : ["home-catalogue", anime ? "anime" : "catalogue", mediaType ?? "all", term],
     enabled: !waiting && (section === "movies" || section === "series" || section === "anime" || (isSearch && !!term)),
     initialPageParam: 1,
     queryFn: ({ pageParam: page, signal }) => anime ?
       fetchAnime({ mediaType: mediaType ?? "tv", page, query: term }, signal) :
       fetchHomeCataloguePage({ mediaType, page, query: term }, signal),
-    getNextPageParam: (last) => last.page < last.totalPages ? last.page + 1 : undefined,
+    getNextPageParam: nextCataloguePage,
   });
+  const merged = useMemo(() => mergeCataloguePages(state.data?.pages ?? []), [state.data]);
   const entries = useMemo<MediaItem[]>(() => {
     if (section === "list") return watchlist.map((entry) => ({ ...entry, genreIds: [] }));
     if (section === "home" || (isSearch && (!term || waiting))) return [];
-    const seen = new Set<string>();
-    return (state.data?.pages ?? []).flatMap((page) => page.items).filter((item) => {
-      const key = `${item.mediaType}:${item.id}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [section, isSearch, term, waiting, state.data, watchlist]);
+    return merged.entries;
+  }, [section, isSearch, term, waiting, merged.entries, watchlist]);
 
   const search = isSearch || anime ? (
     <div className="cx-catalogue-search">
@@ -93,7 +89,7 @@ export function useHomeCatalogue(section: HomeSection, autoPage = true) {
       {section !== "home" && section !== "list" && !waiting && state.data && !(isSearch && !term) && (entries.length > 0 || state.hasNextPage) && (
         <CatalogueEnd key={`${section}:${mediaType}:${term}`} hasNext={state.hasNextPage} fetching={state.isFetchingNextPage}
           error={state.isFetchNextPageError ? queryErrorMessage(state.error) ?? "Could not load more titles." : null}
-          automatic={entries.length > 0 && autoPage} load={load} />
+          pageCount={state.data.pages.length} automatic={merged.newOnLastPage > 0 && autoPage} load={load} />
       )}
     </div>
   );

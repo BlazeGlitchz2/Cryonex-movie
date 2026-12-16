@@ -11,7 +11,7 @@ test("older profiles get Screening room without dropping custom settings", () =>
 });
 
 test("portable preferences only accept one known style", () => {
-  assert.equal(new Set(UI_STYLES.map(({ id }) => id)).size, 7);
+  assert.equal(new Set(UI_STYLES.map(({ id }) => id)).size, 14);
   for (const { id } of UI_STYLES) assert.equal(readCinema({ ...DEFAULT_CINEMA, uiStyle: id }).uiStyle, id);
   assert.deepEqual(readCinema({ ...DEFAULT_CINEMA, uiStyle: { bad: true } }), DEFAULT_CINEMA);
 });

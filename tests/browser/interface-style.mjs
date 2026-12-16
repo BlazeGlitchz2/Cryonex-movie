@@ -28,6 +28,7 @@ try {
     const group = page.getByRole("group", { name: "Interface style" });
     assert.equal(await root.getAttribute("data-ui-style"), "screening");
     await group.getByRole("radio", { name: /Film journal/ }).check();
+    await page.getByRole("button", { name: "Apply style" }).click();
     assert.equal(await root.getAttribute("data-ui-style"), "journal");
     await page.reload();
     await group.getByRole("radio", { name: /Film journal/ }).waitFor();
@@ -43,6 +44,7 @@ try {
     await group.getByRole("radio", { name: /Screening room/ }).waitFor();
     assert.equal(await root.getAttribute("data-ui-style"), "screening");
     await group.getByRole("radio", { name: /Quick browse/ }).check();
+    await page.getByRole("button", { name: "Apply style" }).click();
     assert.equal(await root.getAttribute("data-ui-style"), "quick");
     if (process.env.CINEMA_SHOTS && width === 1440) {
       await group.scrollIntoViewIfNeeded();
@@ -64,6 +66,7 @@ try {
     for (const [label, id] of layouts) {
       await page.goto(origin + "/settings");
       await group.getByRole("radio", { name: new RegExp(label) }).check();
+      await page.getByRole("button", { name: "Apply style" }).click();
       assert.equal(await root.getAttribute("data-ui-style"), id);
       await page.getByRole("link", { name: "View Home" }).click();
       await page.locator(".film-screen").waitFor();

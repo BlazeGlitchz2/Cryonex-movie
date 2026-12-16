@@ -1,8 +1,9 @@
 import { Check, ChevronRight, RotateCcw } from "lucide-react";
 import { Link } from "react-router-dom";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useAppStore } from "../../store/useAppStore";
-import { DEFAULT_CINEMA, PALETTES, UI_STYLES, type Cinema } from "../../store/cinema";
+import { DEFAULT_CINEMA, PALETTES, UI_STYLES, type Cinema, type UIStyle } from "../../store/cinema";
+import { WallpaperControls } from "./WallpaperControls";
 import { ChoiceGroup } from "../shared/ChoiceGroup";
 import { Switch } from "../settings/Switch";
 import { useProfileStore, profileInitial, profileTileBackground, profileInitialInk } from "../../store/useProfileStore";
@@ -75,6 +76,10 @@ function Control({ title, hint, children }: { title: string; hint: string; child
 export function PersonalCinema() {
   const c = useAppStore((s) => s.cinema);
   const set = useAppStore((s) => s.setCinema);
+  const profile = useProfileStore((s) => s.activeProfileId);
+  const [draft, setDraft] = useState<{ saved: UIStyle; chosen: UIStyle; profile: string | null }>();
+  const draftStyle = draft?.saved === c.uiStyle && draft.profile === profile ? draft.chosen : c.uiStyle;
+  const selected = UI_STYLES.find((style) => style.id === draftStyle) ?? UI_STYLES[0];
   const isDefault = Object.entries(DEFAULT_CINEMA).every(([key, value]) => c[key as keyof Cinema] === value);
   return <div className="studio-columns">
     <aside>
@@ -89,16 +94,29 @@ export function PersonalCinema() {
     <div className="studio-controls">
       <section>
         <h2>Interface style</h2>
-        <p>Pick a layout for this profile. Your color grade, list, and watch history stay the same. Anime keeps its own design.</p>
+        <p>Choose a layout to compare, then preview it with your real Home feed or apply it. Your library and the separate Anime page stay the same.</p>
+        <div className="studio-look-demo">
+          <span className="studio-style-preview studio-preview-large" data-preview={selected.id} aria-hidden="true"><i /><i /><i /><i /></span>
+          <div>
+            <p className="studio-look-status">{selected.id === c.uiStyle ? "Current layout" : "Not applied"}</p>
+            <h3>{selected.label}</h3>
+            <p>{selected.hint}</p>
+            <div className="studio-preview-actions">
+              <Link data-action="secondary" to={"/?uiPreview=" + selected.id}>Live preview <ChevronRight size={16} aria-hidden /></Link>
+              <button type="button" data-action="primary" disabled={selected.id === c.uiStyle}
+                onClick={() => set({ uiStyle: selected.id })}>Apply style</button>
+            </div>
+          </div>
+        </div>
         <fieldset className="studio-style-list">
           <legend className="sr-only">Interface style</legend>
           {UI_STYLES.map((style) => <label key={style.id} className="studio-style-option">
             <input type="radio" name="cinema-ui-style" value={style.id}
-              checked={style.id === c.uiStyle} onChange={() => set({ uiStyle: style.id })} />
+              checked={style.id === draftStyle} onChange={() => setDraft({ saved: c.uiStyle, chosen: style.id, profile })} />
             <span className="studio-style-preview" data-preview={style.id} aria-hidden="true">
               <i /><i /><i /><i />
             </span>
-            <strong>{style.label}</strong>
+            <strong>{style.label}{style.id === c.uiStyle && <small className="studio-style-current" aria-hidden>Current</small>}</strong>
             <span>{style.hint}</span>
           </label>)}
         </fieldset>
@@ -113,6 +131,7 @@ export function PersonalCinema() {
           </button>)}
         </div>
       </section>
+      <WallpaperControls />
       <section>
         <h2>Browsing</h2>
         <Control title="First on Home" hint="Put your list and progress above recommendations.">

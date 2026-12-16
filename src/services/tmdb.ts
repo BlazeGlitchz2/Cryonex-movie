@@ -438,7 +438,7 @@ export async function fetchAnime(
 }
 
 export async function fetchHomeCataloguePage(
-  { mediaType, page, query = "" }: { mediaType?: MediaType; page: number; query?: string },
+  { mediaType, page, query = "", genre }: { mediaType?: MediaType; page: number; query?: string; genre?: number },
   signal?: AbortSignal,
 ): Promise<{ items: MediaItem[]; page: number; totalPages: number }> {
   if (!Number.isInteger(page) || page < 1 || page > 500 || (!mediaType && !query.trim())) {
@@ -449,6 +449,7 @@ export async function fetchHomeCataloguePage(
   if (term) params.query = term;
   else {
     params.sort_by = "popularity.desc";
+    if (genre && Number.isSafeInteger(genre) && genre > 0) params.with_genres = genre;
     params[mediaType === "movie" ? "primary_release_date.lte" : "first_air_date.lte"] = new Date().toISOString().slice(0, 10);
     params["vote_count.gte"] = 10;
   }

@@ -1,5 +1,5 @@
 import { ArrowRight, Bookmark, Clapperboard, Film, History, House, Search, Settings, Layers, Tv } from "lucide-react";
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { tmdbImageUrl } from "../../services/tmdb";
 import { useAppStore } from "../../store/useAppStore";
@@ -52,7 +52,7 @@ function WaveBackdrop() {
   );
 }
 
-export function CrossbarHome({ section, onSectionChange, featured, children, search, entries, pagination }: HomeStyleProps) {
+export function CrossbarHome({ section, onSectionChange, featured, children, search, entries, pagination, homeMovieFeed }: HomeStyleProps & { homeMovieFeed?: ReactNode }) {
   const active = CATEGORIES.findIndex(({ id }) => id === section);
   const [highlight, setHighlight] = useState("");
   const categoryButtons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -227,6 +227,7 @@ export function CrossbarHome({ section, onSectionChange, featured, children, sea
           </aside>
         )}
       </section>
+      {homeMovieFeed}
       <p className="bar-key-guide" aria-hidden="true"><span>← →</span> Categories <span>↑ ↓</span> Titles <span>↵</span> Select</p>
     </div>
   );
