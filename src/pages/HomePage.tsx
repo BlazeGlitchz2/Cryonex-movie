@@ -97,12 +97,7 @@ function OriginalHome({ browse }: { browse: ReactNode }) {
             actionTo="/movies?collection=top" />
         </Shelf>
         <Shelf><RatedSeries /></Shelf>
-        <nav aria-label="More to explore" className="film-more">
-          <a data-action="secondary" href="#home-movie-feed">Jump to more movies</a>
-          <Link data-action="secondary" to="/series">Browse TV shows</Link>
-          <Link data-action="quiet" to="/new">Coming soon</Link>
-        </nav>
-        <HomeMovieFeed />
+        <HomeMovieFeed featured={[...(weekly.data ?? []), ...popularTitles, ...(films.data ?? []).slice(0, 10)]} />
       </div>
     </div>
   );
@@ -168,12 +163,12 @@ function HomeExperience() {
           <p>{queryErrorMessage(featured.error) ?? "Could not load featured titles."}</p>
           <button type="button" onClick={() => void featured.refetch()}>Retry featured titles</button>
         </div>}
-        {!useCrossbar && <HomeMovieFeed />}
+        {!useCrossbar && <HomeMovieFeed featured={featuredTitles} />}
       </> : grid,
     };
     if (community) return <CommunityHome {...styleProps} variant={community} />;
     if (repertory) return <RepertoryHome {...styleProps} variant={repertory} />;
-    return useCrossbar ? <CrossbarHome {...styleProps} homeMovieFeed={section === "home" && <HomeMovieFeed />} /> : <CinemaLounge {...styleProps} />;
+    return useCrossbar ? <CrossbarHome {...styleProps} /> : <CinemaLounge {...styleProps} />;
   }
   if (section === "home") return <OriginalHome browse={browseNav} />;
   return (

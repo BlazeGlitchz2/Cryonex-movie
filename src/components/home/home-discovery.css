@@ -1,0 +1,162 @@
+/* Each discovery run inherits the same reading direction as the opening scene. */
+.cx-flow {
+  --gap: clamp(10px,1.2vw,18px);
+  --tile: clamp(215px,21vw,365px);
+  --shape: 16/9;
+  --curve: 9px;
+  display: grid;
+  min-width: 0;
+  gap: clamp(20px,2.8vw,45px);
+  scroll-margin-top: 90px;
+}
+.cl-content .cx-flow { margin-top: clamp(26px,3vw,46px); }
+.flow-window, .flow-shelf, .flow-body, .flow-strip { min-inline-size: 0; }
+.flow-head, .flow-arrows { display: flex; align-items: center; }
+.flow-head { justify-content: space-between; margin-block-end: .38rem; }
+.cx-flow .flow-head h2 { margin: 0; font: 650 clamp(1.1rem,1.6vw,1.55rem)/1.2 var(--cx-theme-type,inherit); letter-spacing: -.025em; }
+.flow-arrows button, .flow-tail button, .flow-manual { min-height: 44px; min-width: 44px; }
+.flow-arrows button { display: grid; place-content: center; border-radius: 100%; }
+.flow-arrows button:hover:not(:disabled) { background: color-mix(in srgb,currentColor 12%,transparent); }
+.flow-arrows button:disabled { opacity: .33; cursor: default; }
+.flow-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--tile);
+  gap: var(--gap);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: 4px;
+}
+.flow-card {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  text-align: start;
+  color: inherit;
+  scroll-snap-align: start;
+  min-height: 44px;
+}
+.flow-card:focus-visible, .flow-monitor:focus-visible, .flow-arrows button:focus-visible {
+  outline: 2px solid currentColor; outline-offset: 2px;
+}
+.flow-art {
+  display: grid; place-items: center; width: 100%; aspect-ratio: var(--shape); min-width: 0;
+  background: color-mix(in srgb,currentColor 9%,transparent); border-radius: var(--curve); overflow: hidden;
+}
+.flow-art img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.flow-caption { display: grid; min-width: 0; gap: .2rem; padding-top: .6rem; }
+.flow-caption strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .96rem; line-height: 1.3; font-weight: 650; }
+.flow-meta { opacity: .74; font-size: .78rem; line-height: 1.3; }
+.flow-card:is(:hover,:focus-visible) .flow-art { outline: 1px solid currentColor; outline-offset: 1px; }
+.flow-tail, .flow-manual { align-self: start; justify-self: start; }
+.flow-tail[data-auto=true] .cx-catalogue-end button:not(:focus-visible):not([aria-disabled=true]), .flow-manual:not(:focus-visible) {
+  position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap;
+}
+.flow-tail[data-auto=true] { min-height: 2px; }
+.flow-tail[data-auto=true] .cx-catalogue-end { min-height: 2px; }
+.flow-tail[data-auto=true] button[aria-disabled=true] { color: inherit; background: none; border: none; padding: 0; opacity: .75; }
+
+/* Panoramic stills, editorial annotations, and the glass lounge's lead film. */
+.cx-flow[data-look=horizon] { --tile: clamp(265px,34vw,540px); --shape: 2.2/1; --curve: 2px; --gap: 6px; }
+.cx-flow[data-look=horizon] .flow-caption { padding-left: .35rem; }
+.cx-flow[data-look=horizon] .flow-head h2 { font-weight: 480; }
+.cx-flow[data-look=journal] { --tile: clamp(235px,26vw,410px); --shape: 1.7/1; --curve: 0; --gap: clamp(19px,2.5vw,38px); }
+.cx-flow[data-look=journal] .flow-shelf { border-top: 1px solid currentColor; padding-top: .6rem; }
+.cx-flow[data-look=journal] .flow-caption strong { font: 550 1.22rem/1.32 var(--cx-theme-type); }
+.flow-notes { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: .32rem; font-size: .875rem; line-height: 1.6; opacity: .84; }
+.cx-flow[data-look=cinema-lounge] { --tile: clamp(119px,12.5vw,210px); --shape: 2/3; --curve: 15px; }
+.cx-flow[data-look=cinema-lounge] .flow-card:first-child { grid-column: span 2; --shape: calc(4/3); }
+.cx-flow[data-look=cinema-lounge] .flow-art { height: calc(1.5 * var(--tile)); aspect-ratio: auto; }
+.cx-flow:is([data-look=cinema-lounge],[data-look=mosaic]) .flow-caption {
+  position: absolute; inset: 0; align-content: end; padding: .8rem; color: #fff;
+  border-radius: var(--curve); background: linear-gradient(transparent 42%,#08090eef);
+}
+.cx-flow:is([data-look=cinema-lounge],[data-look=mosaic]) .flow-caption strong {
+  white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.cx-flow[data-look=cinema-lounge] .flow-card:first-child strong { font-size: clamp(1.12rem,1.7vw,1.85rem); }
+
+/* Film cases on wood, gilt programme frames, and console focus tiles. */
+.cx-flow[data-look=video-store] { --tile: clamp(121px,13vw,185px); --shape: 2/3; --curve: 1px; --gap: 9px; }
+.cx-flow[data-look=video-store] .flow-head h2 { text-transform: uppercase; letter-spacing: .09em; color: var(--ch-accent); font-weight: 700; }
+.cx-flow[data-look=video-store] .flow-strip { border-bottom: 8px solid #754c40; padding-block: 5px 11px; }
+.cx-flow[data-look=video-store] .flow-card { border: 1px solid #947162; border-left: 5px solid #a27255; background: #22191d; padding: 3px; border-radius: 4px; }
+.cx-flow[data-look=video-store] .flow-caption { padding: .55rem .3rem .22rem; }
+.cx-flow[data-look=marquee] { --tile: clamp(135px,14vw,205px); --shape: 2/3; --curve: 0; }
+.cx-flow[data-look=marquee] .flow-head { color: #efc788; border-bottom: 3px double #c2a57b77; margin-bottom: .9rem; }
+.cx-flow[data-look=marquee] .flow-art { padding: 4px; border: 1px solid #a9976e; background: #1b110f; }
+.cx-flow[data-look=marquee] .flow-caption { text-align: center; }
+.cx-flow[data-look=marquee] .flow-caption strong { font: 600 .87rem/1.6 var(--cx-theme-type); color: #f4d89e; }
+.cx-flow[data-look=orbit] { --tile: clamp(135px,14vw,235px); --shape: 1; --curve: 14px; }
+.cx-flow[data-look=orbit] .flow-art { border: 1px solid #a9ddff66; }
+.cx-flow[data-look=orbit] .flow-card:is(:hover,:focus-visible) .flow-art { outline: 2px solid #def6ff; outline-offset: 2px; box-shadow: 0 0 15px #6bc9ff77; }
+
+/* Gallery and compact grid are designed to keep flowing vertically. */
+.cx-flow:is([data-look=guide],[data-look=index],[data-look=quick],[data-look=mosaic]) .flow-strip {
+  grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; grid-template-columns: repeat(auto-fill,minmax(min(100%,var(--tile)),1fr));
+}
+.cx-flow[data-look=quick] { --tile: 118px; --shape: 2/3; --curve: 5px; --gap: 10px; gap: 1.4rem; }
+.cx-flow[data-look=quick] .flow-caption strong { font-size: .82rem; }
+.cx-flow[data-look=quick] .flow-meta { display: none; }
+.cx-flow[data-look=mosaic] { --gap: 8px; --curve: 6px; }
+.cx-flow[data-look=mosaic] .flow-strip { grid-template-columns: repeat(4,minmax(0,1fr)); grid-auto-flow: dense; grid-auto-rows: clamp(135px,14vw,260px); }
+.cx-flow[data-look=mosaic] .flow-card:nth-child(9n+1) { grid-column: span 2; grid-row: span 2; }
+.cx-flow[data-look=mosaic] .flow-art { position: absolute; inset: 0; aspect-ratio: auto; height: 100%; }
+.cx-flow[data-look=mosaic] .flow-card:nth-child(9n+1) strong { font-size: clamp(1.45rem,2.6vw,2.8rem); letter-spacing: -.04em; }
+
+/* Programme index and the station guides display title and year together. */
+.cx-flow[data-look=guide] { --tile: 305px; --gap: 6px; --curve: 3px; }
+.cx-flow[data-look=index] { --tile: 100%; --gap: 0; --curve: 0; }
+.cx-flow[data-look=index] .flow-head { border-top: 3px double; padding-top: 1.25rem; }
+.cx-flow[data-look=index] .flow-head h2 { font-weight: 400; font-size: clamp(1.25rem,2.5vw,2.4rem); }
+.cx-flow[data-look=after-hours] { --tile: clamp(255px,28vw,445px); --gap: 4px; --curve: 0; }
+.cx-flow[data-look=after-hours] .flow-strip { grid-template-rows: repeat(3, auto); }
+.cx-flow:is([data-look=guide],[data-look=index],[data-look=after-hours],[data-look=y2k]) .flow-card {
+  grid-template-columns: 2.2rem clamp(53px,6.5vw,84px) minmax(0,1fr); align-content: center; align-items: center; gap: .65rem;
+  min-height: 58px; padding: .35rem; border-top: 1px solid color-mix(in srgb,currentColor 25%,transparent);
+}
+.cx-flow[data-look=guide] .flow-card { grid-template-columns: 76px minmax(0,1fr); background: #8694a111; }
+.cx-flow[data-look=after-hours] .flow-card { background: #142a41; font: 400 .81rem "Space Mono",monospace; }
+.cx-flow[data-look=after-hours] .flow-number { color: #abe4ff; margin-left: .5rem; }
+.cx-flow:is([data-look=guide],[data-look=index],[data-look=after-hours],[data-look=y2k]) .flow-caption { padding: 0; }
+.cx-flow:is([data-look=guide],[data-look=after-hours],[data-look=y2k]) .flow-caption strong { font-size: .83rem; }
+.cx-flow[data-look=index] .flow-caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cx-flow[data-look=index] .flow-caption strong { font-size: clamp(.9rem,1.6vw,1.3rem); }
+.cx-flow[data-look=index] .flow-art { aspect-ratio: 5/4; width: 60%; }
+.cx-flow[data-look=index] .flow-meta { flex: none; }
+.cx-flow[data-look=index] .flow-number { color: var(--rep-muted); font: 400 .82rem "IBM Plex Mono",monospace; }
+.cx-flow[data-look=index] .flow-card:hover { background: #666e4d1e; }
+
+/* A VFD track display and a separately lit monitor in brushed metal. */
+.cx-flow[data-look=y2k] { --tile: min(320px,100%); --gap: 1px; --curve: 1px; color: #90f2fa; font: 400 .82rem Tahoma,Verdana,Arial,sans-serif; }
+.cx-flow[data-look=y2k] .flow-shelf {
+  padding: 6px; border: 1px solid #f4fbff; border-radius: 13px; background: linear-gradient(#a3b7c3,#f4fbff 12px,#a3b7c3 64px,#cddce7);
+  box-shadow: inset 0 -2px 2px #536878,0 6px 12px #03101c40;
+}
+.cx-flow[data-look=y2k] .flow-head { color: #061e32; padding: 0 6px; }
+.cx-flow[data-look=y2k] .flow-head h2 { font: 700 1rem/1.2 "Oxanium",sans-serif; }
+.cx-flow[data-look=y2k] .flow-arrows { gap: 7px; }
+.cx-flow[data-look=y2k] .flow-arrows button { border: 1px solid #456073; background: linear-gradient(#fff,#b3c8d5 44%,#839daf 49%,#edf5fd); box-shadow: inset 1px 1px 1px #f4fbff,0 1px 0 #fff; }
+.cx-flow[data-look=y2k] .flow-body { display: grid; grid-template-columns: minmax(0,36%) minmax(0,1fr); gap: 5px; }
+.cx-flow[data-look=y2k] .flow-strip, .flow-monitor { border-radius: 6px; border: 2px inset #a3b7c3; background: #061e32; }
+.cx-flow[data-look=y2k] .flow-strip { grid-template-rows: repeat(5,minmax(45px,auto)); }
+.cx-flow[data-look=y2k] .flow-card { grid-template-columns: 1.8rem 44px minmax(0,1fr); min-height: 45px; gap: .45rem; padding: .3rem; border-color: #90f2fa2e; }
+.cx-flow[data-look=y2k] .flow-card[data-current=true] { background: #214c65; box-shadow: inset 2px 0 0 #90f2fa; }
+.cx-flow[data-look=y2k] .flow-number { font: 600 .86rem "Oxanium",sans-serif; text-align: center; }
+.cx-flow[data-look=y2k] .flow-card[data-current=true] .flow-number { color: #ffcf72; }
+.cx-flow[data-look=y2k] .flow-meta { font: 400 .68rem "IBM Plex Mono",monospace; }
+.flow-monitor { position: relative; overflow: hidden; display: grid; place-items: center; min-height: 140px; }
+.flow-monitor img { position: absolute; inset: 0; object-fit: cover; width: 100%; height: 100%; }
+.flow-monitor span { position: absolute; inset: auto 0 0; padding: 30px 12px 11px; text-align: left; font-size: 1rem; font-weight: 700; color: #fff; background: linear-gradient(transparent,#061e32); }
+
+@media(max-width: 730px) {
+  .cx-flow[data-look=mosaic] .flow-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .cx-flow[data-look=y2k] .flow-body { display: block; }
+  .flow-monitor { display: none; }
+  .cx-flow[data-look=y2k] { --tile: 100%; }
+  .cx-flow[data-look=index] .flow-card { grid-template-columns: 1.4rem 40px minmax(0,1fr); }
+  .cx-flow[data-look=index] .flow-art { width: 100%; }
+  .cx-flow[data-look=index] .flow-caption { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; }
+}

@@ -21,7 +21,7 @@ try {
     const profileStore={state:{profiles:[{id:"proof",name:"Proof viewer",color:"blue"}],activeProfileId:"proof"},version:3};
     const context = await browser.newContext({storageState:{cookies:[],origins:[{origin,localStorage:[{name:"cryonex-profiles",value:JSON.stringify(profileStore)}]}]},viewport:{width,height:810},reducedMotion:"reduce",hasTouch:width<600,serviceWorkers:"block"});
     const browse = [];
-    let failOnce = false;
+    let failOnce = false, home = true;
     await context.route("**/*", async route => {
       const u = new URL(route.request().url());
       if (u.origin === origin) return route.continue();
@@ -33,7 +33,9 @@ try {
         browse.push([page, u.searchParams.get("with_genres")]);
         if (page === 2 && failOnce && u.searchParams.has("with_genres")) return route.fulfill({status:400,json:{}});
       }
-      const results = Array.from({length:17},(_,idx)=>fixture((page-1)*15+idx+1,type));
+      const genre = Number(u.searchParams.get("with_genres") || 0);
+      const offset = home && u.pathname.includes("/discover/") ? (genre + 1) * 1000 : 0;
+      const results = Array.from({length:17},(_,idx)=>fixture(offset+(page-1)*15+idx+1,type));
       if (u.pathname.endsWith("/episodes")) return route.fulfill({json:{episodes:[]}});
       return route.fulfill({json:{...fixture(1,type), genres:[], results, page, total_pages:3}});
     });
@@ -45,17 +47,48 @@ try {
       await page.locator("[data-ui-style="+style+"]").waitFor();
       await page.getByRole("region",{name:"Live interface preview"}).waitFor();
       const feed = page.locator("#home-movie-feed");
-      await feed.getByRole("heading",{name:"Keep browsing movies"}).scrollIntoViewIfNeeded();
-      await feed.locator("[data-home-movies] > article").first().waitFor();
+      assert.equal(await page.getByText("Keep browsing movies").count(), 0);
+      await feed.scrollIntoViewIfNeeded();
+      await feed.locator("[data-title]").first().waitFor();
       await check(page,width,style);
-      await page.locator("#canvas-scroll").evaluate(e=>{e.scrollTop=e.scrollHeight});
-      await feed.locator("[data-home-movies] > article").nth(31).waitFor();
-      await page.locator("#canvas-scroll").evaluate(e=>{e.scrollTop=e.scrollHeight});
-      await feed.getByText("End of results.").waitFor();
-      assert.equal(await feed.locator("[data-home-movies] > article").count(),47);
+      const scrollEnd = () => page.locator("#canvas-scroll").evaluate(e=>{e.scrollTop=e.scrollHeight});
+      await scrollEnd();
+      await feed.getByRole("heading",{ name:"Crime series" }).waitFor();
+      await scrollEnd();
+      await feed.getByRole("heading",{ name:"Anime films" }).waitFor();
+      await check(page,width,style);
+      const visible = await feed.locator("[data-title]").evaluateAll(elements=>elements.map(el=>el.dataset.title));
+      assert.equal(new Set(visible).size,visible.length);
+      assert.ok(visible.includes("movie:17001"), "Japanese animation feed");
       assert.equal(await page.getByRole("button",{name:"Use this style"}).count(),1);
-      console.log(width,style,"47 unique titles, auto paging and final state");
+      if (style === "y2k" || style === "cinema-lounge") {
+        const first = feed.locator(".flow-strip").first();
+        await first.locator("button").first().focus();
+        await page.keyboard.press("ArrowRight");
+        assert.equal(await first.locator("button").nth(style==="y2k" ? 5 : 1).evaluate(el=>document.activeElement===el),true);
+      }
+      if (style === "crossbar") {
+        const selected = page.locator(".bar-row:focus");
+        await page.getByRole("tab",{name:"Home"}).click();
+        await page.keyboard.press("ArrowDown");
+        for (let i=1; i<=54; i++) {
+          await selected.waitFor();
+          const offset = await selected.evaluate(el=>el.getBoundingClientRect().top-document.querySelector(".bar-nav").getBoundingClientRect().bottom);
+          assert.ok(Math.abs(offset-30) <= 3,"Crossbar pivot: "+offset);
+          if (i===18) assert.equal(await selected.getAttribute("data-title"),"movie:879001");
+          if (i===35) assert.equal(await selected.getAttribute("data-title"),"tv:81001");
+          if (i===52) assert.equal(await selected.getAttribute("data-title"),"movie:17001");
+          await page.keyboard.press("ArrowDown");
+        }
+        await page.keyboard.press("ArrowUp");
+        await page.keyboard.press("ArrowLeft");
+        await page.getByRole("tab",{name:"Search",selected:true}).waitFor();
+        await page.keyboard.press("ArrowDown");
+        await page.locator("input[type=search]:focus").waitFor();
+      }
+      console.log(width,style,"automatic genre, TV and anime discovery");
     }
+    home = false;
     await page.goto(origin+"/settings");
     const root = page.locator("[data-ui-style]");
     await page.locator("[data-ui-style=screening]").waitFor();

@@ -21,15 +21,3 @@
   .cx-catalogue-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 8px; }
   .cx-catalogue-search select { flex-grow: 1; }
 }
-
-.cx-home-movies {
-  min-width: 0;
-  padding-block: clamp(1.15rem, 3vw, 2.5rem);
-  border-top: 1px solid color-mix(in srgb,currentColor 24%,transparent);
-  scroll-margin-top: 85px;
-}
-.cx-home-movies > header { display:flex; align-items:center; gap:12px; margin:0 0 1.3rem; }
-.cx-home-movies > header > span { display:grid; place-items:center; width:38px; height:38px; flex:none; border:1px solid currentColor; border-radius:8px; }
-.cx-home-movies h2 { font-family: inherit; font-size:clamp(1.25rem, 2.7vw, 2rem); font-weight:700; letter-spacing:-.025em; line-height:1.13; margin:0 0 .25rem; }
-.cx-home-movies header p { opacity:.82; font-size:.8rem; margin:0; }
-.bar-home > .cx-home-movies { margin-inline: clamp(14px, 6vw, 96px); }

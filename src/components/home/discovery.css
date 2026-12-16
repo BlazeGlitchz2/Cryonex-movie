@@ -160,7 +160,6 @@
 }
 .film-feeds button[aria-pressed=true] { color: #fff; border-color: var(--scope-ice); }
 .film-feeds button:hover { color: white; }
-.film-more { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: center; }
 @media(max-width: 1100px) {
   .film-lead { max-width: 52vw; }
   .film-screen::before {
