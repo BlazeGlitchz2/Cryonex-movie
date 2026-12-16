@@ -31,16 +31,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pickerOpen = useProfileStore((state) => state.pickerOpen);
   const { pathname } = useLocation();
   const isDesktop = useSyncExternalStore(subscribeDesktop, () => DESKTOP_QUERY.matches);
+  const customHome = pathname === "/" && (uiStyle === "crossbar" || uiStyle === "cinema-lounge");
   const isTheater = isTheaterRoute(pathname);
 
   // dvh keeps the bottom nav clear of mobile browser chrome; vh fallback for old WebKit
   return (
     <div data-ui-style={uiStyle} className="relative flex h-screen overflow-hidden [@supports(height:100dvh)]:h-dvh">
-      {isDesktop && !pickerOpen && !isTheater && <AmbientBackdrop />}
+      {isDesktop && !pickerOpen && !isTheater && !customHome && <AmbientBackdrop />}
       <div inert={pickerOpen} className="flex min-w-0 flex-1">
         <div data-anime={pathname === "/anime"} className="scope-shell relative flex min-w-0 flex-1 flex-col">
           {/* TopBar owns its own launch entrance (motion.header) */}
-          {!isTheater && <TopBar desktop={isDesktop} />}
+          {!isTheater && !customHome && <TopBar desktop={isDesktop} />}
           <motion.main
             id="canvas-scroll"
             initial={{ opacity: 0, y: 8 }}
@@ -53,13 +54,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             // compositor memory. motion owns the inline transform here, so a
             // translateZ(0) class would be overwritten
             className={`min-h-0 flex-1 overflow-y-auto ${
-              isTheater ? "pb-0" : "pb-24 max-lg:pb-canvas-safe"
+              isTheater ? "pb-0" : customHome ? "pb-24" : "pb-24 max-lg:pb-canvas-safe"
             } lg:[will-change:transform]`}
           >
             {pickerOpen ? null : children}
           </motion.main>
         </div>
-        {!isDesktop && !isTheater && <BottomNav />}
+        {!isDesktop && !isTheater && !customHome && <BottomNav />}
       </div>
       <AnimatePresence>
         {pickerOpen && <WhoIsWatchingGate key="who-is-watching" />}

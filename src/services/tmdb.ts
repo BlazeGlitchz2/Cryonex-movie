@@ -436,3 +436,31 @@ export async function fetchAnime(
   });
   return { items, page, totalPages: Math.max(page, Math.min(500, data.total_pages ?? page)) };
 }
+
+export async function fetchHomeCataloguePage(
+  { mediaType, page, query = "" }: { mediaType?: MediaType; page: number; query?: string },
+  signal?: AbortSignal,
+): Promise<{ items: MediaItem[]; page: number; totalPages: number }> {
+  if (!Number.isInteger(page) || page < 1 || page > 500 || (!mediaType && !query.trim())) {
+    throw new TmdbError("Choose a catalogue or enter a search term.", false);
+  }
+  const term = query.trim();
+  const params: Record<string, string | number> = { page, include_adult: "false" };
+  if (term) params.query = term;
+  else {
+    params.sort_by = "popularity.desc";
+    params[mediaType === "movie" ? "primary_release_date.lte" : "first_air_date.lte"] = new Date().toISOString().slice(0, 10);
+    params["vote_count.gte"] = 10;
+  }
+  const data = await tmdbFetch<RawListResponse>(
+    `/${term ? "search" : "discover"}/${mediaType ?? "multi"}`, params, signal,
+  );
+  if (!Array.isArray(data?.results)) throw new TmdbError("TMDB returned an invalid catalogue.");
+  const valid = data.results.filter((item) => item && !item.adult && Number.isSafeInteger(item.id) && item.id > 0);
+  const items = (
+    mediaType ? relatedItems(valid, mediaType) :
+      valid.filter(isMovieOrTv).map((item) => toMediaItem(item, item.media_type))
+  ).filter((item) => item.title.trim());
+  const last = Number.isSafeInteger(data.total_pages) ? data.total_pages! : page;
+  return { items, page, totalPages: Math.max(page, Math.min(500, last)) };
+}

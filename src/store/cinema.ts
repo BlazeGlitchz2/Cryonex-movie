@@ -10,6 +10,8 @@ export const UI_STYLES = [
   { id: "horizon", label: "Horizon", hint: "Edge-to-edge art, much less chrome, and a slim feature strip." },
   { id: "journal", label: "Film journal", hint: "Big serif titles and framed stills, like a film magazine." },
   { id: "guide", label: "Viewing guide", hint: "A compact feature beside a list of titles you can compare." },
+  { id: "cinema-lounge", label: "Cinema Lounge", hint: "Smoked glass, a left-hand library and a film-first home screen." },
+  { id: "crossbar", label: "Console Crossbar", hint: "Classic two-axis menu: left and right for categories, up and down for titles." },
   { id: "quick", label: "Quick browse", hint: "A smaller spotlight and denser shelves." },
 ] as const;
 

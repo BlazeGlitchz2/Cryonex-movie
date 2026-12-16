@@ -136,3 +136,28 @@ test("director identification and filmography exclude crew jobs other than direc
   assert.deepEqual((await fetchDirectedMovies(11)).map((x) => x.id), [1]);
   assert.equal(urls[0].pathname, "/3/person/11/movie_credits");
 });
+
+test("home discovery pages use typed dates and exclude adult or malformed records", async () => {
+  const { fetchHomeCataloguePage } = await import("../src/services/tmdb.ts");
+  const urls = fixture({ results: [film, { ...film, id: 2, adult: true }, { ...film, id: -1 }, null], total_pages: 644 });
+  const result = await fetchHomeCataloguePage({ mediaType: "movie", page: 3 });
+  assert.equal(urls[0].pathname, "/3/discover/movie");
+  assert.equal(urls[0].searchParams.get("page"), "3");
+  assert.equal(urls[0].searchParams.get("include_adult"), "false");
+  assert.ok(urls[0].searchParams.has("primary_release_date.lte"));
+  assert.deepEqual(result.items.map(x => x.id), [1]);
+  assert.equal(result.totalPages, 500);
+});
+
+test("home search preserves page for sparse results, removes people and validates scope", async () => {
+  const { fetchHomeCataloguePage } = await import("../src/services/tmdb.ts");
+  const urls = fixture({ results: [{ ...film, media_type: "movie" }, { ...film, media_type: "person" }, { ...series, media_type: "tv" }], total_pages: 9 });
+  const mixed = await fetchHomeCataloguePage({ page: 2, query: "  ra in & snow  " });
+  assert.equal(urls[0].pathname, "/3/search/multi");
+  assert.equal(urls[0].searchParams.get("query"), "ra in & snow");
+  assert.deepEqual(mixed.items.map(x => x.mediaType), ["movie", "tv"]);
+  assert.equal(mixed.totalPages, 9);
+  await assert.rejects(fetchHomeCataloguePage({ page: 1 }), TmdbError);
+  await assert.rejects(fetchHomeCataloguePage({ mediaType: "tv", page: 501 }), TmdbError);
+  assert.equal(urls.length, 1);
+});

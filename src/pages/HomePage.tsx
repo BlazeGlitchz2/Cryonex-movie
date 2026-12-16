@@ -1,11 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { useInView } from "framer-motion";
 import { useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { CinemaLounge } from "../components/home/CinemaLounge";
+import { CrossbarHome } from "../components/home/CrossbarHome";
+import { homeSections, useHomeCatalogue } from "../components/home/useHomeCatalogue";
+import type { HomeSection, HomeStyleProps } from "../components/home/HomeCatalogueTypes";
+import { readUIStyle } from "../store/cinema";
 import { BentoHero } from "../components/home/BentoHero";
 import { ContinueWatchingRow } from "../components/home/ContinueWatchingRow";
 import { ForYou } from "../components/home/ForYou";
 import { Top10Row } from "../components/home/Top10Row";
+import { MediaCard } from "../components/shared/MediaCard";
 import { MediaRow } from "../components/shared/MediaRow";
 import { SceneRail } from "../components/shared/SceneRail";
 import { queryErrorMessage, standardQueryOptions } from "../components/shared/catalogueUtils";
@@ -39,7 +45,7 @@ function RatedSeries() {
     error={queryErrorMessage(shows.error)} onRetry={() => void shows.refetch()} actionTo="/series?collection=top" />;
 }
 
-export function HomePage() {
+function OriginalHome({ browse }: { browse: ReactNode }) {
   const weekly = useQuery({ queryKey: ["trending"], queryFn: fetchTrendingAll, ...standardQueryOptions });
   const movies = useQuery({ queryKey: ["popular-movies"], queryFn: fetchPopularMovies, ...standardQueryOptions });
   const series = useQuery({ queryKey: ["popular-tv"], queryFn: fetchPopularTv, ...standardQueryOptions });
@@ -67,6 +73,7 @@ export function HomePage() {
         onRetry={() => { void weekly.refetch(); void series.refetch(); void films.refetch(); }}
       />
       <div className="scope-shelves">
+        {browse}
         {!libraryFirst && <ContinueWatchingRow />}
         <ForYou key={profile} />
         <Shelf>
@@ -94,6 +101,87 @@ export function HomePage() {
       </div>
     </div>
   );
+}
+
+function LoungeShelves() {
+  const popular = useQuery({ queryKey: ["popular-movies"], queryFn: fetchPopularMovies, ...standardQueryOptions });
+  const hidden = useAppStore((s) => s.taste.hidden);
+  const titles = (popular.data ?? []).filter((item) => !hidden.some((row) => row.id === item.id && row.mediaType === item.mediaType));
+  return <div className="scope-shelves">
+    <MediaRow title="New & Popular" items={titles} loading={popular.isLoading} error={queryErrorMessage(popular.error)}
+      onRetry={() => void popular.refetch()} actionTo="/new" />
+    <ForYou />
+  </div>;
+}
+
+function HomeExperience() {
+  const style = useAppStore((s) => readUIStyle(s.cinema.uiStyle));
+  const [params, setParams] = useSearchParams();
+  const current = params.get("browse");
+  const section = homeSections.find(([key]) => key === current)?.[0] ?? "home";
+  const useLounge = style === "cinema-lounge";
+  const useCrossbar = style === "crossbar";
+  const customHome = useCrossbar || useLounge;
+  const onSectionChange = (value: HomeSection) => {
+    if (section === value) return;
+    const next = new URLSearchParams(params);
+    if (value === "home") next.delete("browse");
+    else next.set("browse", value);
+    setParams(next);
+    document.getElementById("canvas-scroll")?.scrollTo({ top: 0 });
+  };
+  const { entries, search, pagination } = useHomeCatalogue(section);
+  const featured = useQuery({
+    queryKey: ["trending"], queryFn: fetchTrendingAll, enabled: customHome, ...standardQueryOptions,
+  });
+  const hidden = useAppStore((s) => s.taste.hidden);
+  const browseNav = (
+    <nav className="cx-catalogue-tabs" aria-label="Browse Cryonex">
+      {homeSections.map(([key, title]) => <button key={key} type="button"
+        aria-pressed={key === section} onClick={() => onSectionChange(key)}>{title}</button>)}
+    </nav>
+  );
+  const grid = (
+    <>
+      {entries.length > 0 && <div className="cx-catalogue-grid">
+        {entries.map((entry) => <MediaCard key={`${entry.mediaType}:${entry.id}`} item={entry} />)}
+      </div>}
+      {pagination}
+    </>
+  );
+  if (customHome) {
+    const featuredTitles = (featured.data ?? []).filter((item) => !hidden.some((v) => v.id === item.id && v.mediaType === item.mediaType));
+    const styleProps: HomeStyleProps = {
+      section, onSectionChange, featured: featuredTitles, entries, search, pagination,
+      children: section === "home" ? <>
+        {useLounge && <LoungeShelves />}
+        {featured.isError && <div className="cx-catalogue-end" role="alert">
+          <p>{queryErrorMessage(featured.error) ?? "Could not load featured titles."}</p>
+          <button type="button" onClick={() => void featured.refetch()}>Retry featured titles</button>
+        </div>}
+      </> : grid,
+    };
+    return useCrossbar ? <CrossbarHome {...styleProps} /> : <CinemaLounge {...styleProps} />;
+  }
+  if (section === "home") return <OriginalHome browse={browseNav} />;
+  return (
+    <div className="scope-screen film-home">
+      <section className="scope-shelves cx-catalogue-section" style={{ paddingTop: "clamp(1.25rem, 5vw, 4rem)" }}>
+        {browseNav}
+        <header>
+          <h1>{homeSections.find(([key]) => key === section)?.[1]}</h1>
+          {section !== "list" && <p>Explore the TMDB catalogue. Streaming availability varies.</p>}
+        </header>
+        {search}
+        {grid}
+      </section>
+    </div>
+  );
+}
+
+export function HomePage() {
+  const profile = useProfileStore((s) => s.activeProfileId);
+  return <HomeExperience key={profile} />;
 }
 
 export default HomePage;

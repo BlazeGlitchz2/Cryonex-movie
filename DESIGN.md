@@ -317,3 +317,22 @@ room and Quick browse stay selectable.
 
 Existing catalogue filters, artwork selection and details remain functional
 across styles. Feature selection never starts playback automatically.
+
+### Cinema Lounge and Console Crossbar
+
+Two optional Home layouts use the same catalogue and the same watch, detail,
+profile and settings routes. The Lounge has an olive smoked-glass frame,
+a desktop library rail, and a featured title beside two portrait cards.
+On narrow screens the navigation wraps, and the wide feature comes first.
+The Crossbar uses original olive waves, horizontal category icons and an
+aligned vertical list. Left/right changes category; up/down moves between
+titles; Enter opens details. The app's reduced motion preference and the
+operating-system preference both stop the wave drift. Neither layout uses
+console or streaming-service logos. The dedicated Anime page stays intact.
+
+Movies, Series, Anime (films or series), Search and My List work inline on
+Home. For catalogue and search, the app appends real TMDB pages near the
+bottom of the current list and provides a Load more button. It keeps
+existing results on a page failure, offers retry, deduplicates by media
+type and ID, and stops when TMDB has no more pages. Discovery does not imply
+playback availability. Search is debounced and stale requests are aborted.
