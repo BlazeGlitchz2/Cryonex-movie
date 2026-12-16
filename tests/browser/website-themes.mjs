@@ -29,7 +29,7 @@ try {
   const section=bar.getByRole("combobox",{name:"Page to preview"});
   await section.selectOption("/movies");
   await page.getByRole("heading",{name:"Movies",exact:true}).waitFor();
-  const brands=new Set(), surfaces=new Set();
+  const brands=new Set(), surfaces=new Set(), chrome=new Set();
   for(const style of registered){
     await look.selectOption(style);
     await page.locator("html[data-site-theme="+style+"]").waitFor();
@@ -38,11 +38,13 @@ try {
     const href=await page.locator('link[rel=icon]').getAttribute("href");
     assert.ok(href?.startsWith("data:image/svg+xml,"));
     brands.add(await mark.getAttribute("d"));
+    chrome.add(await page.locator(".scope-shell").evaluate(el=>getComputedStyle(el).backgroundImage));
     surfaces.add(await html.evaluate(el=>getComputedStyle(el).getPropertyValue("--scope-night").trim()));
     assert.ok(await page.locator("#canvas-scroll").evaluate(el=>el.scrollWidth-el.clientWidth)<=1);
   }
   assert.equal(brands.size,14);
   assert.ok(surfaces.size>=13,"site themes need distinct canvas surfaces");
+  assert.equal(chrome.size,14,"each theme paints the catalogue shell");
   await look.selectOption("y2k");
   for(const [url, selector] of [["/settings",".studio"],["/series",".film-catalogue"],["/anime",".anime-page"],["/new",".scope-catalogue"],["/my-list",".scope-catalogue"],["/continue",".scope-catalogue"],["/",".rep-home"]]){
     await section.selectOption(url);
@@ -66,6 +68,12 @@ try {
   await page.goto(origin+"/watch/movie/1");
   await page.locator("[data-brand=y2k]").first().waitFor({state:"attached"});
   assert.equal(await html.getAttribute("data-site-theme"),"y2k");
+  const theater = page.locator(".booth").first();
+  assert.equal(await theater.evaluate(el=>{
+    el.setAttribute("data-dim","true");
+    const css=getComputedStyle(el);
+    return css.backgroundColor+" / "+css.backgroundImage;
+  }),"rgb(0, 0, 0) / none");
   await cx.close();
   console.log(width+": 14 distinct marks and themed surfaces; preview routes, cancel/apply, details, theater");
  }
