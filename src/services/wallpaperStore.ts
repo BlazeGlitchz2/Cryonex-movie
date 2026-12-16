@@ -137,7 +137,7 @@ export async function writeLocalWallpaper(file: File, key: string): Promise<Loca
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         localStorage.setItem(key, canvas.toDataURL("image/jpeg", 0.79));
-        void clearWallpaperBlob().catch(() => {});
+        await clearWallpaperBlob().catch(() => {});
         window.dispatchEvent(new StorageEvent("storage", { key }));
         return kind;
       }

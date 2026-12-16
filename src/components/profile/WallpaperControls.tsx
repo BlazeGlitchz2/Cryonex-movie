@@ -54,6 +54,8 @@ export function WallpaperControls() {
     } finally { setBusy(false); }
   }
 
+  const preset = HOME_BACKDROP_PRESETS.find(({ id }) => id === wallpaper.preset) ?? HOME_BACKDROP_PRESETS[0];
+  const colors = wallpaper.mode === "preset" ? preset : wallpaper;
   return <section className="cx-wall-controls" aria-labelledby="cx-wall-heading">
     <h3 id="cx-wall-heading">Home background</h3>
     <p>Changes stay on this device. They never change the film artwork or player.</p>
@@ -73,6 +75,9 @@ export function WallpaperControls() {
       <label>Angle · {wallpaper.angle}°<input type="range" min="0" max="360" value={wallpaper.angle}
         onChange={(e) => update({ angle: Number(e.target.value) })} /></label>
     </div>}
+    {(wallpaper.mode === "preset" || wallpaper.mode === "gradient") && <div className="cx-wall-gradient-preview"
+      aria-label="Background colour preview" role="img"
+      style={{ backgroundImage: `linear-gradient(rgb(5 8 15 / ${Math.max(0.18, wallpaper.shade / 100)}),rgb(5 8 15 / ${Math.max(0.18, wallpaper.shade / 100)})),linear-gradient(${wallpaper.angle}deg,${colors.start},${colors.end})` }} />}
     {wallpaper.mode === "upload" && <div className="cx-wall-file">
       <p>{kind ? "Saved on this device: " + (kind === "gif" ? "GIF" : kind) : "No wallpaper file saved yet."}</p>
       <label>Choose a background file
