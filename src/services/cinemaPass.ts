@@ -2,6 +2,7 @@ import type { ContinueWatchingEntry, EpisodeProgressEntry, WatchlistEntry } from
 import { DEFAULT_CINEMA, readCinema, type Cinema } from "../store/cinema";
 import { PROFILE_COLORS, useProfileStore, type Profile } from "../store/useProfileStore";
 import { MAX_EPISODE_PROGRESS_ENTRIES, useAppStore } from "../store/useAppStore";
+import { readTaste } from "../store/taste";
 import { switchProfile } from "./profileStorage";
 import { episodeProgressKey, MAX_PLAYBACK_SECONDS } from "./watchProgress";
 
@@ -241,7 +242,7 @@ export function acceptPass(data: CinemaPass, targetId: string | null, preference
   const merged = mergeLibrary(current, pass, preferences || !targetId);
   const id = targetId ?? crypto.randomUUID();
   const key = "cryonex-store::" + id;
-  const record = { ...merged, providers: current.providers, activeProviderId: current.activeProviderId };
+  const record = { ...merged, taste: current.taste, providers: current.providers, activeProviderId: current.activeProviderId };
   const profile = { ...pass.profile, id };
   let suffix = 2;
   while (profiles.some((p) => p.name === profile.name)) {
@@ -259,6 +260,7 @@ export function acceptPass(data: CinemaPass, targetId: string | null, preference
       stored.activeProfileId !== activeProfileId)) throw new Error(changed);
   if (targetId && before) {
     const disk = JSON.parse(before).state;
+    if (JSON.stringify(readTaste(disk.taste)) !== JSON.stringify(current.taste)) throw new Error(changed);
     for (const field of ["watchlist", "continueWatching", "episodeProgress", "providers", "activeProviderId", "cinema"] as const) {
       const value = field === "cinema" ? readCinema(disk[field]) ?? DEFAULT_CINEMA : disk[field];
       if (JSON.stringify(value) !== JSON.stringify(current[field])) throw new Error(changed);

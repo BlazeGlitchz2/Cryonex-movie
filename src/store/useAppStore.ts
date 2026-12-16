@@ -1,5 +1,6 @@
 import { DEFAULT_CINEMA, readCinema, type Cinema } from "./cinema";
 import { create } from "zustand";
+import { EMPTY_TASTE, readTaste, updateTaste, type Taste } from "./taste";
 import { useProfileStore } from "./useProfileStore";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
@@ -10,6 +11,7 @@ import {
 import type {
   ContinueWatchingEntry,
   EpisodeProgressEntry,
+  MediaItem,
   MediaType,
   StreamProvider,
   WatchlistEntry,
@@ -36,6 +38,8 @@ export interface RecordProgressInput {
 }
 
 interface AppState {
+  taste: Taste;
+  setTaste: (item: MediaItem, vote: keyof Taste | null) => void;
   watchlist: WatchlistEntry[];
   continueWatching: ContinueWatchingEntry[];
   episodeProgress: Record<string, EpisodeProgressEntry>;
@@ -372,6 +376,8 @@ function seedEpisodeProgress(
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
+      taste: EMPTY_TASTE,
+      setTaste: (item, vote) => set(({ taste }) => ({ taste: updateTaste(taste, item, vote) })),
       watchlist: [],
       continueWatching: [],
       episodeProgress: {},
@@ -693,12 +699,14 @@ export const useAppStore = create<AppState>()(
         const previous = persisted as Partial<AppState> | undefined;
         return {
           ...current, ...previous,
+          taste: readTaste(previous?.taste),
           cinema: readCinema(previous?.cinema) ?? DEFAULT_CINEMA,
           cinemaDim: false,
         };
       },
       partialize: (state) => ({
         cinema: state.cinema,
+        taste: state.taste,
         watchlist: state.watchlist,
         continueWatching: state.continueWatching,
         episodeProgress: state.episodeProgress,
