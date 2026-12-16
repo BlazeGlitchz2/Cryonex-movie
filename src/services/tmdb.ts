@@ -88,10 +88,14 @@ interface RawMedia {
   backdrop_path: string | null;
   vote_average: number;
   genre_ids?: number[];
+  vote_count?: number;
+  original_language?: string;
+  adult?: boolean;
 }
 
 interface RawListResponse {
   results: RawMedia[];
+  total_pages?: number;
 }
 
 interface RawLogo {
@@ -126,6 +130,7 @@ interface RawDetails extends RawMedia {
   videos?: { results?: Video[] };
   credits?: { cast?: RawCastMember[] };
   similar?: { results?: RawMedia[] };
+  recommendations?: { results?: RawMedia[] };
   seasons?: RawSeason[];
   number_of_seasons?: number;
   number_of_episodes?: number;
@@ -151,7 +156,20 @@ function toYear(date: string | undefined): number | null {
   return Number.isFinite(year) ? year : null;
 }
 
-function toMediaItem(raw: RawMedia, mediaType: MediaType): MediaItem {
+// Extra catalogue metadata is optional: saved titles from older profiles don't
+// carry it. No need to change storage or the public MediaItem contract.
+export interface CatalogueItem extends MediaItem {
+  voteCount?: number;
+  originalLanguage?: string;
+  releaseDate?: string;
+  adult?: boolean;
+}
+
+export type RecommendationDetails = MediaDetails & CatalogueItem & {
+  recommendations?: CatalogueItem[];
+};
+
+function toMediaItem(raw: RawMedia, mediaType: MediaType): CatalogueItem {
   const title = mediaType === "movie" ? raw.title : raw.name;
   const releaseDate =
     mediaType === "movie" ? raw.release_date : raw.first_air_date;
@@ -163,6 +181,10 @@ function toMediaItem(raw: RawMedia, mediaType: MediaType): MediaItem {
     posterPath: raw.poster_path,
     backdropPath: raw.backdrop_path,
     voteAverage: raw.vote_average,
+    voteCount: raw.vote_count,
+    originalLanguage: raw.original_language,
+    adult: raw.adult,
+    releaseDate,
     releaseYear: toYear(releaseDate),
     genreIds: raw.genre_ids ?? [],
   };
@@ -240,15 +262,23 @@ export async function searchMulti(query: string, signal?: AbortSignal): Promise<
     .map((raw) => toMediaItem(raw, raw.media_type));
 }
 
+function relatedItems(items: RawMedia[] | undefined, mediaType: MediaType) {
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((item) => item && !item.adult && (!item.media_type || item.media_type === mediaType))
+    .map((item) => toMediaItem(item, mediaType));
+}
+
 export async function fetchMediaDetails(
   mediaType: MediaType,
   id: number,
-): Promise<MediaDetails> {
+  signal?: AbortSignal,
+): Promise<RecommendationDetails> {
   // TMDB expects the literal string "null" to include language-neutral logos.
   const raw = await tmdbFetch<RawDetails>(`/${mediaType}/${id}`, {
-    append_to_response: "images,videos,credits,similar",
+    append_to_response: "images,videos,credits,similar,recommendations",
     include_image_language: "en,null",
-  });
+  }, signal);
   const runtime =
     mediaType === "movie"
       ? raw.runtime ?? null
@@ -267,9 +297,8 @@ export async function fetchMediaDetails(
       character: member.character,
       profilePath: member.profile_path,
     })),
-    similar: (raw.similar?.results ?? []).map((item) =>
-      toMediaItem(item, mediaType),
-    ),
+    similar: relatedItems(raw.similar?.results, mediaType),
+    recommendations: relatedItems(raw.recommendations?.results, mediaType),
     seasons: (raw.seasons ?? []).map((season) => ({
       id: season.id,
       seasonNumber: season.season_number,
@@ -320,4 +349,51 @@ export async function fetchByGenre(
     sort_by: "popularity.desc",
     "vote_count.gte": 50,
   }).then((data) => data.results.map((raw) => toMediaItem(raw, mediaType)));
+}
+
+interface AnimeRequest {
+  mediaType: MediaType;
+  page: number;
+  query?: string;
+  sort?: "popular" | "top" | "new";
+  genre?: number;
+}
+
+// TMDB has no single "anime" type. Use the intersection of animation and
+// original Japanese audio. Search doesn't accept Discover filters, so enforce
+// the same rule locally and keep its upstream page numbers even on empty pages.
+export async function fetchAnime(
+  { mediaType, page, query = "", sort = "popular", genre }: AnimeRequest,
+  signal?: AbortSignal,
+): Promise<{ items: MediaItem[]; page: number; totalPages: number }> {
+  if (!Number.isInteger(page) || page < 1 || page > 500) {
+    throw new TmdbError("Select an anime page between 1 and 500.", false);
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const dateField = mediaType === "movie" ? "primary_release_date" : "first_air_date";
+  const params: Record<string, string | number> = { page, include_adult: "false" };
+  const term = query.trim();
+  if (term) {
+    params.query = term;
+  } else {
+    params.with_genres = genre && genre !== 16 ? `16,${genre}` : 16;
+    params.with_original_language = "ja";
+    params[dateField + ".lte"] = today;
+    params.sort_by = sort === "new" ? dateField + ".desc"
+      : sort === "top" ? "vote_average.desc" : "popularity.desc";
+    if (sort === "top") params["vote_count.gte"] = 50;
+  }
+  const data = await tmdbFetch<RawListResponse>(
+    `/${term ? "search" : "discover"}/${mediaType}`, params, signal,
+  );
+  if (!Array.isArray(data?.results)) throw new TmdbError("TMDB returned an invalid anime catalogue.");
+  const seen = new Set<number>();
+  const items = relatedItems(data.results, mediaType).filter((item) => {
+    if (!item.title.trim() || !Number.isSafeInteger(item.id) || item.id < 1 || seen.has(item.id) ||
+        item.originalLanguage !== "ja" || !item.genreIds.includes(16) ||
+        (genre && !item.genreIds.includes(genre)) || (item.releaseDate && item.releaseDate > today)) return false;
+    seen.add(item.id);
+    return true;
+  });
+  return { items, page, totalPages: Math.max(page, Math.min(500, data.total_pages ?? page)) };
 }
