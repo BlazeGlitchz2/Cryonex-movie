@@ -1,3 +1,4 @@
+import { readUIPreview } from "../../store/cinema";
 import type { MediaType } from "../../types/media";
 
 export const standardQueryOptions = {
@@ -18,6 +19,16 @@ export function buildWatchPath(
     return `/watch/movie/${id}`;
   }
   return `/watch/tv/${id}?season=${season ?? 1}&episode=${episode ?? 1}`;
+}
+
+// On explicit play, carry the unsaved preview into the real theater.
+export function withWatchPreview(path: string, fromSearch: string) {
+  const style = readUIPreview(new URLSearchParams(fromSearch).get("uiPreview"));
+  if (!style) return path;
+  const [pathname, search] = path.split("?");
+  const params = new URLSearchParams(search);
+  params.set("uiPreview", style);
+  return `${pathname}?${params}`;
 }
 
 // The player may have been opened from a search sheet, a second episode

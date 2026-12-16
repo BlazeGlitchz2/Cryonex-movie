@@ -9,7 +9,7 @@ import { RESUME_MIN_SECONDS } from "../../services/watchProgress";
 import { TmdbImage } from "./TmdbImage";
 import { TasteActions } from "./TasteActions";
 import type { Taste } from "../../store/taste";
-import { buildWatchPath } from "./catalogueUtils";
+import { buildWatchPath, withWatchPreview } from "./catalogueUtils";
 
 interface Feedback {
   reason: string;
@@ -51,7 +51,7 @@ export function SceneCard({ item, rank, showArt = true, feedback }: {
       </button>
       {feedback && <p className="pick-reason" title={feedback.reason}>{feedback.reason}</p>}
       <div className="scene-quick">
-        <Link state={{ from: location.pathname + location.search }} data-action="play" to={buildWatchPath(mediaType, id, last?.season, last?.episode)} title={play} aria-label={`${play} ${title}`}>
+        <Link state={{ from: location.pathname + location.search }} data-action="play" to={withWatchPreview(buildWatchPath(mediaType, id, last?.season, last?.episode), location.search)} title={play} aria-label={`${play} ${title}`}>
           <Play size={16} fill="currentColor" aria-hidden />{play}
         </Link>
         <button data-action="save" type="button" aria-pressed={saved} title={saved ? "Remove from My List" : "Save to My List"}

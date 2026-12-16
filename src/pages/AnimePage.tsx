@@ -1,11 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Play, Plus, Search, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ChoiceGroup } from "../components/shared/ChoiceGroup";
 import { MediaCard } from "../components/shared/MediaCard";
+import { CatalogueResults } from "../components/shared/CatalogueResults";
+import { CatalogueEnd } from "../components/home/CatalogueEnd";
+import { mergeCataloguePages, nextCataloguePage } from "../components/home/cataloguePages";
+import { useSiteStyle } from "../components/shell/siteStyleContext";
 import { TmdbImage } from "../components/shared/TmdbImage";
-import { buildWatchPath, standardQueryOptions } from "../components/shared/catalogueUtils";
+import { buildWatchPath, standardQueryOptions, withWatchPreview } from "../components/shared/catalogueUtils";
 import { fetchAnime, fetchGenres, type CatalogueItem } from "../services/tmdb";
 import { RESUME_MIN_SECONDS } from "../services/watchProgress";
 import { useAppStore } from "../store/useAppStore";
@@ -13,6 +17,7 @@ import { sameTitle } from "../store/taste";
 import { useUIStore } from "../store/useUIStore";
 import type { MediaItem } from "../types/media";
 import "./anime.css";
+import "../components/home/home-catalogue.css";
 
 const formats = [{ id: "tv", label: "Series" }, { id: "movie", label: "Films" }] as const;
 const sorts = [{ id: "popular", label: "Popular" }, { id: "top", label: "Top rated" }, { id: "new", label: "Latest" }] as const;
@@ -81,7 +86,7 @@ function AnimeFeature({ items }: { items: MediaItem[] }) {
         </div>
         {overview && <p>{overview}</p>}
         <div className="anime-actions">
-          <Link to={buildWatchPath(mediaType, id, entry?.season, entry?.episode)}
+          <Link to={withWatchPreview(buildWatchPath(mediaType, id, entry?.season, entry?.episode), location.search)}
             state={{ from: location.pathname + location.search }} data-action="primary" aria-label={play + " " + title}>
             <Play size={18} fill="currentColor" aria-hidden />{play}
           </Link>
@@ -108,6 +113,7 @@ function AnimeFeature({ items }: { items: MediaItem[] }) {
 
 export default function AnimePage() {
   const [params, setParams] = useSearchParams();
+  const style = useSiteStyle();
   const heading = useRef<HTMLHeadingElement>(null);
   const type = params.get("type") === "movie" ? "movie" : "tv";
   const pageNumber = Number(params.get("page"));
@@ -118,13 +124,19 @@ export default function AnimePage() {
   const options = genres.data?.filter((g) => g.id !== 16);
   const genre = options?.find((g) => String(g.id) === params.get("genre"));
   const waiting = params.has("genre") && genres.isPending;
-  const feed = useQuery({
-    queryKey: ["anime", type, page, query, sort, genre?.id],
-    queryFn: ({ signal }) => fetchAnime({ mediaType: type, page, query, sort, genre: genre?.id }, signal),
+  const feed = useInfiniteQuery({
+    queryKey: ["anime-feed", type, page, query, sort, genre?.id],
+    queryFn: ({ signal, pageParam }) => fetchAnime({ mediaType: type, page: pageParam, query, sort, genre: genre?.id }, signal),
+    initialPageParam: page,
+    getNextPageParam: nextCataloguePage,
     enabled: !waiting, ...standardQueryOptions,
   });
-  const items = feed.data?.items ?? [];
-  const total = feed.data?.totalPages ?? page;
+  const folded = useMemo(() => mergeCataloguePages(feed.data?.pages ?? []), [feed.data]);
+  const items = folded.entries;
+  const first = feed.data?.pages[0];
+  const total = first?.totalPages ?? page;
+  const wholeResults = !query;
+  const initialError = feed.isError && !feed.data;
   const loading = waiting || feed.isPending;
   const featured = !query && page === 1 && !params.has("genre") && sort === "popular";
   function change(values: Record<string, string>) {
@@ -144,7 +156,7 @@ export default function AnimePage() {
   return (
     <div className="anime-page">
       {featured && (loading ? <div className="anime-hero shimmer" aria-busy aria-label="Loading featured anime" />
-        : <AnimeFeature key={type} items={items} />)}
+        : <AnimeFeature key={type} items={first?.items ?? []} />)}
       <section className="anime-library" aria-labelledby="anime-heading">
         <div className="anime-toolbar">
           <h1 ref={heading} tabIndex={-1} id="anime-heading">Anime</h1>
@@ -173,16 +185,24 @@ export default function AnimePage() {
         {genres.isError && <p role="status">Genre filters couldn’t load. Showing all genres.</p>}
         {loading ? <div className="anime-grid" aria-busy aria-label="Loading anime">
           {Array.from({ length: 6 }, (_, i) => <div key={i} className="shimmer aspect-[2/3]" />)}
-        </div> : feed.isError ? <div className="anime-status" role="alert">
-          <p>Couldn’t load anime. {feed.error.message}</p>
+        </div> : initialError ? <div className="anime-status" role="alert">
+          <p>Couldn’t load anime. {feed.error?.message}</p>
           <button type="button" data-action="secondary" disabled={feed.isFetching} onClick={() => void feed.refetch()}>Try again</button>
         </div> : !items.length ? <div className="anime-status" role="status">
           <p>No anime {type === "tv" ? "series" : "films"} match on this page. {page < total ? "Try the next page or change filters." : "Try another title or switch format."}</p>
-          <button type="button" data-action="secondary" onClick={() => setParams({})}>Browse all series</button>
-        </div> : <div className="anime-grid">
+          <button type="button" data-action="secondary" onClick={() => change({ type: "", q: "", sort: "", genre: "" })}>Browse all series</button>
+        </div> : style === "screening" ? <div className="anime-grid">
           {items.map((item) => <MediaCard key={type + item.id} item={item} caption className="w-full min-w-0" />)}
-        </div>}
-        {!loading && (page > 1 || total > 1) && <nav aria-label="Anime pages" className="anime-pages">
+        </div> : <CatalogueResults items={items} heading="Anime" />}
+        {wholeResults && !initialError && feed.data && (feed.hasNextPage || items.length > 0) &&
+          <div className="cx-catalogue-status"><CatalogueEnd
+            key={`${type}:${sort}:${genre?.id ?? "all"}:${page}`}
+            hasNext={feed.hasNextPage} fetching={feed.isFetchingNextPage}
+            error={feed.isFetchNextPageError ? (feed.error?.message ?? "Couldn’t load more anime.") : null}
+            automatic={folded.newOnLastPage > 0} pageCount={feed.data.pages.length}
+            load={() => { if (feed.hasNextPage && !feed.isFetching) void feed.fetchNextPage({ cancelRefetch: false }); }}
+          /></div>}
+        {!wholeResults && !loading && (page > 1 || total > 1) && <nav aria-label="Anime pages" className="anime-pages">
           <button type="button" data-action="secondary" aria-label="Previous page" disabled={page === 1} onClick={() => change({ page: String(page - 1) })}><ChevronLeft size={18} />Prev</button>
           <span aria-live="polite">{page} / {total}</span>
           <button type="button" data-action="secondary" aria-label="Next page" disabled={page >= total} onClick={() => change({ page: String(page + 1) })}>Next<ChevronRight size={18} /></button>

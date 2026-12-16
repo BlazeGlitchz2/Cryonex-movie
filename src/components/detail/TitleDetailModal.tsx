@@ -14,7 +14,7 @@ import { useUIStore } from "../../store/useUIStore";
 import type { MediaDetails, MediaItem, MediaType } from "../../types/media";
 import { DeferredArt } from "../search/DeferredArt";
 import { containTab, useOverlayFocus, useSearchReturn } from "../search/overlays";
-import { buildWatchPath, standardQueryOptions, watchReturnPath } from "../shared/catalogueUtils";
+import { buildWatchPath, standardQueryOptions, watchReturnPath, withWatchPreview } from "../shared/catalogueUtils";
 import { ServerDropdown } from "../shared/ServerDropdown";
 import { TasteActions } from "../shared/TasteActions";
 import { TitleArt } from "../shared/TitleArt";
@@ -138,7 +138,7 @@ function DetailOverlay({ item }: { item: Target }) {
   const play = (target: string) => {
     close();
     const from = watching ? location.state?.from : location.pathname + location.search;
-    void navigate(target, { state: { from: watchReturnPath(from) } });
+    void navigate(withWatchPreview(target, location.search), { state: { from: watchReturnPath(from) } });
   };
   function restart() {
     try {

@@ -29,7 +29,7 @@ import {
 } from "../../services/watchProgress";
 import { useAppStore } from "../../store/useAppStore";
 import { useUIStore } from "../../store/useUIStore";
-import { buildWatchPath } from "./catalogueUtils";
+import { buildWatchPath, withWatchPreview } from "./catalogueUtils";
 import type { MediaItem } from "../../types/media";
 import TmdbImage from "./TmdbImage";
 
@@ -125,9 +125,9 @@ function MediaCardComponent({ item, className = "w-40 shrink-0", caption, rank }
     (continueEntry.positionSeconds ?? 0) >= RESUME_MIN_SECONDS
       ? `Resume ${item.title} at ${formatPlaybackTime(continueEntry.positionSeconds ?? 0)}`
       : `Play ${item.title}`;
-  const watchPath = buildWatchPath(
+  const watchPath = withWatchPreview(buildWatchPath(
     item.mediaType, item.id, continueEntry?.season, continueEntry?.episode,
-  );
+  ), search);
   const detailsQuery = useQuery({
     queryKey: ["details", item.mediaType, item.id],
     queryFn: () => fetchMediaDetails(item.mediaType, item.id),

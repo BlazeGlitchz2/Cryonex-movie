@@ -37,8 +37,9 @@ const PREVIEW_PAGES = [
 function LiveLookBar({ style }: { style: UIStyle }) {
   const setCinema = useAppStore((state) => state.setCinema);
   const [params, setParams] = useSearchParams();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const navigate = useNavigate();
+  const fromTheater = isTheaterRoute(pathname);
 
   return <section className="cx-live-look" aria-label="Live interface preview">
     <div><strong>Live preview</strong><span>Not saved yet</span></div>
@@ -55,7 +56,7 @@ function LiveLookBar({ style }: { style: UIStyle }) {
     <label><span className="sr-only">Page to preview</span>
       <select aria-label="Page to preview" value={PREVIEW_PAGES.some(([url]) => url === pathname) ? pathname : ""}
         onChange={(event) => navigate(event.target.value + "?uiPreview=" + style, { replace: true })}>
-        {!PREVIEW_PAGES.some(([url]) => url === pathname) && <option value="" disabled>Current page</option>}
+        {!PREVIEW_PAGES.some(([url]) => url === pathname) && <option value="" disabled>{fromTheater ? "Theater" : "Current page"}</option>}
         {PREVIEW_PAGES.map(([url, label]) => <option key={url} value={url}>{label}</option>)}
       </select>
     </label>
@@ -65,7 +66,15 @@ function LiveLookBar({ style }: { style: UIStyle }) {
         setCinema({ uiStyle: style });
         const next = new URLSearchParams(params);
         next.delete("uiPreview");
-        setParams(next, { replace: true });
+        // Applying on a real watch route should also clear the unsaved return preview.
+        const from = state?.from;
+        if (fromTheater && typeof from === "string" && /^\/(?!\/)/.test(from)) {
+          const [back, query] = from.split("?");
+          const nextBack = new URLSearchParams(query);
+          nextBack.delete("uiPreview");
+          const search = nextBack.toString();
+          setParams(next, { replace: true, state: { from: back + (search ? "?" + search : "") } });
+        } else setParams(next, { replace: true });
       }}>Use this style</button>
     </div>
   </section>;

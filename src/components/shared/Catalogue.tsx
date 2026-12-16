@@ -1,19 +1,18 @@
 import { queryErrorMessage, standardQueryOptions } from "./catalogueUtils";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ArrowDownWideNarrow, ChevronDown, Shuffle, GalleryHorizontal, LayoutGrid } from "lucide-react";
+import { ArrowDownWideNarrow, ChevronDown, Shuffle, GalleryHorizontal, LayoutGrid, PanelsTopLeft } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useMemo, useState, type ReactNode } from "react";
 import "./catalogue.css";
 import {
-  fetchAiringTodayTv, fetchByGenre, fetchGenres, fetchHomeCataloguePage,
+  fetchAiringTodayTv, fetchGenres, fetchHomeCataloguePage,
   fetchPopularMovies, fetchPopularTv, fetchTopRatedMovies,
   fetchTopRatedTv, fetchUpcomingMovies,
 } from "../../services/tmdb";
 import { useAppStore } from "../../store/useAppStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem, MediaType } from "../../types/media";
-import { SceneCard } from "./SceneRail";
-import { MediaCard } from "./MediaCard";
+import { CatalogueResults } from "./CatalogueResults";
 import { CatalogueEnd } from "../home/CatalogueEnd";
 import { mergeCataloguePages, movieBrowseKey, nextCataloguePage } from "../home/cataloguePages";
 import "../home/home-catalogue.css";
@@ -26,6 +25,7 @@ const collections = {
     { id: "upcoming", label: "Coming soon", key: "upcoming-movies", fetch: fetchUpcomingMovies },
   ],
   tv: [
+    { id: "all", label: "Browse all", key: "all-series", fetch: fetchPopularTv },
     { id: "popular", label: "Popular", key: "popular-tv", fetch: fetchPopularTv },
     { id: "top", label: "Top rated", key: "top-rated-tv", fetch: fetchTopRatedTv },
     { id: "airing", label: "Airing today", key: "airing-today-tv", fetch: fetchAiringTodayTv },
@@ -85,17 +85,17 @@ export function Catalogue({ type }: { type: MediaType }) {
   });
   const genre = genres.data?.find((g) => String(g.id) === params.get("genre"));
   const waitingForGenre = params.has("genre") && genres.isPending;
-  const paged = type === "movie" && (!!genre || selected.id === "all");
+  const paged = !!genre || selected.id === "all";
   const single = useQuery({
-    queryKey: genre ? ["by-genre", type, genre.id] : [selected.key],
-    queryFn: genre ? () => fetchByGenre(type, genre.id) : selected.fetch,
+    queryKey: [selected.key],
+    queryFn: selected.fetch,
     enabled: !waitingForGenre && !paged,
     ...standardQueryOptions,
   });
   const pages = useInfiniteQuery({
-    queryKey: movieBrowseKey(genre?.id),
+    queryKey: type === "movie" ? movieBrowseKey(genre?.id) : ["home-catalogue", "catalogue", "tv", "", genre?.id ?? null],
     queryFn: ({ pageParam, signal }) => fetchHomeCataloguePage({
-      mediaType: "movie", page: pageParam, genre: genre?.id,
+      mediaType: type, page: pageParam, genre: genre?.id,
     }, signal),
     initialPageParam: 1,
     getNextPageParam: nextCataloguePage,
@@ -116,10 +116,13 @@ export function Catalogue({ type }: { type: MediaType }) {
   const heading = genre?.name ?? selected.label;
   const loading = waitingForGenre || feed.isPending;
   const preferredLayout = useAppStore((s) => s.cinema.layout);
-  const wide = (params.get("layout") ?? preferredLayout) === "scenes";
+  const view = params.get("layout");
+  const layout = view === "posters" || view === "scenes" ? view : view === "theme" ? undefined : preferredLayout === "scenes" ? "scenes" : undefined;
+  const wide = layout === "scenes";
   const resetFeed = (next: Record<string, string>, clearSort = false) => {
     const updated = new URLSearchParams(next);
-    if (params.has("layout")) updated.set("layout", wide ? "scenes" : "posters");
+    if (view) updated.set("layout", view);
+    if (params.has("uiPreview")) updated.set("uiPreview", params.get("uiPreview")!);
     if (!clearSort && order !== "default") updated.set("order", order);
     setText("");
     setParams(updated);
@@ -134,17 +137,16 @@ export function Catalogue({ type }: { type: MediaType }) {
         <div className="flex flex-wrap items-center gap-3">
           <PickTitle items={data} />
           <div className="scope-pick" role="group" aria-label="Title layout">
-            {(["posters", "scenes"] as const).map((mode) => (
-              <button key={mode} type="button" aria-pressed={mode === (wide ? "scenes" : "posters")}
-                title={mode === "scenes" ? "Widescreen view" : "Poster view"}
-                aria-label={mode === "scenes" ? "Widescreen view" : "Poster view"}
+            {(["theme", "posters", "scenes"] as const).map((mode) => (
+              <button key={mode} type="button" aria-pressed={mode === (layout ?? "theme")}
+                title={mode === "theme" ? "Theme layout" : mode === "scenes" ? "Widescreen view" : "Poster view"}
+                aria-label={mode === "theme" ? "Theme layout" : mode === "scenes" ? "Widescreen view" : "Poster view"}
                 onClick={() => {
                   const next = new URLSearchParams(params);
-                  if (mode !== preferredLayout) next.set("layout", mode);
-                  else next.delete("layout");
+                  next.set("layout", mode);
                   setParams(next, { replace: true });
                 }}>
-                {mode === "scenes" ? <GalleryHorizontal size={17} /> : <LayoutGrid size={17} />}
+                {mode === "theme" ? <PanelsTopLeft size={17} aria-hidden /> : mode === "scenes" ? <GalleryHorizontal size={17} aria-hidden /> : <LayoutGrid size={17} aria-hidden />}
               </button>
             ))}
           </div>
@@ -232,17 +234,7 @@ export function Catalogue({ type }: { type: MediaType }) {
               <p className="text-sm text-ink-dim">No titles in this collection right now.</p>
               <button data-action="secondary" className="mt-3 min-h-11 font-semibold" onClick={() => chooseFeed(selected.id === firstID && !genre ? "top" : firstID)}>Browse another collection</button>
             </div>
-          ) : wide ? (
-            <div className="scene-grid">
-              {data.map((item) => <SceneCard key={item.id} item={item} />)}
-            </div>
-          ) : (
-            <div className="catalogue-grid">
-              {data.map((item) => (
-                <MediaCard key={item.id} item={item} caption className="w-full min-w-0" />
-              ))}
-            </div>
-          )}
+          ) : <CatalogueResults items={data} layout={layout} heading={heading} />}
           {paged && pages.data && (pages.hasNextPage || merged.entries.length > 0) &&
             <div className="cx-catalogue-status"><CatalogueEnd
               key={genre?.id ?? "all"} hasNext={pages.hasNextPage} fetching={pages.isFetchingNextPage}

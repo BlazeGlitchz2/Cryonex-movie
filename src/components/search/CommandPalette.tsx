@@ -1,13 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Check, ChevronDown, Search, Star, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { ArrowUpRight, Check, ChevronDown, Star, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
-import { fetchTrendingAll, searchMulti } from "../../services/tmdb";
+import { fetchHomeCataloguePage, fetchTrendingAll } from "../../services/tmdb";
 import { useAppStore } from "../../store/useAppStore";
 import { useProfileStore } from "../../store/useProfileStore";
 import { useSearchHistoryStore } from "../../store/useSearchHistoryStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem } from "../../types/media";
+import { mergeCataloguePages, nextCataloguePage } from "../home/cataloguePages";
+import { ThemeIcon } from "../shell/ThemeIcon";
 import { ChoiceGroup } from "../shared/ChoiceGroup";
 import TmdbImage from "../shared/TmdbImage";
 import { standardQueryOptions } from "../shared/catalogueUtils";
@@ -113,18 +115,33 @@ function Finder({ previous, close }: { previous: SearchReturn | null; close: () 
     queryKey: ["trending"], queryFn: fetchTrendingAll, enabled: trending,
     ...standardQueryOptions,
   });
-  const search = useQuery({
-    // Moving to the new key as soon as the user types cancels the old request,
-    // even while the next keystroke is still being debounced.
-    queryKey: ["search", profileId, text],
-    queryFn: ({ signal }) => searchMulti(text, signal),
+  const search = useInfiniteQuery({
+    // The new key aborts stale requests even during the debounce.
+    queryKey: ["finder-pages", profileId, text],
+    queryFn: ({ signal, pageParam }) => fetchHomeCataloguePage({ query: text, page: pageParam }, signal),
+    initialPageParam: 1,
+    getNextPageParam: nextCataloguePage,
     enabled: ready,
     ...standardQueryOptions,
   });
-  const query = trending ? weekly : search;
+  const folded = useMemo(() => mergeCataloguePages(search.data?.pages ?? []), [search.data]);
   const short = text.length === 1;
-  const waiting = !short && ((!trending && !ready) || query.isPending);
-  const all = !waiting && !short && !query.isError ? query.data ?? [] : [];
+  const waiting = !short && (trending ? weekly.isPending : !ready || search.isPending);
+  const query = trending ? weekly : search;
+  const initialError = query.isError && !query.data;
+  const all = !waiting && !short && !initialError ? (trending ? weekly.data ?? [] : folded.entries) : [];
+  const more = useRef<HTMLDivElement>(null);
+  const canLoad = !trending && ready && search.hasNextPage && !search.isFetching;
+  const { fetchNextPage } = search;
+  useEffect(() => {
+    if (!canLoad || search.isFetchNextPageError || !folded.newOnLastPage || !more.current ||
+        !list.current || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+    }, { root: list.current, rootMargin: "0px 0px 145px" });
+    obs.observe(more.current);
+    return () => obs.disconnect();
+  }, [canLoad, search.isFetchNextPageError, search.data?.pages.length, folded.newOnLastPage, fetchNextPage]);
   const years = [...new Set(all.flatMap((m) => m.releaseYear ? [m.releaseYear] : []))].sort((a,b) => b - a);
   // Preserve provider relevance across TV and film. Only filter real metadata.
   const matches = all.filter((m) => (type === "all" || type === m.mediaType) && (!year || String(m.releaseYear) === year));
@@ -162,6 +179,10 @@ function Finder({ previous, close }: { previous: SearchReturn | null; close: () 
       go(current);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
+      if (event.key === "ArrowDown" && index === matches.length - 1 && canLoad) {
+        void fetchNextPage({ cancelRefetch: false });
+        return;
+      }
       const next = (index + (event.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length;
       const key = itemKey(matches[next]);
       setSelected(key);
@@ -180,7 +201,7 @@ function Finder({ previous, close }: { previous: SearchReturn | null; close: () 
           containTab(e);
         }}>
         <div className="find-field">
-          <Search aria-hidden size={22} />
+          <ThemeIcon role="search" size={22} />
           <input id="command-search" ref={input} role="combobox" aria-autocomplete="list" aria-expanded={!!current}
             aria-label="Search movies and series" placeholder="Search movies and series"
             autoComplete="off" autoCapitalize="off" spellCheck={false}
@@ -208,13 +229,13 @@ function Finder({ previous, close }: { previous: SearchReturn | null; close: () 
             : waiting ? <div role="status" aria-busy="true" aria-label="Searching titles" className="find-message">
               {[0,1,2,3].map((i) => <div key={i} className="shimmer h-16 rounded-ctl" />)}
             </div>
-            : query.isError ? <div className="find-message" role="alert">
+            : initialError ? <div className="find-message" role="alert">
               <h3>{trending ? "Couldn’t load trending titles." : "Search failed."}</h3>
-              <p>{query.error.message}</p>
+              <p>{query.error?.message}</p>
               <button type="button" data-action="secondary" onClick={() => void query.refetch()}>Try again</button>
             </div>
             : !current ? <div className="find-message" role="status">
-              <h3>{trending ? "No trending titles found." : `No results for “${text}”.`}</h3>
+              <h3>{trending ? "No trending titles found." : search.hasNextPage ? `No matches loaded for “${text}” yet.` : `No results for “${text}”.`}</h3>
               {filter ? <button type="button" data-action="secondary" onClick={() => {
                 setType("all"); setYear(""); resetList(); input.current?.focus();
               }}>Show all types and years</button> : <p>Try another title or check the spelling.</p>}
@@ -224,6 +245,13 @@ function Finder({ previous, close }: { previous: SearchReturn | null; close: () 
             {matches.map((item) => <Result key={itemKey(item)} item={item} active={item === current}
               onOpen={() => go(item)} onMove={() => setSelected(itemKey(item))} />)}
           </div>
+          {!trending && ready && search.hasNextPage && <div className="find-more" ref={more}>
+            {search.isFetchNextPageError && <p role="alert">Couldn’t load more. The results above are still available.</p>}
+            <button type="button" data-action="secondary" aria-disabled={!canLoad}
+              onClick={() => { if (canLoad) void fetchNextPage({ cancelRefetch: false }); }}>
+              {search.isFetchingNextPage ? "Loading…" : search.isFetchNextPageError ? "Retry more results" : "More results"}
+            </button>
+          </div>}
         </div>
         {current && <Preview item={current} open={() => go(current)} />}
         <footer aria-hidden><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>

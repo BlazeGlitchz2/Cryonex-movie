@@ -1,3 +1,4 @@
+import { playCrossbarTone, setCrossbarKeyTones, useCrossbarKeyTones } from "../../services/crossbarSounds";
 import { Check, ChevronRight, RotateCcw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useState, type ReactNode } from "react";
@@ -75,6 +76,7 @@ function Control({ title, hint, children }: { title: string; hint: string; child
 }
 
 export function PersonalCinema() {
+  const keyTones = useCrossbarKeyTones();
   const c = useAppStore((s) => s.cinema);
   const set = useAppStore((s) => s.setCinema);
   const profile = useProfileStore((s) => s.activeProfileId);
@@ -121,6 +123,13 @@ export function PersonalCinema() {
             <span>{style.hint}</span>
           </label>)}
         </fieldset>
+        {(c.uiStyle === "crossbar" || draftStyle === "crossbar") &&
+          <Control title="Crossbar key tones" hint="Play quiet move, confirm and back sounds on this device.">
+            <Switch label="Crossbar key tones" checked={keyTones} onToggle={() => {
+              setCrossbarKeyTones(!keyTones);
+              if (!keyTones) playCrossbarTone("select");
+            }} />
+          </Control>}
       </section>
       <section>
         <h2>Color grade</h2>
@@ -140,7 +149,7 @@ export function PersonalCinema() {
             { id: "spotlight", label: "Spotlight" }, { id: "library", label: "Library" },
           ]} value={c.home} onChange={(home) => set({ home })} />
         </Control>
-        <Control title="Catalogue artwork" hint="Default view for Movies and TV Shows.">
+        <Control title="Catalogue artwork" hint="Scenes forces a widescreen grid. Posters uses the selected theme’s default unless you choose Poster view on a page.">
           <ChoiceGroup label="Catalogue artwork" options={[
             { id: "posters", label: "Posters" }, { id: "scenes", label: "Scenes" },
           ]} value={c.layout} onChange={(layout) => set({ layout })} />

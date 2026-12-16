@@ -234,3 +234,22 @@
   .find-preview p { -webkit-line-clamp: 2; }
   .find-preview h2 { font-size: 1.7rem; margin-block: 5px; }
 }
+
+.find-more { margin: .55rem var(--find-gutter); display: grid; justify-items: start; gap: .4rem; }
+.find-more button { padding-inline: .9rem; }
+.find-more p { color: var(--cx-muted); font-size: .85rem; }
+/* Keep search keyboard and focus behavior identical; change the scanner's visual grammar. */
+html[data-site-theme] .find-room :is(.find-year select,.find-recent button,.find-filters .cx-choices button) {
+  border-radius: var(--radius-ctl);
+}
+html:is([data-site-theme=guide],[data-site-theme=after-hours],[data-site-theme=index],[data-site-theme=y2k]) .find-results [role=option] {
+  min-height: 58px;
+  border-bottom: 1px solid var(--color-hairline);
+  padding-block: 6px;
+}
+html:is([data-site-theme=guide],[data-site-theme=after-hours],[data-site-theme=index],[data-site-theme=y2k]) .find-poster {
+  width: 30px; height: 44px;
+}
+html[data-site-theme=journal] .find-results [role=option] { border-bottom: 1px dotted var(--cx-line); }
+html[data-site-theme=quick] .find-results [role=option] { padding-block: 4px; min-height: 54px; }
+html[data-site-theme=quick] .find-poster { width: 26px; height: 39px; }
