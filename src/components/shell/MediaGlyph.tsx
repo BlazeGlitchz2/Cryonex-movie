@@ -5,6 +5,7 @@ import { useId } from "react";
 type MediaGlyphName =
   | "home" | "movies" | "series" | "anime" | "list" | "search"
   | "settings" | "history" | "profile" | "menu" | "new"
+  | "posters" | "scenes" | "dice"
   | "previous" | "next" | "play" | "details" | "save" | "saved";
 
 function artwork(name: MediaGlyphName, foil: string, lens: string, warm: string) {
@@ -99,6 +100,34 @@ function artwork(name: MediaGlyphName, foil: string, lens: string, warm: string)
       </>;
     case "new":
       return <path d="M12 1 15 8 23 9 17 15 19 23 12 19 5 23 7 15 1 9 9 8Z" fill={warm} />;
+    case "dice":
+      return <g transform="rotate(-12 12 12)">
+        <path d="M2 6 12 2 22 6 12 11Z" fill={foil} />
+        <path d="M2 6 12 11V22L2 17Z" fill={lens} />
+        <path d="M22 6 12 11V22L22 17Z" fill={warm} />
+        <g fill="#092442" stroke="none">
+          <ellipse cx="12" cy="6.3" rx="1.8" ry="1.2" />
+          <circle cx="15" cy="12" r="1.25" /><circle cx="19" cy="15.5" r="1.25" />
+        </g>
+        <g fill="#fff" stroke="none">
+          <circle cx="5" cy="10.5" r="1.15" /><circle cx="7" cy="14" r="1.15" />
+          <circle cx="9" cy="17.5" r="1.15" />
+        </g>
+      </g>;
+    case "posters":
+      return <>
+        <rect x="2" y="1" width="9" height="10" rx="1.5" fill={warm} />
+        <rect x="13" y="1" width="9" height="10" rx="1.5" fill={foil} />
+        <rect x="2" y="13" width="9" height="10" rx="1.5" fill={foil} />
+        <rect x="13" y="13" width="9" height="10" rx="1.5" fill={lens} />
+      </>;
+    case "scenes":
+      return <>
+        <rect x="1" y="4" width="22" height="16" rx="2" fill={foil} />
+        <rect x="3" y="6" width="18" height="12" rx="1.5" fill={lens} />
+        <path d="M4 16 9 10 12 14 15 12 20 16Z" fill="#dffbff" stroke="none" />
+        <circle cx="16.5" cy="9" r="1.8" fill={warm} stroke="none" />
+      </>;
     case "previous":
     case "next":
       return <g transform={name === "previous" ? "translate(24 0) scale(-1 1)" : undefined}>
