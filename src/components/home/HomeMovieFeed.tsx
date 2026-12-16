@@ -60,6 +60,7 @@ function GenreShelf({ name, items, look }: { name: string; items: MediaItem[]; l
   const open = useUIStore((s) => s.openDetail);
   const still = useAppStore((s) => s.cinema.still);
   const [edges, setEdges] = useState({ left: false, right: false });
+  const [artLimit, setArtLimit] = useState(rowCount(look) * 2);
   const [selected, setSelected] = useState("");
   const playlist = look === "y2k";
   const selectedItem = items.find((item) => titleKey(item) === selected) ?? items[0];
@@ -70,6 +71,15 @@ function GenreShelf({ name, items, look }: { name: string; items: MediaItem[]; l
     if (!el || !scroll) return;
     function detect() {
       if (!el) return;
+      // Follow the visible columns, not the upstream page size. The first
+      // lounge item can span two columns, so measure actual child positions.
+      const end = el.scrollLeft + el.clientWidth + 360;
+      let limit = 0;
+      for (const tile of el.children) {
+        if (tile instanceof HTMLElement && tile.offsetLeft > end) break;
+        limit++;
+      }
+      setArtLimit((current) => Math.max(current, limit));
       const left = el.scrollLeft > 1;
       const right = el.scrollWidth > el.clientWidth + el.scrollLeft + 2;
       setEdges((current) => current.left === left && current.right === right ? current : { left, right });
@@ -136,9 +146,9 @@ function GenreShelf({ name, items, look }: { name: string; items: MediaItem[]; l
             onClick={() => open(item)}>
             {numbered && <span className="flow-number" aria-hidden>{num(index + 1)}</span>}
             <span className="flow-art">
-              <TmdbImage path={wide ? item.backdropPath || item.posterPath : item.posterPath || item.backdropPath}
+              {(!scroll || index < artLimit) && <TmdbImage path={wide ? item.backdropPath || item.posterPath : item.posterPath || item.backdropPath}
                 size={wide && !playlist ? "w500" : "w342"} width={wide ? 500 : 342} height={wide ? 281 : 513}
-                fetchPriority="low" fallback={<Film size={20} aria-hidden />} />
+                fetchPriority="low" fallback={<Film size={20} aria-hidden />} />}
             </span>
             <span className="flow-caption">
               <strong>{item.title}</strong>

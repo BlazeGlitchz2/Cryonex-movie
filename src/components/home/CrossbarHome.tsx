@@ -203,7 +203,7 @@ export function CrossbarHome({ section, onSectionChange, featured, children, sea
       if (index === 0) focusCategory(active);
       else focusRow(rows[index - 1]);
     } else if (rows[index + 1]) focusRow(rows[index + 1]);
-    else panel.current?.querySelector<HTMLElement>(".bar-pagination button:not([disabled]), .flow-tail button")?.focus();
+    else panel.current?.querySelector<HTMLElement>('.bar-pagination button:not([disabled]):not([aria-disabled=true]), .flow-tail[data-auto=false] button')?.focus();
   }
 
   function titleList(items: MediaItem[]) {

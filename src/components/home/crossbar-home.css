@@ -44,7 +44,7 @@
 .bar-console[data-stuck]::before {
   content: ""; position: absolute; z-index: -1; inset: 0 0 -24px; pointer-events: none;
   background: var(--bar-back) center top/100% 100dvh;
-  mask-image: linear-gradient(black calc(100% - 24px),transparent);
+  mask-image: linear-gradient(black calc(100% - 7px),transparent);
 }
 #canvas-scroll:has(>.cx-personal-wallpaper) .bar-console[data-stuck]::before { background: #122109; }
 
@@ -117,6 +117,13 @@
 .bar-categories button[aria-selected="true"] .bar-category-name { transform: translateY(4px); }
 .bar-home :is(button,a):focus-visible { outline: 2px solid #f9ffdb; outline-offset: -2px; }
 
+.bar-home .bar-row:focus-visible { outline: none; }
+.bar-home .bar-row:focus-visible .bar-row-art {
+  outline: 2px solid #fdffe9; outline-offset: 2px;
+  box-shadow: 0 0 16px 3px #edffb886,0 2px 7px #2530049c;
+}
+.bar-home .bar-row:focus-visible .bar-row-arrow { opacity: 1; }
+.bar-home .bar-row:focus-visible .bar-row-copy strong { text-decoration: underline; text-underline-offset: .18em; }
 .bar-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(260px, 30vw, 515px);
@@ -183,7 +190,7 @@
 .bar-row-copy { transition: transform .19s ease; transform-origin: left; }
 .bar-row[data-preview=true] .bar-row-copy { transform: translateX(4px) scale(1.1); max-width: 88%; }
 .bar-row[data-preview=true] strong { font-weight: 540; }
-.bar-row-copy small { display: block; color: #edf5d5c4; font-size: .72rem; }
+.bar-row-copy small { display: block; color: #f5ffe1; font-size: .72rem; }
 .bar-resume { margin-bottom: 12px; }
 .bar-row-arrow { opacity: 0; }
 .bar-row:is(:focus-visible,:hover,[data-preview=true]) .bar-row-arrow { opacity: .8; }
@@ -279,7 +286,9 @@
   .bar-categories { margin: 0 auto; transform: none; transition: none; }
   .bar-categories button { min-block-size: 69px; grid-template-rows: 37px auto; }
   .bar-categories button svg { width: 27px; height: 27px; }
-  .bar-category-name { font-size: .74rem; }
+  .bar-category-name { font-size: .74rem; color: #fcfff3; text-shadow: 0 1px 3px #192900; }
+  .bar-categories button { color: #f3fcdeca; }
+  .bar-menu-label { color: #f3fcde; }
   .bar-panel { display: block; margin-inline: clamp(18px,6vw,52px); padding-block-start: 16px; }
   .bar-row { min-height: 54px; }
   .bar-preview { display: none; }

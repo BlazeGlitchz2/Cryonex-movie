@@ -19,6 +19,7 @@
 .flow-arrows button:hover:not(:disabled) { background: color-mix(in srgb,currentColor 12%,transparent); }
 .flow-arrows button:disabled { opacity: .33; cursor: default; }
 .flow-strip {
+  position: relative;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: var(--tile);
