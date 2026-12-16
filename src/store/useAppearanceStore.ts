@@ -29,6 +29,41 @@ export const AMBIENT_PRESETS: {
 // PNG would blow the localStorage budget
 export const WALLPAPER_KEY = "cryonex-wallpaper";
 
+export const HOME_BACKDROP_PRESETS = [
+  { id: "deep-ocean", label: "Deep ocean", start: "#081c38", end: "#006b73" },
+  { id: "velvet", label: "Velvet", start: "#2b0d25", end: "#802b43" },
+  { id: "projector", label: "Projector amber", start: "#271609", end: "#8f5426" },
+  { id: "pine", label: "Midnight pine", start: "#071e13", end: "#3e6937" },
+] as const;
+
+export type HomeWallpaper = {
+  mode: "design" | "off" | "preset" | "gradient" | "upload";
+  preset: (typeof HOME_BACKDROP_PRESETS)[number]["id"];
+  start: string;
+  end: string;
+  angle: number;
+  shade: number;
+};
+
+export const DEFAULT_HOME_WALLPAPER: HomeWallpaper = {
+  mode: "design", preset: "deep-ocean", start: "#172657", end: "#4f2365", angle: 140, shade: 52,
+};
+
+export function readHomeWallpaper(raw: unknown): HomeWallpaper {
+  const value = (raw ?? {}) as Partial<HomeWallpaper>;
+  const hex = (input: unknown, fallback: string) =>
+    typeof input === "string" && /^#[\da-f]{6}$/i.test(input) ? input : fallback;
+  const number = (input: unknown, max: number, fallback: number) =>
+    typeof input === "number" && Number.isFinite(input) ? Math.round(Math.max(0, Math.min(max, input))) : fallback;
+  return {
+    mode: value.mode && ["design", "off", "preset", "gradient", "upload"].includes(value.mode) ? value.mode : "design",
+    preset: HOME_BACKDROP_PRESETS.find(({ id }) => id === value.preset)?.id ?? DEFAULT_HOME_WALLPAPER.preset,
+    start: hex(value.start, DEFAULT_HOME_WALLPAPER.start), end: hex(value.end, DEFAULT_HOME_WALLPAPER.end),
+    angle: number(value.angle, 360, DEFAULT_HOME_WALLPAPER.angle),
+    shade: number(value.shade, 80, DEFAULT_HOME_WALLPAPER.shade),
+  };
+}
+
 export const DEFAULT_QUICK_SWITCH_URL = "https://www.youtube.com/";
 
 export const QUICK_SWITCH_PRESETS: {
@@ -94,6 +129,8 @@ interface AppearanceState {
   windowGlass: boolean;
   setWindowGlass: (v: boolean) => void;
   toggleWindowGlass: () => void;
+  homeWallpaper: HomeWallpaper;
+  setHomeWallpaper: (patch: Partial<HomeWallpaper>) => void;
   ambientBackdrop: AmbientPreset;
   setAmbientBackdrop: (v: AmbientPreset) => void;
   // 0 to 100, scales every preset's light; custom images dim their scrim
@@ -124,6 +161,8 @@ export const useAppearanceStore = create<AppearanceState>()(
       setWindowGlass: (v) => set({ windowGlass: v }),
       toggleWindowGlass: () => set((s) => ({ windowGlass: !s.windowGlass })),
       // default projector: owner-requested drifting light behind the glass
+      homeWallpaper: DEFAULT_HOME_WALLPAPER,
+      setHomeWallpaper: (patch) => set((s) => ({ homeWallpaper: readHomeWallpaper({ ...s.homeWallpaper, ...patch }) })),
       ambientBackdrop: "projector",
       setAmbientBackdrop: (v) => set({ ambientBackdrop: v }),
       ambientIntensity: 60,
@@ -146,7 +185,9 @@ export const useAppearanceStore = create<AppearanceState>()(
     }),
     {
       name: "cryonex-appearance",
-      version: 6,
+      version: 7,
+      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<AppearanceState>),
+        homeWallpaper: readHomeWallpaper((persisted as Partial<AppearanceState> | undefined)?.homeWallpaper) }),
       migrate: (persisted, version) => {
         const state = (persisted ?? {}) as Partial<AppearanceState> & {
           ambientBackdrop?: boolean | AmbientPreset;
@@ -174,7 +215,7 @@ export const useAppearanceStore = create<AppearanceState>()(
           ...state,
           sidebarCollapsed: state.sidebarCollapsed ?? false,
           quickSwitchUrl,
-          compatibilityMode: true,
+          compatibilityMode: version < 6 ? true : state.compatibilityMode ?? true,
         } as AppearanceState;
       },
     },

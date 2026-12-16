@@ -1,0 +1,9 @@
+.cx-wall-controls{display:grid;gap:11px;padding-block:14px;border-top:1px solid #99a3b64d}
+.cx-wall-controls h3{font-weight:700;margin:0}
+.cx-wall-controls p{font-size:.82rem;margin:0;color:var(--color-ink-dim,#b8c4d6)}
+.cx-wall-controls label{display:grid;gap:5px;font-size:.84rem;min-width:0}
+.cx-wall-controls select,.cx-wall-controls input[type=file]{background:#182130;color:#f4f7ff;border:1px solid #677c97;border-radius:6px;min-height:44px;max-width:100%;min-width:0;padding:7px}
+.cx-wall-controls input[type=color]{min-width:65px;min-height:44px}
+.cx-wall-controls input[type=range]{min-height:32px}
+.cx-wall-colours{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:end;gap:12px}.cx-wall-file{display:grid;gap:7px}.cx-wall-file button{justify-self:start}
+@media(max-width:460px){.cx-wall-colours{grid-template-columns:1fr 1fr}.cx-wall-colours label:last-child{grid-column:1/-1}}
