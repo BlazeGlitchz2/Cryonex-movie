@@ -113,6 +113,12 @@ function overlap(a: number[], b: number[]) {
   return 2 * shared / (a.length + b.length);
 }
 
+// A simple prefix penalty spreads numbered or subtitled follow-ups apart.
+// Never use this heuristic to remove a film (remakes can share a name).
+function family(title: string) {
+  return title.split(":")[0].replace(/\s+(?:part )?(?:[1-9]\d?|II|III|IV|V|VI|VII|VIII|IX|X)$/i, "").trim().toLowerCase();
+}
+
 interface Candidate {
   item: CatalogueItem;
   label: string;
@@ -121,6 +127,7 @@ interface Candidate {
 interface Scored extends Recommendation {
   score: number;
   anchor: string;
+  family: string;
 }
 
 export function rankRecommendations(
@@ -183,10 +190,15 @@ export function rankRecommendations(
     const affinity = (strongest?.weight ?? 0) + 0.35 * (matches[1]?.weight ?? 0) + 0.15 * (matches[2]?.weight ?? 0);
     const negative = profile.hidden.slice(0, 12).reduce((max, other) =>
       other.mediaType === item.mediaType ? Math.max(max, overlap(other.genreIds, item.genreIds)) : max, 0);
+    // Let a well-reviewed neighbour beat an incidental similarity, but
+    // cap the rating boost so a popular unrelated title cannot win on
+    // votes alone. Missing vote counts in older caches remain neutral.
+    const confidence = Math.min(profile.seeds.length ? 1.45 : 2.5, quality(item));
+    const sparse = item.voteCount != null ? 0.16 * 100 / (100 + Math.max(0, item.voteCount)) : 0;
     scored.push({
-      item, personalized: !!strongest, reason: strongest?.reason ?? label,
+      item, family: family(item.title), personalized: !!strongest, reason: strongest?.reason ?? label,
       source: strongest?.source ?? "catalogue", anchor: strongest?.anchor ?? "",
-      score: affinity + quality(item) * 0.12 + priority * 0.07 - negative * 0.22,
+      score: affinity + confidence * 0.30 + priority * 0.07 - negative * 0.22 - sparse,
     });
   }
   // Greedy re-ranking discourages long runs of the same genre, franchise or
@@ -201,7 +213,9 @@ export function rankRecommendations(
         if (previous.item.mediaType !== pick.item.mediaType) continue;
         score -= 0.10 * overlap(pick.item.genreIds, previous.item.genreIds);
         if (pick.anchor && pick.anchor === previous.anchor) score -= 0.08;
-        if (pick.item.title.split(":")[0] === previous.item.title.split(":")[0]) score -= 0.17;
+      }
+      for (const previous of result.slice(-5)) {
+        if (pick.family && pick.family === previous.family && pick.item.mediaType === previous.item.mediaType) score -= 0.45;
       }
       if (score > best) { best = score; winner = i; }
     }

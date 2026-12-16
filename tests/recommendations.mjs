@@ -128,3 +128,19 @@ test("more-like-this merges recommendations and similar, with real provenance an
   assert.deepEqual(picks.map(p => p.reason), ["Recommended on TMDB", "Similar on TMDB"]);
   assert.deepEqual(relatedPicks(movie(5, { similar: [] }), []), []);
 });
+
+test("proven close picks outrank weak matches, sequels rotate behind strong alternatives without disappearing", () => {
+  const title = movie(1, { title: "Tide", recommendations: [
+    movie(9, { title: "Low Tide", voteAverage: 5.8, voteCount: 2000 }),
+    movie(2, { title: "Tide 2", voteAverage: 8.3, voteCount: 8000 }),
+    movie(3, { title: "Tide III" }), movie(4, { title: "Tide: A New Start" }),
+    movie(5, { title: "Lagoon" }), movie(6, { title: "Pearl" }), movie(7, { title: "Lost at Sea" }), movie(8, { title: "Blue" }),
+  ] });
+  const picks = rankRecommendations(profile({ liked: [title] }), [title], feed(
+    movie(10, { genreIds: [12], title: "Viral", voteAverage: 9.8, voteCount: 90000 }),
+  ));
+  assert.equal(picks[0].item.id, 2);
+  assert.equal(picks.slice(0, 5).filter(p => p.item.title.startsWith("Tide")).length, 1);
+  assert.ok(picks.slice(0, 5).every(p => p.source === "recommendations"));
+  assert.equal(picks.length, 9);
+});
