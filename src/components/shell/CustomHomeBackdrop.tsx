@@ -1,5 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { getLocalWallpaperMedia, type LocalWallpaperMedia } from "../../services/wallpaperStore";
 import { HOME_BACKDROP_PRESETS, WALLPAPER_KEY, useAppearanceStore } from "../../store/useAppearanceStore";
 import { useAppStore } from "../../store/useAppStore";
@@ -36,10 +35,16 @@ function useUploadedWallpaper(enabled: boolean, still: boolean) {
   return enabled && (!still || current?.kind === "photo") ? current : null;
 }
 
+const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+const subscribeMotion = (update: () => void) => {
+  motionPreference.addEventListener("change", update);
+  return () => motionPreference.removeEventListener("change", update);
+};
+
 export function CustomHomeBackdrop() {
   const wallpaper = useAppearanceStore((s) => s.homeWallpaper);
   const still = useAppStore((s) => s.cinema.still);
-  const reduce = useReducedMotion();
+  const reduce = useSyncExternalStore(subscribeMotion, () => motionPreference.matches);
   const media = useUploadedWallpaper(wallpaper.mode === "upload", still || !!reduce);
   if (wallpaper.mode === "design") return null;
   const preset = HOME_BACKDROP_PRESETS.find((entry) => entry.id === wallpaper.preset) ?? HOME_BACKDROP_PRESETS[0];
