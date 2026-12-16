@@ -20,6 +20,7 @@ try {
    return r.fulfill({json:{results:Array.from({length:12},(_,i)=>({id:i+1,title:"Film "+(i+1),name:"Show "+(i+1),media_type:"movie",adult:false,original_language:"ja",genre_ids:[16],vote_average:7,vote_count:180,release_date:"2020-01-01",backdrop_path:"/dummy.jpg",overview:"Brief."})), total_pages:1}});
  });
  const page=await cx.newPage();
+ page.setDefaultTimeout(12000);
  await page.goto(origin+"/settings?uiPreview=crossbar");
  await page.locator('html[data-site-theme=crossbar]').waitFor();
  await page.getByRole("radio",{name:/Console Crossbar/}).check();
@@ -31,9 +32,11 @@ try {
  const home=tabs.getByRole("tab",{name:"Home",exact:true});
  await home.focus();
  const hits=await page.evaluate(()=>window.menuHits);
- await page.keyboard.press("ArrowRight");
+ await page.keyboard.press("ArrowLeft");
  await tabs.getByRole("tab",{name:"Search",selected:true}).waitFor();
  await page.waitForFunction(n=>window.menuHits>n,hits);
+ await page.keyboard.press("ArrowRight");
+ await tabs.getByRole("tab",{name:"Home",selected:true}).waitFor();
  await page.evaluate(()=>{window.buttons[15].pressed=true;});
  await tabs.getByRole("tab",{name:"Movies",selected:true}).waitFor();
  await page.evaluate(()=>{window.buttons[15].pressed=false;});
