@@ -109,7 +109,7 @@ try {
     await page.locator("[data-ui-style=horizon]").waitFor();
 
     await page.goto(origin+"/movies");
-    const movies = page.locator(".catalogue-grid > article");
+    const movies = page.locator("[data-catalogue-flow=scenes] > article");
     await movies.first().waitFor();
     await page.locator("#canvas-scroll").evaluate(e=>{e.scrollTop=e.scrollHeight});
     await movies.nth(31).waitFor();
