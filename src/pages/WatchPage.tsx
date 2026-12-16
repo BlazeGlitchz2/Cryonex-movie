@@ -17,6 +17,7 @@ import {
   fetchSeasonEpisodes,
   tmdbImageUrl,
 } from "../services/tmdb";
+import { relatedPicks } from "../services/recommendations";
 import { buildProviderUrl } from "../types/media";
 import type { MediaType } from "../types/media";
 import { useAppStore } from "../store/useAppStore";
@@ -326,6 +327,9 @@ export default function WatchPage() {
     tabSelection.key === mediaKey && tabs.includes(tabSelection.tab)
       ? tabSelection.tab
       : defaultTab;
+  const hidden = useAppStore((s) => s.taste.hidden);
+  const related = useMemo(() => activeTab === "similar" && details
+    ? relatedPicks(details, hidden) : [], [activeTab, details, hidden]);
   const setActiveTab = (tab: TabKey) =>
     setTabSelection({ key: mediaKey, tab });
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -577,14 +581,14 @@ export default function WatchPage() {
             )}
             {activeTab === "similar" && (
               <div className="booth-similar">
-                {!details.similar.length && <p className="booth-hint">No related titles are listed yet.</p>}
-                {details.similar.map((item) => (
+                {!related.length && <p className="booth-hint">No related titles are listed yet.</p>}
+                {related.map(({ item, reason }) => (
                   <button type="button" key={`${item.mediaType}-${item.id}`}
                     aria-label={`Open details for ${item.title}`}
                     onClick={() => openDetail({ mediaType: item.mediaType, id: item.id })}>
                     <TmdbImage path={item.backdropPath ?? item.posterPath} size="w342" width={342} height={192}
                       alt="" fallback={<span />} />
-                    <span><b>{item.title}</b><span>{item.releaseYear ?? (item.mediaType === "tv" ? "Series" : "Movie")}</span></span>
+                    <span><b>{item.title}</b><span>{item.releaseYear ?? (item.mediaType === "tv" ? "Series" : "Movie")} · {reason}</span></span>
                   </button>
                 ))}
               </div>
