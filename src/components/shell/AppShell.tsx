@@ -5,9 +5,12 @@ import { useLocation } from "react-router-dom";
 import ManageProfilesModal from "../profile/ManageProfilesModal";
 import { WhoIsWatchingGate } from "../profile/WhoIsWatchingGate";
 import { EXPO_OUT } from "../../services/motion";
+import { readUIStyle } from "../../store/cinema";
+import { useAppStore } from "../../store/useAppStore";
 import { useProfileStore } from "../../store/useProfileStore";
 import { AmbientBackdrop } from "./AmbientBackdrop";
 import "./platform.css";
+import "./ui-styles.css";
 import { BottomNav } from "./BottomNav";
 import { TopBar } from "./TopBar";
 
@@ -24,6 +27,7 @@ function isTheaterRoute(pathname: string) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const uiStyle = useAppStore((state) => readUIStyle(state.cinema.uiStyle));
   const pickerOpen = useProfileStore((state) => state.pickerOpen);
   const { pathname } = useLocation();
   const isDesktop = useSyncExternalStore(subscribeDesktop, () => DESKTOP_QUERY.matches);
@@ -31,10 +35,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // dvh keeps the bottom nav clear of mobile browser chrome; vh fallback for old WebKit
   return (
-    <div className="relative flex h-screen overflow-hidden [@supports(height:100dvh)]:h-dvh">
+    <div data-ui-style={uiStyle} className="relative flex h-screen overflow-hidden [@supports(height:100dvh)]:h-dvh">
       {isDesktop && !pickerOpen && !isTheater && <AmbientBackdrop />}
       <div inert={pickerOpen} className="flex min-w-0 flex-1">
-        <div className="scope-shell relative flex min-w-0 flex-1 flex-col">
+        <div data-anime={pathname === "/anime"} className="scope-shell relative flex min-w-0 flex-1 flex-col">
           {/* TopBar owns its own launch entrance (motion.header) */}
           {!isTheater && <TopBar desktop={isDesktop} />}
           <motion.main

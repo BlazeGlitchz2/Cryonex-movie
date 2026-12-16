@@ -2,7 +2,7 @@ import { Check, ChevronRight, RotateCcw } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useAppStore } from "../../store/useAppStore";
-import { DEFAULT_CINEMA, PALETTES, type Cinema } from "../../store/cinema";
+import { DEFAULT_CINEMA, PALETTES, UI_STYLES, type Cinema } from "../../store/cinema";
 import { ChoiceGroup } from "../shared/ChoiceGroup";
 import { Switch } from "../settings/Switch";
 import { useProfileStore, profileInitial, profileTileBackground, profileInitialInk } from "../../store/useProfileStore";
@@ -87,6 +87,22 @@ export function PersonalCinema() {
       </div>
     </aside>
     <div className="studio-controls">
+      <section>
+        <h2>Interface style</h2>
+        <p>Change the way you browse. Anime keeps its own design.</p>
+        <fieldset className="studio-style-list">
+          <legend className="sr-only">Interface style</legend>
+          {UI_STYLES.map((style) => <label key={style.id} className="studio-style-option">
+            <input type="radio" name="cinema-ui-style" value={style.id}
+              checked={style.id === c.uiStyle} onChange={() => set({ uiStyle: style.id })} />
+            <span className="studio-style-preview" data-preview={style.id} aria-hidden="true">
+              <i /><i /><i /><i />
+            </span>
+            <strong>{style.label}</strong>
+            <span>{style.hint}</span>
+          </label>)}
+        </fieldset>
+      </section>
       <section>
         <h2>Color grade</h2>
         <p>Changes apply to this profile as you go. Your video stays untouched.</p>
