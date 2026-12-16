@@ -1,0 +1,182 @@
+/* Y2K media desk: bright alloy edging, glazed keycaps and recessed readouts.
+   The controls share a lighting direction across the player, browser and settings. */
+html[data-site-theme=y2k] {
+  --desk-label: Tahoma, Verdana, Arial, sans-serif;
+  --desk-face: "Oxanium", "Trebuchet MS", sans-serif;
+  --desk-display: "IBM Plex Mono", "Courier New", monospace;
+  --desk-alloy: repeating-linear-gradient(0deg, #fff2 0 1px, transparent 1px 3px),
+    linear-gradient(113deg, #a3b7c3, #edf6fc 20%, #a3b7c3 52%, #f4fbff 77%, #a3b7c3);
+  --desk-blue: linear-gradient(to bottom, #bdeaff 0%, #7195b7 4%, #3b5e83 17%, #28476d 46%, #122e4a 50%, #163956 75%, #437595);
+  --desk-ice: linear-gradient(to bottom, #fff, #c5f2ff 13%, #86d9fd 45%, #48bfee 49%, #8cf2ff 90%, #e6ffff);
+  --desk-key: linear-gradient(#fff, #e2ebf4 15%, #c6d8e3 47%, #97afc0 50%, #d6e3ea 90%, white);
+  --desk-rim: inset 0 1px 1px #fff9, inset 0 -1px 2px #0d314e77, 0 1px 0 #fff8, 0 2px 3px #061b3075;
+  --desk-tray: inset 1px 2px 5px #000a, 0 1px 1px #fff8;
+}
+
+html[data-site-theme=y2k] svg.media-glyph {
+  flex: none;
+  filter: drop-shadow(0 1px 0 #061f3eb0);
+}
+html[data-site-theme=y2k] .scope-mast .scope-find svg.media-glyph { width: 22px; }
+html[data-site-theme=y2k] :is(.scope-mast[data-bleed=false], .studio-heading, .browse-heading, .queue-nav) {
+  background: var(--desk-alloy);
+}
+html[data-site-theme=y2k] .scope-mast .scope-tools { gap: 3px; }
+html[data-site-theme=y2k] .scope-mast .scope-avatar { margin-left: 3px; }
+html[data-site-theme=y2k] .scope-mast .scope-links {
+  padding: 3px;
+  gap: 2px;
+  background: #1e344b;
+  box-shadow: var(--desk-tray);
+}
+html[data-site-theme=y2k] .scope-mast .scope-links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .38rem;
+  padding-inline: clamp(.55rem, 1.1vw, 1.5rem);
+  white-space: nowrap;
+  min-height: 44px;
+}
+html[data-site-theme=y2k] .scope-mobile {
+  border: 1px solid #d5eaff;
+  background: var(--desk-alloy);
+  padding: 3px;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px #0011218c, inset 0 1px #fff;
+}
+html[data-site-theme=y2k] :is(.rep-tools, .scope-tools, .scope-home) > .scope-icon:not(.scope-find),
+html[data-site-theme=y2k] .rep-tools > :is(button, a) {
+  border-radius: 50%;
+  border: 1px solid #17334e;
+  background: var(--desk-key);
+  box-shadow: var(--desk-rim);
+}
+html[data-site-theme=y2k] .scope-mast .scope-tools > .scope-icon:not(.scope-find)[aria-current] { background: var(--desk-ice); }
+html[data-site-theme=y2k] :is(.rep-tools, .scope-tools, .scope-home) > :is(.scope-icon, a, button):not(:disabled):hover {
+  filter: brightness(1.12);
+}
+html[data-site-theme=y2k] .scope-mast .scope-links a,
+html[data-site-theme=y2k] .scope-mobile > :is(a,button),
+html[data-site-theme=y2k] .rep-nav button,
+html[data-site-theme=y2k] .studio .studio-tabs button,
+html[data-site-theme=y2k] .browse-bar .catalogue-tabs button,
+html[data-site-theme=y2k] .rep-content .cx-catalogue-tabs button,
+html[data-site-theme=y2k] .studio-control .cx-choices button,
+html[data-site-theme=y2k] .browse-heading .scope-pick button,
+html[data-site-theme=y2k] :is(.queue-nav a, .studio-links [data-action], .browse-heading [data-action], .cut-room [data-action]) {
+  min-height: 44px;
+  background: var(--desk-blue);
+  border-radius: 7px;
+  border: 1px solid #122a42;
+  color: #ecfcff;
+  text-shadow: 0 -1px #08172a;
+  box-shadow: var(--desk-rim);
+  letter-spacing: 0;
+  font: 700 .8125rem/1.25 var(--desk-label);
+}
+html[data-site-theme=y2k] :is(.rep-nav, .rep-tools, .rep-media-controls, .scope-mobile,
+    .scope-mast, .studio, .browse-bar, .browse-heading, .rep-content .cx-catalogue-tabs, .queue-nav)
+    :is(button, a):not(:disabled):hover {
+  filter: brightness(1.14);
+}
+html[data-site-theme=y2k] .scope-mast .scope-links a[aria-current],
+html[data-site-theme=y2k] .scope-mobile > :is(a,button):is([aria-current],[aria-expanded=true]),
+html[data-site-theme=y2k] .rep-nav button[aria-pressed=true],
+html[data-site-theme=y2k] .studio .studio-tabs button[aria-current],
+html[data-site-theme=y2k] .film-catalogue .browse-bar .catalogue-tabs button[aria-pressed=true],
+html[data-site-theme=y2k] .rep-content .cx-catalogue-tabs button[aria-pressed=true],
+html[data-site-theme=y2k] .studio-control .cx-choices button:is([aria-checked=true],[aria-pressed=true]),
+html[data-site-theme=y2k] .browse-heading .scope-pick button[aria-pressed=true],
+html[data-site-theme=y2k] :is(.queue-nav a[aria-current], .cut-room [data-action=primary], .studio-links [data-action=primary]) {
+  color: #08223b;
+  background: var(--desk-ice);
+  text-shadow: 0 1px #eeffffd9;
+  border-color: #123751;
+  box-shadow: inset 0 0 0 1px #ddffffa1, inset 0 -1px 3px #0d6d998f, 0 0 4px #49d8ff87;
+}
+html[data-site-theme=y2k] .scope-mobile > :is(a,button) {
+  min-height: 54px;
+  font-size: clamp(.625rem, 2.6vw, .75rem);
+  letter-spacing: -.015em;
+}
+html[data-site-theme=y2k] :is(.rep-nav, .rep-tools, .rep-media-controls, .scope-mobile,
+    .scope-mast .scope-links, .studio-tabs, .studio-control .cx-choices, .browse-bar .catalogue-tabs,
+    .browse-heading .scope-pick, .rep-content .cx-catalogue-tabs, .queue-nav)
+    :is(a, button):not(:disabled):active {
+  filter: brightness(.9);
+  box-shadow: inset 1px 2px 4px #0512209e, 0 1px #fff9;
+}
+html[data-site-theme=y2k] :is(.rep-nav, .rep-tools, .rep-media-controls, .scope-mobile, .scope-mast,
+    .studio-tabs, .browse-bar, .rep-media-playlist, .browse-heading, .studio-links, .rep-content .cx-catalogue-tabs)
+    :is(a, button):focus-visible {
+  outline: 2px solid #ffe47f;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 4px #16324e;
+}
+html[data-site-theme=y2k] :is(.studio .studio-tabs, .browse-bar .catalogue-tabs, .studio-control .cx-choices, .rep-content .cx-catalogue-tabs) {
+  gap: 3px;
+  background: #071e32;
+  box-shadow: var(--desk-tray);
+  padding: 4px;
+  border-radius: 10px;
+}
+html[data-site-theme=y2k] .studio .studio-tabs {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, 1fr);
+  width: min(100%, 37rem);
+}
+html[data-site-theme=y2k] .studio .studio-tabs button { padding: .3rem; margin: 0; }
+html[data-site-theme=y2k] :is(.browse-heading [data-action], .studio-links [data-action], .queue-nav a) {
+  display: inline-flex;
+  gap: .5rem;
+  align-items: center;
+  justify-content: center;
+  padding-inline: .8rem;
+}
+html[data-site-theme=y2k] .browse-bar .catalogue-tabs button { padding: .55rem .72rem; }
+html[data-site-theme=y2k] :is(.browse-count span, .studio-look-status, .studio-frame small, .rep-scope-heading .rep-kicker) {
+  color: #90f2fa;
+  font-family: var(--desk-display);
+}
+html[data-site-theme=y2k] :is(.browse-options, .studio-control, .rep-content .cx-catalogue-search, .studio-look-demo p, .studio-style-option, .studio > p) {
+  font-family: var(--desk-label);
+  letter-spacing: 0;
+}
+html[data-site-theme=y2k] :is(.browse-options label, .rep-content .cx-catalogue-field, .rep-content .cx-catalogue-search select) {
+  border: 1px solid #698fa4;
+  border-radius: 6px;
+  background: #061e32;
+  color: #a8f7ff;
+  box-shadow: var(--desk-tray);
+}
+@media (max-width: 1345px) {
+  html[data-site-theme=y2k] .scope-mast .scope-links a {
+    gap: 3px;
+    padding-inline: .45rem;
+    font-size: .75rem;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1160px) {
+  html[data-site-theme=y2k] .scope-mast .scope-links a { flex-direction: column; gap: 2px; padding-block: .23rem; }
+}
+@media (max-width: 520px) {
+  html[data-site-theme=y2k] .studio .studio-tabs { gap: 2px; }
+  html[data-site-theme=y2k] .studio .studio-tabs button { padding-inline: 0; font-size: clamp(.69rem, 3.1vw, .79rem); }
+  html[data-site-theme=y2k] .browse-bar .catalogue-tabs button { padding-inline: .55rem; font-size: .75rem; }
+}
+
+@media (max-width: 900px) {
+  html[data-site-theme=y2k] .browse-bar .catalogue-tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  html[data-site-theme=y2k] .browse-bar .catalogue-tabs button {
+    white-space: normal;
+    padding-inline: 3px;
+    text-align: center;
+  }
+  html[data-site-theme=y2k] .browse-heading .scope-pick button { min-width: 44px; }
+  html[data-site-theme=y2k] .browse-heading [data-action] { padding-inline: .5rem; font-size: .75rem; }
+}

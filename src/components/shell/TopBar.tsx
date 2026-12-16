@@ -1,3 +1,5 @@
+import { MediaGlyph } from "./MediaGlyph";
+import { useSiteStyle } from "./siteStyleContext";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -22,7 +24,7 @@ import {
 import { useToastStore } from "../../store/useToastStore";
 import { useUIStore } from "../../store/useUIStore";
 import { Sidebar } from "./Sidebar";
-import { ThemeIcon } from "./ThemeIcon";
+import { ThemeIcon, ThemeRouteIcon } from "./ThemeIcon";
 import { Signature } from "./Signature";
 
 const SECTION_BY_PATH: Record<string, string> = {
@@ -47,6 +49,7 @@ function sectionFor(pathname: string): string {
 }
 
 function LibraryMenu() {
+  const y2k = useSiteStyle() === "y2k";
   const ref = useRef<HTMLDialogElement>(null);
   const overlay = useUIStore((s) => !!(s.commandOpen || s.detail || s.sourcesOpen));
   const picker = useProfileStore((s) => s.pickerOpen);
@@ -56,7 +59,7 @@ function LibraryMenu() {
   return (
     <>
       <button type="button" className="scope-icon" aria-label="Open library menu"
-        aria-haspopup="dialog" onClick={() => ref.current?.showModal()}><Menu size={22} /></button>
+        aria-haspopup="dialog" onClick={() => ref.current?.showModal()}>{y2k ? <MediaGlyph name="menu" /> : <Menu size={22} />}</button>
       <dialog ref={ref} aria-label="Library menu" className="scope-drawer"
         onClick={(event) => {
           if (event.target === event.currentTarget ||
@@ -73,6 +76,7 @@ function LibraryMenu() {
 
 export function TopBar({ desktop }: { desktop: boolean }) {
   const { pathname } = useLocation();
+  const y2k = useSiteStyle() === "y2k";
   const native = "__TAURI_INTERNALS__" in window;
   const standalone = native || window.matchMedia("(display-mode: standalone)").matches;
   const [scrolled, setScrolled] = useState(false);
@@ -156,7 +160,10 @@ export function TopBar({ desktop }: { desktop: boolean }) {
         {["/", "/movies", "/series", "/anime", "/new", "/my-list"].map((path) => (
           <NavLink key={path} end to={path} onClick={() => {
             if (pathname === path) document.getElementById("canvas-scroll")?.scrollTo(0, 0);
-          }}>{SECTION_BY_PATH[path]}</NavLink>
+          }}>
+            {y2k && <ThemeRouteIcon path={path} fallback={Menu} size={22} />}
+            {SECTION_BY_PATH[path]}
+          </NavLink>
         ))}
       </nav>}
       <div className="scope-tools">
@@ -166,7 +173,7 @@ export function TopBar({ desktop }: { desktop: boolean }) {
           {desktop && <><span aria-hidden>Search</span><kbd aria-hidden>{navigator.userAgent.includes("Mac") ? "⌘ K" : "Ctrl K"}</kbd></>}
         </button>
         {desktop && <NavLink to="/continue" aria-label="Continue Watching" title="Continue Watching" className="scope-icon">
-          <History size={21} aria-hidden />
+          {y2k ? <MediaGlyph name="history" /> : <History size={21} aria-hidden />}
         </NavLink>}
         <button type="button" className="scope-icon" aria-current={pathname === "/settings" ? "page" : undefined} onClick={() => navigate("/settings")} aria-label="Open settings" title="Settings">
           <ThemeIcon role="settings" size={20} />

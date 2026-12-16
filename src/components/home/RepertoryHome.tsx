@@ -1,4 +1,4 @@
-import { ArrowRight, Bookmark, Film, History, Info, Play, Search, Settings, UserRound } from "lucide-react";
+import { ArrowRight, Bookmark, History, Info, Search, Settings, UserRound } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useProfileStore } from "../../store/useProfileStore";
@@ -7,9 +7,11 @@ import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem } from "../../types/media";
 import { buildWatchPath } from "../shared/catalogueUtils";
 import TmdbImage from "../shared/TmdbImage";
+import { MediaGlyph } from "../shell/MediaGlyph";
 import { Signature } from "../shell/Signature";
 import type { HomeSection, HomeStyleProps } from "./HomeCatalogueTypes";
 import "./repertory-home.css";
+import "./media-desktop.css";
 
 type Variant = "marquee" | "index" | "after-hours" | "orbit" | "y2k";
 const labels: Record<Variant, string> = { marquee: "Marquee", index: "Repertory Index", "after-hours": "After Hours", orbit: "Orbit", y2k: "Y2K Media" };
@@ -136,38 +138,70 @@ function MediaDesktop({ featured }: { featured: MediaItem[] }) {
   const item = items.find((entry) => titleKey(entry) === key) ?? items[0];
   const openDetail = useUIStore((s) => s.openDetail);
   const location = useLocation();
+  const index = items.indexOf(item);
+  const step = (delta: number) => select(titleKey(items[(index + delta + items.length) % items.length]));
   return <section className="rep-media-window" aria-labelledby="rep-media-title">
-    <div className="rep-media-title"><Film aria-hidden="true" size={20} /><h1 id="rep-media-title">Cryonex Media Player</h1><span>Y2K Edition</span></div>
-    <div className="rep-media-body">
-      <div className="rep-media-screen"><FeatureArt item={item} />
-        <div className="rep-media-caption"><p className="rep-kicker">Selected · {metadata(item)}</p><h2>{item.title}</h2></div>
-      </div>
-      <div className="rep-media-playlist"><h2>Featured playlist</h2>
-        <ol>{items.map((entry, idx) => <li key={titleKey(entry)}><button type="button" aria-pressed={entry === item} onClick={() => select(titleKey(entry))}>
-          <span>{position(idx)}</span><strong>{entry.title}</strong>
-        </button></li>)}</ol>
-      </div>
+    <div className="rep-media-title">
+      <MediaGlyph name="home" size={23} />
+      <h1 id="rep-media-title">Cryonex Media Player</h1>
+      <span aria-hidden="true">Y2K</span>
     </div>
-    <div className="rep-media-controls">
-      {item.mediaType === "movie" && <Link className="rep-main-button" to={buildWatchPath(item.mediaType,item.id)} state={{from:location.pathname+location.search}}><Play size={17} /> Play</Link>}
-      <button type="button" className="rep-main-button" onClick={() => openDetail(item)}><Info size={17} /> {item.mediaType === "tv" ? "Episodes and details" : "Details"}</button>
+    <div className="rep-media-body">
+      <div className="rep-media-screen">
+        <FeatureArt item={item} />
+        <div className="rep-media-caption" aria-live="polite" aria-atomic="true">
+          <p className="rep-kicker">{metadata(item)}</p><h2>{item.title}</h2>
+        </div>
+      </div>
+      <div className="rep-media-controls" role="group" aria-label="Featured controls">
+        {items.length > 1 && <button type="button" className="media-step" aria-label="Previous featured title" title="Previous featured title" onClick={() => step(-1)}>
+          <MediaGlyph name="previous" />
+        </button>}
+        {item.mediaType === "movie"
+          ? <Link className="rep-main-button" to={buildWatchPath(item.mediaType,item.id)} state={{from:location.pathname+location.search}}>
+              <MediaGlyph name="play" />Play
+            </Link>
+          : <button type="button" className="rep-main-button" onClick={() => openDetail(item)}>
+              <MediaGlyph name="series" />Episodes
+            </button>}
+        {items.length > 1 && <button type="button" className="media-step" aria-label="Next featured title" title="Next featured title" onClick={() => step(1)}>
+          <MediaGlyph name="next" />
+        </button>}
+        {item.mediaType === "movie" && <button type="button" className="media-details" onClick={() => openDetail(item)}>
+          <MediaGlyph name="details" size={20} />Details
+        </button>}
+      </div>
+      <div className="rep-media-playlist">
+        <h2>Featured playlist<span>{position(index)} / {position(items.length - 1)}</span></h2>
+        <ol>{items.map((entry, idx) => <li key={titleKey(entry)}>
+          <button type="button" aria-pressed={entry === item} onClick={() => select(titleKey(entry))} title={entry.title}>
+            <span>{position(idx)}</span>
+            <FeatureArt item={entry} poster />
+            <strong>{entry.title}</strong>
+            <small>{entry.releaseYear}</small>
+          </button>
+        </li>)}</ol>
+      </div>
     </div>
   </section>;
 }
 
 export function RepertoryHome({ variant, section, onSectionChange, featured, search, children }: HomeStyleProps & { variant: Variant }) {
+  const y2k = variant === "y2k";
   const openProfiles = useProfileStore((s) => s.setPickerOpen);
   return <div className="rep-home" data-rep-variant={variant}>
     <header className="rep-mast">
       <button type="button" aria-label="Cryonex Home" onClick={() => onSectionChange("home")}><Signature /></button>
       <span>{labels[variant]}</span>
-      <div className="rep-tools"><Link to="/continue" aria-label="Continue watching" title="Continue watching"><History size={19} /></Link>
-        <button type="button" onClick={() => openProfiles(true)} aria-label="Switch profile" title="Switch profile"><UserRound size={19} /></button>
-        <Link to="/settings" aria-label="Settings" title="Settings"><Settings size={19} /></Link></div>
+      <div className="rep-tools"><Link to="/continue" aria-label="Continue watching" title="Continue watching">{y2k ? <MediaGlyph name="history" /> : <History size={19} />}</Link>
+        <button type="button" onClick={() => openProfiles(true)} aria-label="Switch profile" title="Switch profile">{y2k ? <MediaGlyph name="profile" /> : <UserRound size={19} />}</button>
+        <Link to="/settings" aria-label="Settings" title="Settings">{y2k ? <MediaGlyph name="settings" /> : <Settings size={19} />}</Link></div>
     </header>
     <nav className="rep-nav" aria-label={labels[variant] + " navigation"}>
       {destinations.map(([id, label]) => <button type="button" aria-pressed={section === id} key={id} onClick={() => onSectionChange(id)}>
-        {id === "search" && <Search size={16} />}{id === "list" && <Bookmark size={16} />}{label}
+        {y2k ? <MediaGlyph name={id} size={29} /> : <>
+          {id === "search" && <Search size={16} />}{id === "list" && <Bookmark size={16} />}
+        </>}{label}
       </button>)}
     </nav>
     <div className="rep-content">

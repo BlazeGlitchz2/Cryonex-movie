@@ -1,3 +1,5 @@
+import { MediaGlyph } from "./MediaGlyph";
+import { useSiteStyle } from "./siteStyleContext";
 import { Bookmark, ChevronRight, Clock, Film, Flame, History, Home, Menu, Monitor, PanelsTopLeft, Settings2, X } from "lucide-react";
 import { ThemeRouteIcon } from "./ThemeIcon";
 import { useEffect, useRef, useState } from "react";
@@ -21,6 +23,7 @@ const more = [
 ];
 
 export function BottomNav() {
+  const y2k = useSiteStyle() === "y2k";
   const location = useLocation();
   const overlay = useUIStore((s) => !!(s.commandOpen || s.detail || s.sourcesOpen));
   const picker = useProfileStore((s) => s.pickerOpen || s.manageOpen);
@@ -46,7 +49,7 @@ export function BottomNav() {
         <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-library"
           aria-current={inMore ? "location" : undefined}
           onClick={() => { sheet.current?.showModal(); setOpen(true); }}>
-          <Menu size={21} aria-hidden /><span>Browse</span>
+          {y2k ? <MediaGlyph name="menu" size={21} /> : <Menu size={21} aria-hidden />}<span>Browse</span>
         </button>
       </nav>
       <dialog ref={sheet} id="mobile-library" className="library-sheet" aria-label="Browse and library"
