@@ -1,5 +1,5 @@
 import { ArrowRight, Bookmark, Clapperboard, Film, History, House, Search, Settings, Sparkles, Tv } from "lucide-react";
-import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { tmdbImageUrl } from "../../services/tmdb";
 import { useAppStore } from "../../store/useAppStore";
@@ -58,6 +58,8 @@ export function CrossbarHome({ section, onSectionChange, featured, children, sea
   const categoryButtons = useRef<Array<HTMLButtonElement | null>>([]);
   const panel = useRef<HTMLElement>(null);
   const nav = useRef<HTMLElement>(null);
+  const navMarker = useRef<HTMLSpanElement>(null);
+  const still = useAppStore((state) => state.cinema.still);
   const panelId = useId();
   const openDetail = useUIStore((state) => state.openDetail);
   const history = useAppStore((state) => state.continueWatching);
@@ -65,6 +67,18 @@ export function CrossbarHome({ section, onSectionChange, featured, children, sea
   const results = section === "home" ? featured : entries;
   const preview = results.find((item) => `${section}:${titleKey(item)}` === highlight) ?? results[0];
   const location = CATEGORIES[active]?.label ?? "Home";
+
+  useEffect(() => {
+    const marker = navMarker.current;
+    const bar = nav.current;
+    if (!marker || !bar || typeof IntersectionObserver === "undefined") return;
+    const main = document.getElementById("canvas-scroll");
+    const observer = new IntersectionObserver(([entry]) => {
+      bar.toggleAttribute("data-stuck", !entry.isIntersecting && entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0));
+    }, { root: main });
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, []);
 
   function focusCategory(index: number) {
     const element = categoryButtons.current[index];
@@ -91,7 +105,7 @@ export function CrossbarHome({ section, onSectionChange, featured, children, sea
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = CATEGORIES.length - 1;
     else if (event.key === "ArrowDown") {
-      panel.current?.querySelector<HTMLElement>("input, [data-bar-row], button:not([disabled])")?.focus();
+      panel.current?.querySelector<HTMLElement>("input, select, [data-bar-row], button:not([disabled])")?.focus();
       event.preventDefault();
       return;
     } else return;
@@ -126,7 +140,7 @@ export function CrossbarHome({ section, onSectionChange, featured, children, sea
   }
 
   return (
-    <div className="bar-home" style={{ "--bar-index": active } as CSSProperties}>
+    <div className="bar-home" data-still={still ? "true" : undefined} style={{ "--bar-index": active } as CSSProperties}>
       <div className="bar-scene" aria-hidden="true"><WaveBackdrop /></div>
       <header className="bar-header">
         <button type="button" className="bar-brand" aria-label="Cryonex Home" onClick={() => changeCategory(0)}>
@@ -137,6 +151,7 @@ export function CrossbarHome({ section, onSectionChange, featured, children, sea
           <Link to="/settings"><Settings size={19} aria-hidden="true" /><span>Settings</span></Link>
         </div>
       </header>
+      <span className="bar-nav-marker" ref={navMarker} aria-hidden="true" />
       <nav className="bar-nav" ref={nav} aria-label="Cryonex crossbar">
         <div className="bar-categories" role="tablist" aria-label="Catalogue">
           {CATEGORIES.map(({ id, icon: Icon, label }, index) => (
@@ -180,9 +195,10 @@ export function CrossbarHome({ section, onSectionChange, featured, children, sea
                     }}
                     onClick={() => openDetail(item)}>
                     <span className="bar-row-art">
-                      {item.backdropPath || item.posterPath
-                        ? <img src={tmdbThumb(item.backdropPath || item.posterPath)} loading="lazy" decoding="async" alt="" width={92} height={56} />
-                        : <Film size={21} aria-hidden="true" />}
+                      <Film size={21} aria-hidden="true" />
+                      {(item.backdropPath || item.posterPath) && <img src={tmdbThumb(item.backdropPath || item.posterPath)}
+                        loading="lazy" decoding="async" alt="" width={92} height={56}
+                        onError={(event) => { event.currentTarget.hidden = true; }} />}
                     </span>
                     <span className="bar-row-copy"><strong>{item.title}</strong><small>{item.mediaType === "movie" ? "Movie" : "Series"}{item.releaseYear ? ` · ${item.releaseYear}` : ""}</small></span>
                     <ArrowRight size={17} className="bar-row-arrow" aria-hidden="true" />
