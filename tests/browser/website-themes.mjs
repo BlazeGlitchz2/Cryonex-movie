@@ -29,7 +29,7 @@ try {
   const section=bar.getByRole("combobox",{name:"Page to preview"});
   await section.selectOption("/movies");
   await page.getByRole("heading",{name:"Movies",exact:true}).waitFor();
-  const brands=new Set(), surfaces=new Set(), chrome=new Set();
+  const brandPaths=new Set(), brands=new Set(), surfaces=new Set(), chrome=new Set(), fonts=new Set(), glyphs=new Set();
   for(const style of registered){
     await look.selectOption(style);
     await page.locator("html[data-site-theme="+style+"]").waitFor();
@@ -37,12 +37,34 @@ try {
     await mark.waitFor({state:"attached"});
     const href=await page.locator('link[rel=icon]').getAttribute("href");
     assert.ok(href?.startsWith("data:image/svg+xml,"));
-    brands.add(await mark.getAttribute("d"));
+    brandPaths.add(await mark.getAttribute("d"));
+    brands.add(href);
+    const word=page.locator(".scope-mast .cx-brand-word").first();
+    const face=await word.evaluate(async el=>{
+      const css=getComputedStyle(el);
+      const family=css.fontFamily.split(",")[0].trim();
+      const matching=await document.fonts.load(`400 16px ${family}`, "Cryonex");
+      return [family, matching.length];
+    });
+    assert.ok(face[1],`${style} font must load locally`);
+    fonts.add(face[0]);
+    const controls=await page.locator(".scope-mast svg.cx-nav-glyph, .scope-mobile svg.cx-nav-glyph").evaluateAll(els=>els.map(el=>({
+      art:el.innerHTML,width:getComputedStyle(el).strokeWidth,
+    })));
+    assert.ok(controls.length>0);
+    if (width<600) {
+      assert.equal(await page.locator(".scope-mobile svg.cx-nav-glyph").count(),5);
+      assert.ok(await page.locator(".scope-mobile").evaluate(e=>e.scrollWidth-e.clientWidth)<=1);
+    }
+    glyphs.add(JSON.stringify(controls));
     chrome.add(await page.locator(".scope-shell").evaluate(el=>getComputedStyle(el).backgroundImage));
     surfaces.add(await html.evaluate(el=>getComputedStyle(el).getPropertyValue("--scope-night").trim()));
     assert.ok(await page.locator("#canvas-scroll").evaluate(el=>el.scrollWidth-el.clientWidth)<=1);
   }
+  assert.equal(brandPaths.size,1,"all themes preserve the original arc");
   assert.equal(brands.size,14);
+  assert.equal(fonts.size,14);
+  assert.equal(glyphs.size,14);
   assert.ok(surfaces.size>=13,"site themes need distinct canvas surfaces");
   assert.equal(chrome.size,14,"each theme paints the catalogue shell");
   await look.selectOption("y2k");
@@ -76,7 +98,7 @@ try {
     return css.backgroundColor==="rgb(0, 0, 0)" && css.backgroundImage==="none";
   });
   await cx.close();
-  console.log(width+": 14 distinct marks and themed surfaces; preview routes, cancel/apply, details, theater");
+  console.log(width+": 14 typefaces and icon treatments on the same mark; themed surfaces; preview routes, cancel/apply, details, theater");
  }
  assert.deepEqual(errors,[]);
 } finally {await browser.close();}

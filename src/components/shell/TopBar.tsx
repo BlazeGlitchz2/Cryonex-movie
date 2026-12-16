@@ -6,8 +6,6 @@ import {
   History,
   X,
   Pencil,
-  Search,
-  Settings2,
   UserRound,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +22,7 @@ import {
 import { useToastStore } from "../../store/useToastStore";
 import { useUIStore } from "../../store/useUIStore";
 import { Sidebar } from "./Sidebar";
+import { ThemeIcon } from "./ThemeIcon";
 import { Signature } from "./Signature";
 
 const SECTION_BY_PATH: Record<string, string> = {
@@ -163,14 +162,14 @@ export function TopBar({ desktop }: { desktop: boolean }) {
       <div className="scope-tools">
         <button type="button" className="scope-icon scope-find" title="Search (⌘K / Ctrl+K)"
           onClick={() => setCommandOpen(true)} aria-label={desktop ? "Open search" : "Search"}>
-          <Search size={21} aria-hidden />
+          <ThemeIcon role="search" size={21} />
           {desktop && <><span aria-hidden>Search</span><kbd aria-hidden>{navigator.userAgent.includes("Mac") ? "⌘ K" : "Ctrl K"}</kbd></>}
         </button>
         {desktop && <NavLink to="/continue" aria-label="Continue Watching" title="Continue Watching" className="scope-icon">
           <History size={21} aria-hidden />
         </NavLink>}
         <button type="button" className="scope-icon" aria-current={pathname === "/settings" ? "page" : undefined} onClick={() => navigate("/settings")} aria-label="Open settings" title="Settings">
-          <Settings2 size={20} aria-hidden />
+          <ThemeIcon role="settings" size={20} />
         </button>
 
         {activeProfile && (

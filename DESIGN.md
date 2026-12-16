@@ -376,8 +376,9 @@ control for existing profiles that chose another source.
 ### One look across the site
 
 A selected interface look sets the document's chrome and brand identity
-rather than a Home-only wrapper. Each of the 14 options gets original logo
-art and a matching browser tab icon. The same identity follows the viewer
+rather than a Home-only wrapper. All 14 options preserve the original cut-open Cryonex arc and play mark,
+restyling its colour, frame, wordmark and browser tab icon. Each look uses a
+locally hosted typeface and its own navigation symbols and stroke treatment. The same identity follows the viewer
 into the catalogue, library, settings, Anime, search and detail overlays,
 and the theater. Video and movie artwork keep their own colours. The Anime
 catalogue preserves its distinct structure and filters while adopting the

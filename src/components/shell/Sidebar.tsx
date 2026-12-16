@@ -12,12 +12,12 @@ import {
   Monitor,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
   Server,
   Settings2,
   Users,
 } from "lucide-react";
-import type { ComponentType } from "react";
+import type { LucideIcon } from "lucide-react";
+import { ThemeIcon, ThemeRouteIcon } from "./ThemeIcon";
 import { NavLink, useLocation } from "react-router-dom";
 import { EXPO_OUT, SPRING_SNAPPY, SPRING_STAGE } from "../../services/motion";
 import { useAppearanceStore } from "../../store/useAppearanceStore";
@@ -36,11 +36,7 @@ const IS_TAURI = "__TAURI_INTERNALS__" in window;
 interface NavItem {
   to: string;
   label: string;
-  icon: ComponentType<{
-    size?: number | string;
-    strokeWidth?: number;
-    className?: string;
-  }>;
+  icon: LucideIcon;
   count?: number;
 }
 
@@ -101,10 +97,11 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
                 aria-hidden="true"
               />
             )}
-            <item.icon
+            <ThemeRouteIcon
+              path={item.to}
+              fallback={item.icon}
               size={18}
               strokeWidth={active ? 2.2 : 1.75}
-              aria-hidden="true"
               className={`relative shrink-0 transition-transform duration-200 ease-smooth group-hover:scale-105 ${
                 active ? "text-white" : "text-ink-dim group-hover:text-ink"
               }`}
@@ -237,7 +234,7 @@ export function Sidebar() {
             collapsed ? "justify-center px-0" : "gap-2.5 px-3"
           }`}
         >
-          <Search size={15} aria-hidden="true" className="shrink-0" />
+          <ThemeIcon role="search" size={15} className="shrink-0" />
           {!collapsed && (
             <>
               <span className="flex-1 text-left text-[13px]">Search titles...</span>

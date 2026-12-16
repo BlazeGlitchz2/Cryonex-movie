@@ -1,0 +1,45 @@
+/* Local Latin fonts only; each browser downloads the faces it uses. */
+@font-face { font-family: "Manrope"; src: url("./fonts/manrope-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Lora"; src: url("./fonts/lora-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("./fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("./fonts/ibm-plex-mono-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url("./fonts/dm-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Outfit"; src: url("./fonts/outfit-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Cinzel"; src: url("./fonts/cinzel-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Libre Baskerville"; src: url("./fonts/libre-baskerville-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Space Mono"; src: url("./fonts/space-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Space Mono"; src: url("./fonts/space-mono-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url("./fonts/space-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Oxanium"; src: url("./fonts/oxanium-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Plus Jakarta Sans"; src: url("./fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Rajdhani"; src: url("./fonts/rajdhani-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Rajdhani"; src: url("./fonts/rajdhani-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+
+html[data-site-theme="screening"] { --cx-theme-type: "Sora", system-ui; --cx-glyph-width: 1.82; --cx-glyph-cap: round; --cx-glyph-join: round; --cx-glyph-shadow: 0 0 0 transparent; }
+html[data-site-theme="horizon"] { --cx-theme-type: "Manrope", sans-serif; --cx-glyph-width: 1.5; --cx-glyph-cap: round; --cx-glyph-join: round; --cx-glyph-shadow: 0 0 0 transparent; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="journal"] { --cx-theme-type: "Lora", serif; --cx-glyph-width: 1.5; --cx-glyph-cap: square; --cx-glyph-join: miter; --cx-glyph-shadow: 0 0 0 transparent; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="guide"] { --cx-theme-type: "IBM Plex Mono", monospace; --cx-glyph-width: 1.68; --cx-glyph-cap: square; --cx-glyph-join: bevel; --cx-glyph-shadow: 0 0 0 transparent; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="cinema-lounge"] { --cx-theme-type: "DM Sans", sans-serif; --cx-glyph-width: 2.35; --cx-glyph-cap: round; --cx-glyph-join: round; --cx-glyph-shadow: 0 0 0 transparent; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="crossbar"] { --cx-theme-type: "Outfit", sans-serif; --cx-glyph-width: 1.57; --cx-glyph-cap: round; --cx-glyph-join: round; --cx-glyph-shadow: 0 0 4px currentColor; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="marquee"] { --cx-theme-type: "Cinzel", serif; --cx-glyph-width: 1.62; --cx-glyph-cap: square; --cx-glyph-join: miter; --cx-glyph-shadow: 1px 1px 0 #24120d; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: "DM Sans", system-ui, sans-serif; }
+html[data-site-theme="index"] { --cx-theme-type: "Libre Baskerville", serif; --cx-glyph-width: 1.75; --cx-glyph-cap: butt; --cx-glyph-join: miter; --cx-glyph-shadow: 0 0 0 transparent; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="after-hours"] { --cx-theme-type: "Space Mono", monospace; --cx-glyph-width: 1.9; --cx-glyph-cap: butt; --cx-glyph-join: bevel; --cx-glyph-shadow: 0 0 3px #85caff66; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="orbit"] { --cx-theme-type: "Space Grotesk", sans-serif; --cx-glyph-width: 1.45; --cx-glyph-cap: round; --cx-glyph-join: round; --cx-glyph-shadow: 0 0 5px #6bc9ff66; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="y2k"] { --cx-theme-type: "Oxanium", sans-serif; --cx-glyph-width: 1.87; --cx-glyph-cap: square; --cx-glyph-join: bevel; --cx-glyph-shadow: 0 1px 0 #092336; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="mosaic"] { --cx-theme-type: "Plus Jakarta Sans", sans-serif; --cx-glyph-width: 2.2; --cx-glyph-cap: round; --cx-glyph-join: round; --cx-glyph-shadow: 0 0 0 transparent; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="video-store"] { --cx-theme-type: "Rajdhani", sans-serif; --cx-glyph-width: 2.45; --cx-glyph-cap: square; --cx-glyph-join: round; --cx-glyph-shadow: 1px 1px 0 #451e11; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+html[data-site-theme="quick"] { --cx-theme-type: "Inter", sans-serif; --cx-glyph-width: 2.05; --cx-glyph-cap: butt; --cx-glyph-join: round; --cx-glyph-shadow: 0 0 0 transparent; --font-display: var(--cx-theme-type); --site-title: var(--cx-theme-type); --font-body: var(--cx-theme-type); }
+
+html[data-site-theme] :is(.scope-mast, .scope-mobile, .scope-drawer, .library-sheet, .studio, .booth, .browse-bar, .anime-page, .rep-home, .crossbar-home, .cl-main, .cut-room, .find-room) svg.lucide:not(.animate-spin) {
+  stroke-linecap: var(--cx-glyph-cap);
+  stroke-linejoin: var(--cx-glyph-join);
+}
+html[data-site-theme] svg.cx-nav-glyph {
+  stroke-width: var(--cx-glyph-width);
+  filter: drop-shadow(var(--cx-glyph-shadow, 0 0 0 transparent));
+}
+html[data-site-theme] :is(.rep-palace-heading, .rep-home, .film-catalogue, .anime-page) h1 { font-family: var(--font-display); }
+html[data-site-theme="index"] { --site-serif: "Libre Baskerville", Georgia, serif; }
+html[data-site-theme="journal"] { --site-serif: Lora, Georgia, serif; }
+html[data-site-theme="marquee"] { --site-serif: Cinzel, Georgia, serif; }

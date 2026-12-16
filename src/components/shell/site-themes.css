@@ -368,10 +368,6 @@ html[data-site-theme=index] :is(.scope-mast .scope-links a, .scope-mast .scope-i
 html[data-site-theme=index] :is(.scope-mast, .studio-heading, .browse-heading, .queue-nav, .find-field) :focus-visible {
   outline-color: #884133;
 }
-html[data-site-theme=index] .scope-signature[data-brand=index]:not(.scope-mast *, .rep-edition *, .rep-mast *) {
-  --cx-brand-icon: #eae5d5;
-  --cx-brand-inlay: #eae5d5;
-}
 html[data-site-theme=index] .scope-mast :is(.scope-drawer, [role=menu]) :focus-visible { outline-color: #fff; }
 html[data-site-theme=index] .scope-mast .scope-drawer .scope-icon { color: #fff; background: var(--cx-tool); }
 

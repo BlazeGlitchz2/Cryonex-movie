@@ -1,29 +1,25 @@
 .scope-signature[data-brand] {
-  --cx-brand-text: inherit;
-  --cx-brand-icon: var(--scope-ice, #a3eafa);
-  --cx-brand-inlay: #fff;
-  color: var(--cx-brand-text);
+  color: inherit;
+  font-family: var(--cx-theme-type, var(--font-display));
   min-width: 0;
   white-space: nowrap;
 }
 .scope-signature[data-brand] svg { flex: none; height: auto; }
-.scope-signature[data-brand] .cx-brand-field { fill: transparent; }
-.scope-signature[data-brand] .cx-brand-mark { fill: var(--cx-brand-icon); }
-.scope-signature[data-brand] .cx-brand-detail { fill: var(--cx-brand-inlay); }
-.scope-signature[data-brand="horizon"] { --cx-brand-inlay: #c1e8ff; font-weight:700; letter-spacing:-.055em; }
-.scope-signature[data-brand="journal"] { font-family: Georgia,serif; font-weight:600; --cx-brand-icon:#ead6ae; --cx-brand-inlay:#ead6ae; }
-.scope-signature[data-brand="guide"] { --cx-brand-inlay:#0d172b; --cx-brand-icon:#afcdff; }
-.scope-signature[data-brand="cinema-lounge"] { text-transform:uppercase; --cx-brand-icon:#e5d8b7; --cx-brand-inlay:#fcf3db; }
-.scope-signature[data-brand="crossbar"] { font-weight:550; letter-spacing:.025em; --cx-brand-icon:#dce9b5; --cx-brand-inlay:#f8ffeb; }
-.scope-signature[data-brand="marquee"] { font-family:Georgia,serif; text-transform:uppercase; letter-spacing:.08em; font-weight:600; --cx-brand-icon:#e9bf82; --cx-brand-inlay:#f4d8ad; font-size:clamp(1.1rem, 1.9vw, 1.7rem); }
-.scope-signature[data-brand="index"] { font-family:Georgia,serif; font-weight:700; --cx-brand-icon:#466044; --cx-brand-inlay:#466044; }
-.scope-signature[data-brand="after-hours"] { font-family:ui-monospace,monospace; letter-spacing:-.045em; --cx-brand-icon:#a9e0ff; --cx-brand-inlay:#fff; }
-.scope-signature[data-brand="orbit"] { font-weight:570; letter-spacing:.017em; --cx-brand-icon:#b7e3ff; --cx-brand-inlay:#fff; }
-.scope-signature[data-brand="y2k"] { font-family:system-ui,sans-serif; font-style:italic; font-weight:850; letter-spacing:-.065em; --cx-brand-icon:#d2f1ff; --cx-brand-inlay:#fff; }
-.scope-signature[data-brand="y2k"] .cx-brand-field { fill:#367c9e; stroke:#c3e8f7; stroke-width:1; }
-.scope-signature[data-brand="mosaic"] { --cx-brand-icon:#ffbbab; --cx-brand-inlay:#25222f; font-weight:800; }
-.scope-signature[data-brand="video-store"] { font-family:ui-monospace,monospace; --cx-brand-icon:#f3b66a; --cx-brand-inlay:#ffe5bc; }
-.scope-signature[data-brand="quick"] { --cx-brand-inlay:#151d26; --cx-brand-icon:#edf4f8; font-family:system-ui,sans-serif; font-weight:760; }
+.scope-signature[data-brand="screening"] { color: #fff; }
+.scope-signature[data-brand="horizon"] { font-weight: 680; letter-spacing: -.065em; }
+.scope-signature[data-brand="journal"] { font-weight: 640; letter-spacing: -.045em; }
+.scope-signature[data-brand="guide"] { font-weight: 700; letter-spacing: -.07em; }
+.scope-signature[data-brand="cinema-lounge"] { text-transform: uppercase; font-weight: 750; letter-spacing: -.05em; }
+.scope-signature[data-brand="crossbar"] { font-weight: 525; letter-spacing: .025em; }
+.scope-signature[data-brand="marquee"] { text-transform: uppercase; letter-spacing: .06em; font-weight: 650; font-size: clamp(1.05rem, 1.9vw, 1.56rem); }
+.scope-signature[data-brand="index"] { font-weight: 700; font-size: 1.25rem; letter-spacing: -.06em; }
+.scope-signature[data-brand="after-hours"] { font-weight: 700; letter-spacing: -.085em; }
+.scope-signature[data-brand="orbit"] { font-weight: 570; letter-spacing: .017em; }
+.scope-signature[data-brand="y2k"] { font-style: italic; font-weight: 790; letter-spacing: -.065em; }
+.scope-signature[data-brand="y2k"] .cx-brand-field { stroke: #b5e9fb; stroke-width: 1; }
+.scope-signature[data-brand="mosaic"] { font-weight: 800; letter-spacing: -.08em; }
+.scope-signature[data-brand="video-store"] { text-transform: uppercase; letter-spacing: .045em; font-weight: 700; }
+.scope-signature[data-brand="quick"] { font-weight: 760; letter-spacing: -.065em; }
 @media (max-width: 450px) {
   .scope-signature[data-brand] { gap:.3rem; }
   .scope-signature[data-brand] svg { width:28px; }

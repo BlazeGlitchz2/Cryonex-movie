@@ -1,4 +1,5 @@
 import { Bookmark, ChevronRight, Clock, Film, Flame, History, Home, Menu, Monitor, PanelsTopLeft, Settings2, X } from "lucide-react";
+import { ThemeRouteIcon } from "./ThemeIcon";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAppStore } from "../../store/useAppStore";
@@ -39,7 +40,7 @@ export function BottomNav() {
               document.getElementById("canvas-scroll")?.scrollTo(0, 0);
             }
           }}>
-            <Icon size={21} aria-hidden /><span>{to === "/series" ? <>TV<span className="max-[390px]:sr-only"> Shows</span></> : label}</span>
+            <ThemeRouteIcon path={to} size={21} fallback={Icon} /><span>{to === "/series" ? <>TV<span className="max-[390px]:sr-only"> Shows</span></> : label}</span>
           </NavLink>
         ))}
         <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-library"
@@ -62,7 +63,7 @@ export function BottomNav() {
           {more.map(({ to, label, Icon }) => (
             <Link key={to} to={to} onClick={() => sheet.current?.close()}
               aria-current={location.pathname + location.search === to ? "page" : undefined}>
-              <Icon size={21} aria-hidden /><span>{label}</span>
+              <ThemeRouteIcon path={to} size={21} fallback={Icon} /><span>{label}</span>
               {to === "/continue" && count > 0 && <small>{count}</small>}
               <ChevronRight size={18} aria-hidden />
             </Link>
