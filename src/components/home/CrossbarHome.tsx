@@ -1,4 +1,4 @@
-import { ArrowRight, Bookmark, Clapperboard, Film, History, House, Search, Settings, Sparkles, Tv } from "lucide-react";
+import { ArrowRight, Bookmark, Clapperboard, Film, History, House, Search, Settings, Layers, Tv } from "lucide-react";
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { tmdbImageUrl } from "../../services/tmdb";
@@ -16,7 +16,7 @@ const CATEGORIES = [
   { id: "search", label: "Search", icon: Search },
   { id: "movies", label: "Movies", icon: Clapperboard },
   { id: "series", label: "Series", icon: Tv },
-  { id: "anime", label: "Anime", icon: Sparkles },
+  { id: "anime", label: "Anime", icon: Layers },
   { id: "list", label: "My List", icon: Bookmark },
 ] satisfies { id: HomeSection; label: string; icon: typeof Film }[];
 

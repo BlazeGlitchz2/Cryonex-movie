@@ -144,7 +144,7 @@ function HomeExperience() {
   const grid = (
     <>
       {entries.length > 0 && <div className="cx-catalogue-grid">
-        {entries.map((entry) => <MediaCard key={`${entry.mediaType}:${entry.id}`} item={entry} />)}
+        {entries.map((entry) => <MediaCard key={`${entry.mediaType}:${entry.id}`} item={entry} caption />)}
       </div>}
       {pagination}
     </>
@@ -155,6 +155,8 @@ function HomeExperience() {
       section, onSectionChange, featured: featuredTitles, entries, search, pagination,
       children: section === "home" ? <>
         {useLounge && <LoungeShelves />}
+        {featured.isPending && <p role="status" className="cx-catalogue-status">Loading featured titles…</p>}
+        {featured.isSuccess && featuredTitles.length === 0 && <p className="cx-catalogue-status">No featured titles right now. Choose Movies, Series or Anime to browse.</p>}
         {featured.isError && <div className="cx-catalogue-end" role="alert">
           <p>{queryErrorMessage(featured.error) ?? "Could not load featured titles."}</p>
           <button type="button" onClick={() => void featured.refetch()}>Retry featured titles</button>
