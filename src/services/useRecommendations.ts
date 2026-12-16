@@ -1,9 +1,9 @@
 import { useQueries } from "@tanstack/react-query";
 import { useAppStore } from "../store/useAppStore";
 import { standardQueryOptions } from "../components/shared/catalogueUtils";
-import { rankRecommendations, tasteProfile, type RecommendationOptions } from "./recommendations";
+import { homePicks, rankRecommendations, tasteProfile, type RecommendationOptions } from "./recommendations";
 import {
-  fetchMediaDetails, fetchPopularMovies, fetchPopularTv,
+  fetchDirectedMovies, fetchMediaDetails, fetchPopularMovies, fetchPopularTv,
   fetchTopRatedMovies, fetchTopRatedTv, fetchTrendingAll,
 } from "./tmdb";
 
@@ -35,17 +35,31 @@ export function useRecommendations(options: RecommendationOptions = {}) {
       ...standardQueryOptions,
     })),
   });
-  const picks = rankRecommendations(
+  const evidence = details.flatMap((query) => query.data ? [query.data] : []);
+  // Wait for the anchor order to settle so slower details cannot trigger extra lookups.
+  const directors = details.some((query) => query.isLoading) ? [] :
+    [...new Set(evidence.flatMap((item) => item.director ? [item.director.id] : []))].slice(0, 2);
+  const credits = useQueries({
+    queries: directors.map((id) => ({
+      queryKey: ["directed-movies", id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchDirectedMovies(id, signal),
+      ...standardQueryOptions, retry: false,
+    })),
+  });
+  const ranked = rankRecommendations(
     profile,
-    details.flatMap((query) => query.data ? [query.data] : []),
+    evidence,
     feeds.map((query, i) => ({ label: sources[i].label, items: query.data ?? [] })),
-    options,
+    { ...options, limit: 40 },
+    new Map(directors.map((id, i) => [id, credits[i].data ?? []])),
   );
-  const queries = [...details, ...feeds];
+  const picks = homePicks(ranked, options.limit);
+  const queries = [...details, ...feeds, ...credits];
   const failed = queries.filter((query) => query.isError);
-  const isLoading = !picks.length && queries.some((query) => query.isLoading);
+  const isLoading = (!picks.length && queries.some((query) => query.isLoading)) ||
+    (!picks[0]?.personalized && details.some((query) => query.isLoading));
   return {
-    picks, isLoading,
+    picks, isLoading, hasSignals: profile.seeds.length > 0,
     error: !picks.length && !isLoading ? failed[0]?.error?.message ?? null : null,
     retry: () => { for (const query of failed) void query.refetch(); },
   };

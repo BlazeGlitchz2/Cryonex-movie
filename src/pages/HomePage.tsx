@@ -48,6 +48,8 @@ export function HomePage() {
   const popular = category === "movie" ? movies : series;
   const saved = useAppStore((s) => s.watchlist);
   const libraryFirst = useAppStore((s) => s.cinema.home === "library");
+  const hidden = useAppStore((s) => s.taste.hidden);
+  const popularTitles = popular.data?.filter((item) => !hidden.some((v) => v.id === item.id && v.mediaType === item.mediaType)) ?? [];
   const profile = useProfileStore((s) => s.activeProfileId);
 
   return (
@@ -68,7 +70,8 @@ export function HomePage() {
         {!libraryFirst && <ContinueWatchingRow />}
         <ForYou key={profile} />
         <Shelf>
-          <SceneRail title="Popular now" items={popular.data ?? []} loading={popular.isLoading}
+          <SceneRail title="Popular now" items={popularTitles} loading={popular.isLoading}
+            intro={<p className="mb-4 text-sm text-ink-dim">TMDB daily / weekly trends · 6.5+ from 50+ votes · Streaming availability varies</p>}
             error={queryErrorMessage(popular.error)} onRetry={() => void popular.refetch()}
             actionTo={category === "movie" ? "/movies" : "/series"} ranked>
             <div role="group" aria-label="Popular now" className="film-feeds">
@@ -81,10 +84,6 @@ export function HomePage() {
           <Top10Row title="Top-rated movies" items={films.data ?? []} loading={films.isLoading}
             error={queryErrorMessage(films.error)} onRetry={() => void films.refetch()}
             actionTo="/movies?collection=top" />
-        </Shelf>
-        <Shelf>
-          <SceneRail title="Trending this week" items={weekly.data ?? []} loading={weekly.isLoading}
-            error={queryErrorMessage(weekly.error)} onRetry={() => void weekly.refetch()} actionTo="/new" />
         </Shelf>
         <Shelf><RatedSeries /></Shelf>
         <nav aria-label="More to explore" className="film-more">

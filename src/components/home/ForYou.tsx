@@ -23,7 +23,7 @@ export function ForYou() {
   const toast = useToastStore((s) => s.pushToast);
   const tune = useRef<HTMLButtonElement>(null);
   const undo = useRef<HTMLButtonElement>(null);
-  const { picks, isLoading, error, retry } = useRecommendations({
+  const { picks, isLoading, hasSignals, error, retry } = useRecommendations({
     ...taste, limit: 12, mediaType: format === "all" ? undefined : format,
   });
   const canUndo = recent && taste[recent.vote].some((item) => sameTitle(item, recent.item));
@@ -44,7 +44,7 @@ export function ForYou() {
 
   const intro = <>
     {tuning && <div className="pick-tuning" id="pick-settings">
-      <p>Likes steer your picks. Hidden titles stay out of suggestions, not search or your library.
+      <p>We use TMDB recommendations, directors and shared genres from titles you like, watch or save. Hidden titles stay out of suggestions, not search or your library.
         These choices stay on this device for this profile.</p>
       {(["liked", "hidden"] as const).map((vote) => {
         const Icon = vote === "liked" ? ThumbsUp : ThumbsDown;
@@ -69,7 +69,8 @@ export function ForYou() {
       </> : !tuning && !isLoading && picks.length > 0 &&
         <span>{picks.some((p) => p.personalized)
           ? "Like or hide a title to fine-tune your picks."
-          : "Popular picks to start. Like a title to see more like it."}</span>}
+          : hasSignals ? "No close matches yet. Showing TMDB picks instead."
+          : "Popular picks to start. Like a title to personalize this row."}</span>}
     </div>
   </>;
   return (

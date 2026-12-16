@@ -27,7 +27,7 @@ export interface Recommendation {
   item: CatalogueItem;
   personalized: boolean;
   reason: string;
-  source: "catalogue" | "similar" | "recommendations";
+  source: "catalogue" | "similar" | "recommendations" | "director";
 }
 
 interface TasteProfile {
@@ -135,6 +135,7 @@ export function rankRecommendations(
   details: RecommendationDetails[],
   feeds: RecommendationFeed[],
   { mediaType, limit = 12 }: Pick<RecommendationOptions, "mediaType" | "limit"> = {},
+  filmographies?: ReadonlyMap<number, CatalogueItem[]>,
 ): Recommendation[] {
   const today = new Date().toISOString().slice(0, 10);
   const candidates = new Map<string, Candidate>();
@@ -161,33 +162,55 @@ export function rankRecommendations(
         links.set(key(item), { source, affinity });
       });
     }
+    const director = seed.mediaType === "movie" ? detail?.director : undefined;
+    const directed = new Set<string>();
+    if (director) {
+      for (const film of filmographies?.get(director.id) ?? []) {
+        if (film.mediaType !== "movie" || !overlap(detail?.genreIds ?? [], film.genreIds)) continue;
+        // Credits have no chart rank. Never turn API array order into a ranking signal.
+        add(film, "", 0);
+        directed.add(key(film));
+      }
+    }
     const metadata = detail ?? candidates.get(key(seed))?.item;
-    return { seed, detail, links, genres: metadata?.genreIds ?? seed.genreIds, language: metadata?.originalLanguage };
+    return { seed, detail, links, director, directed, genres: metadata?.genreIds ?? seed.genreIds, language: metadata?.originalLanguage };
   });
+  const sharedGenres = new Set<number>();
+  for (const { genres } of evidence) {
+    for (const genre of genres) {
+      if (evidence.filter((e) => e.genres.includes(genre)).length >= 2) sharedGenres.add(genre);
+    }
+  }
   const scored: Scored[] = [];
   for (const [id, { item, label, priority }] of candidates) {
     if (profile.excluded.has(id)) continue;
-    const matches = evidence.flatMap(({ seed, detail, links, genres, language }) => {
+    const matches = evidence.flatMap(({ seed, detail, links, director, directed, genres, language }) => {
       if (seed.mediaType !== item.mediaType) return [];
       const edge = links.get(id);
       const genre = overlap(genres, item.genreIds);
       const shared = detail?.genres?.find((g) => item.genreIds.includes(g.id));
       // Never describe a title as a match on language alone, nor on one
       // incidental genre in a broad list.
-      if (!edge && genre < 0.5) return [];
-      const affinity = (edge?.affinity ?? 0) + genre * 0.50 + (language && language === item.originalLanguage ? 0.07 : 0);
-      const reason = !edge ? (shared ? `Shares ${shared.name} with ${seed.title}` : "Genre match with " + seed.title)
+      const sameDirector = director && directed.has(id);
+      const sharedCount = genres.filter((genreId) => item.genreIds.includes(genreId)).length;
+      if (!edge && !sameDirector && (genre < 0.5 || sharedCount < 2)) return [];
+      if (edge && !sameDirector && genres.length && item.genreIds.length && !genre) return [];
+      const affinity = (edge?.affinity ?? 0) + (sameDirector ? (edge ? 0.32 : 0.62) : 0)
+        + genre * 0.50 + (language && language === item.originalLanguage ? 0.07 : 0);
+      const reason = sameDirector ? `From ${director.name}, director of ${seed.title}`
+        : !edge ? (shared ? `Shares ${shared.name} with ${seed.title}` : "Genre match with " + seed.title)
         : seed.signal === "like" ? "Because you liked " + seed.title
         : seed.signal === "watched" ? "Because you watched " + seed.title
         : seed.signal === "saved" ? "Like " + seed.title + " on your list"
         : edge.source === "similar" ? "Similar on TMDB" : "Recommended on TMDB";
-      return [{ anchor: key(seed), weight: seed.weight * affinity, reason, source: edge?.source }];
+      return [{ anchor: key(seed), weight: seed.weight * affinity, reason, source: sameDirector ? "director" as const : edge?.source }];
     }).sort((a, b) => b.weight - a.weight);
     const strongest = matches[0];
     if (!strongest && !label) continue;
     // Independent matches add confidence without letting many weak matches
     // swamp one strong one. Hiding is a hard veto on that title, not its genre.
     const affinity = (strongest?.weight ?? 0) + 0.35 * (matches[1]?.weight ?? 0) + 0.15 * (matches[2]?.weight ?? 0);
+    const consensus = strongest && item.genreIds.some((genre) => sharedGenres.has(genre)) ? 0.24 : 0;
     const negative = profile.hidden.slice(0, 12).reduce((max, other) =>
       other.mediaType === item.mediaType ? Math.max(max, overlap(other.genreIds, item.genreIds)) : max, 0);
     // Let a well-reviewed neighbour beat an incidental similarity, but
@@ -198,7 +221,7 @@ export function rankRecommendations(
     scored.push({
       item, family: family(item.title), personalized: !!strongest, reason: strongest?.reason ?? label,
       source: strongest?.source ?? "catalogue", anchor: strongest?.anchor ?? "",
-      score: affinity + confidence * 0.30 + priority * 0.07 - negative * 0.22 - sparse,
+      score: affinity + consensus + confidence * 0.30 + priority * 0.07 - negative * 0.22 - sparse,
     });
   }
   // Greedy re-ranking discourages long runs of the same genre, franchise or
@@ -209,6 +232,10 @@ export function rankRecommendations(
     let best = -Infinity;
     for (const [i, pick] of scored.entries()) {
       let score = pick.score;
+      if (!profile.seeds.length && !mediaType) {
+        const balance = result.reduce((n, prev) => n + (prev.item.mediaType === pick.item.mediaType ? 1 : -1), 0);
+        if (balance > 0) score -= Math.min(balance, 3) * 0.16;
+      }
       for (const previous of result.slice(-3)) {
         if (previous.item.mediaType !== pick.item.mediaType) continue;
         score -= 0.10 * overlap(pick.item.genreIds, previous.item.genreIds);
@@ -224,8 +251,17 @@ export function rankRecommendations(
   return result.map(({ item, reason, personalized, source }) => ({ item, reason, personalized, source }));
 }
 
+// The shorter shelf is intentional: generic filler is not a recommendation.
+// Use labelled public picks only when there is no credible personal evidence.
+export function homePicks(ranked: Recommendation[], limit = 12) {
+  const credible = ranked.filter(({ item }) =>
+    (item.voteCount ?? 0) >= 50 && item.voteAverage >= 6.5 && item.voteAverage <= 10 && item.releaseYear);
+  const personal = credible.filter((pick) => pick.personalized);
+  return (personal.length ? personal : credible).slice(0, limit);
+}
+
 export function relatedPicks(title: RecommendationDetails, hidden: MediaItem[]) {
   const seed: Seed = { ...title, signal: "detail", weight: 1 };
   const excluded = new Set([key(title), ...hidden.map(key)]);
-  return rankRecommendations({ seeds: [seed], excluded, hidden }, [title], []);
+  return homePicks(rankRecommendations({ seeds: [seed], excluded, hidden }, [title], [], { limit: 40 }));
 }

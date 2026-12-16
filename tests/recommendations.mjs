@@ -144,3 +144,27 @@ test("proven close picks outrank weak matches, sequels rotate behind strong alte
   assert.ok(picks.slice(0, 5).every(p => p.source === "recommendations"));
   assert.equal(picks.length, 9);
 });
+
+test("home picks require substantial ratings, don't use unrelated filler, and match director plus genre", async () => {
+  const { homePicks } = await import("../src/services/recommendations.ts");
+  const title = movie(1, { director: { name: "Test Director", id: 45 }, recommendations: [
+    movie(2, { voteCount: 49 }), movie(3, { voteAverage: 5.8 }), movie(4, { genreIds: [18] }),
+  ] });
+  const taste = profile({ liked: [title] });
+  const unrelated = movie(6, { genreIds: [18] });
+  const credits = new Map([[45, [movie(5), unrelated, movie(1), tv(3)]], [46, [movie(10)]]]);
+  const shelf = homePicks(rankRecommendations(taste, [title], feed(unrelated), {}, credits));
+  assert.deepEqual(ids(shelf), ["movie5"]);
+  assert.equal(shelf[0].reason, "From Test Director, director of Film 1");
+  assert.equal(shelf[0].source, "director");
+  const fallback = homePicks(rankRecommendations(taste, [title], feed(unrelated)));
+  assert.deepEqual(ids(fallback), ["movie6"]);
+  assert.equal(fallback[0].personalized, false);
+});
+
+test("one shared generic genre alone is not enough for a personal recommendation", () => {
+  const drama = movie(1, { genreIds: [18] });
+  const other = movie(2, { genreIds: [18] });
+  const result = rankRecommendations(profile({ liked: [drama] }), [drama], feed(other));
+  assert.equal(result[0].personalized, false);
+});

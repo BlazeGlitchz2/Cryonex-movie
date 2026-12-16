@@ -102,3 +102,37 @@ test("title metadata bundles recommendations and similar in one request, tolerat
   assert.deepEqual(onlySimilar.recommendations, []);
   assert.equal(onlySimilar.similar[0].id, 8);
 });
+
+test("Popular combines TMDB daily and weekly charts, not unreleased or under-reviewed titles", async () => {
+  const { fetchPopularMovies, fetchPopularTv } = await import("../src/services/tmdb.ts");
+  for (const [type, get, row] of [["movie", fetchPopularMovies, film], ["tv", fetchPopularTv, series]]) {
+    const paths = [];
+    globalThis.fetch = async (url) => {
+      paths.push(url.pathname);
+      const week = url.pathname.endsWith("week");
+      return Response.json({ results: [
+        { ...row, id: week ? 2 : 3 }, row, { ...row, id: 4, vote_count: 22 },
+        { ...row, id: 5, vote_average: 5.9 }, { ...row, id: 6, adult: true },
+        { ...row, id: 7, first_air_date: "2999-01-01", release_date: "2999-01-01" },
+      ] });
+    };
+    assert.deepEqual((await get()).map((x) => x.id), [1, 2, 3]);
+    assert.deepEqual(paths, ["/3/trending/" + type + "/week", "/3/trending/" + type + "/day"]);
+    globalThis.fetch = async (url) => url.pathname.endsWith("/day") ?
+      Response.json({ results: [row] }) : Response.json({}, { status: 503 });
+    assert.deepEqual((await get()).map((x) => x.id), [1]);
+    fixture({}, 503);
+    await assert.rejects(get(), { name: "TmdbError", retryable: true });
+  }
+});
+
+test("director identification and filmography exclude crew jobs other than directing", async () => {
+  const { fetchDirectedMovies } = await import("../src/services/tmdb.ts");
+  fixture({ ...film, genres: [], credits: { crew: [
+    { id: 10, name: "Writer", job: "Writer" }, { id: 11, name: "Director", job: "Director" },
+  ] } });
+  assert.deepEqual((await fetchMediaDetails("movie", 1)).director, { id: 11, name: "Director" });
+  const urls = fixture({ crew: [{ ...film, job: "Director" }, { ...film, id: 4, job: "Producer" }] });
+  assert.deepEqual((await fetchDirectedMovies(11)).map((x) => x.id), [1]);
+  assert.equal(urls[0].pathname, "/3/person/11/movie_credits");
+});

@@ -128,7 +128,7 @@ interface RawDetails extends RawMedia {
   episode_run_time?: number[];
   images?: { logos?: RawLogo[] };
   videos?: { results?: Video[] };
-  credits?: { cast?: RawCastMember[] };
+  credits?: { cast?: RawCastMember[]; crew?: { id: number; job: string; name: string }[] };
   similar?: { results?: RawMedia[] };
   recommendations?: { results?: RawMedia[] };
   seasons?: RawSeason[];
@@ -167,6 +167,7 @@ export interface CatalogueItem extends MediaItem {
 
 export type RecommendationDetails = MediaDetails & CatalogueItem & {
   recommendations?: CatalogueItem[];
+  director?: { id: number; name: string };
 };
 
 function toMediaItem(raw: RawMedia, mediaType: MediaType): CatalogueItem {
@@ -231,8 +232,36 @@ export async function fetchTrendingAll(): Promise<MediaItem[]> {
     .map((raw) => toMediaItem(raw, raw.media_type));
 }
 
+// Blend rank, not raw popularity scores. A title showing up in both windows
+// has stronger evidence than a single-day spike; either feed can stand alone.
+async function currentChart(type: MediaType): Promise<CatalogueItem[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  const sources = await Promise.allSettled(["week", "day"].map(async (window) => {
+    const data = await tmdbFetch<RawListResponse>(`/trending/${type}/${window}`);
+    if (!Array.isArray(data?.results)) throw new TmdbError("TMDB returned an invalid chart.");
+    return relatedItems(data.results, type);
+  }));
+  const candidates = new Map<number, { item: CatalogueItem; score: number }>();
+  for (const [index, source] of sources.entries()) {
+    if (source.status !== "fulfilled") continue;
+    const seen = new Set<number>();
+    source.value.forEach((item, rank) => {
+      if (!Number.isSafeInteger(item.id) || item.id < 1 || !item.title.trim() || seen.has(item.id) ||
+          !item.releaseDate || item.releaseDate > today || !item.releaseYear ||
+          !Number.isSafeInteger(item.voteCount) || (item.voteCount ?? 0) < 50 ||
+          !Number.isFinite(item.voteAverage) || item.voteAverage < 6.5 || item.voteAverage > 10) return;
+      seen.add(item.id);
+      const score = (candidates.get(item.id)?.score ?? 0) + (index === 0 ? 0.6 : 0.4) / (10 + rank);
+      candidates.set(item.id, { item, score });
+    });
+  }
+  const failure = sources.find((r) => r.status === "rejected");
+  if (!candidates.size && failure) throw failure.reason;
+  return [...candidates.values()].sort((a, b) => b.score - a.score).map((entry) => entry.item);
+}
+
 export async function fetchPopularMovies(): Promise<MediaItem[]> {
-  return fetchMediaList("/movie/popular", "movie");
+  return currentChart("movie");
 }
 
 export async function fetchTopRatedMovies(): Promise<MediaItem[]> {
@@ -244,7 +273,7 @@ export async function fetchUpcomingMovies(): Promise<MediaItem[]> {
 }
 
 export async function fetchPopularTv(): Promise<MediaItem[]> {
-  return fetchMediaList("/tv/popular", "tv");
+  return currentChart("tv");
 }
 
 export async function fetchTopRatedTv(): Promise<MediaItem[]> {
@@ -269,6 +298,13 @@ function relatedItems(items: RawMedia[] | undefined, mediaType: MediaType) {
     .map((item) => toMediaItem(item, mediaType));
 }
 
+export async function fetchDirectedMovies(id: number, signal?: AbortSignal) {
+  const credits = await tmdbFetch<{ crew?: (RawMedia & { job?: string })[] }>(
+    `/person/${id}/movie_credits`, undefined, signal,
+  );
+  return relatedItems(credits.crew?.filter((credit) => credit.job === "Director"), "movie");
+}
+
 export async function fetchMediaDetails(
   mediaType: MediaType,
   id: number,
@@ -283,8 +319,11 @@ export async function fetchMediaDetails(
     mediaType === "movie"
       ? raw.runtime ?? null
       : raw.episode_run_time?.find((minutes) => minutes > 0) ?? null;
+  const director = mediaType === "movie" ? raw.credits?.crew?.find((member) =>
+    member.job === "Director" && member.name?.trim() && Number.isSafeInteger(member.id) && member.id > 0) : undefined;
   return {
     ...toMediaItem(raw, mediaType),
+    director: director ? { id: director.id, name: director.name } : undefined,
     genreIds: raw.genres.map((genre) => genre.id),
     tagline: raw.tagline || null,
     runtime,
