@@ -372,3 +372,16 @@ Video is muted and inline, and animated uploads fall back to a still
 colour when app or system reduced motion is active. CinemaOS remains the
 sole primary and is default on a new profile, with a direct opt-in
 control for existing profiles that chose another source.
+
+### One look across the site
+
+A selected interface look sets the document's chrome and brand identity
+rather than a Home-only wrapper. Each of the 14 options gets original logo
+art and a matching browser tab icon. The same identity follows the viewer
+into the catalogue, library, settings, Anime, search and detail overlays,
+and the theater. Video and movie artwork keep their own colours. The Anime
+catalogue preserves its distinct structure and filters while adopting the
+chosen site's controls and surroundings. The installed app icon is still
+the Cryonex app identifier. Live preview can move between real pages
+without changing the profile's saved identity; the viewer can apply or
+cancel from any previewed page.

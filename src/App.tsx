@@ -4,6 +4,9 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { MiniPlayerDock } from "./components/dock/MiniPlayerDock";
+import { SiteStyle } from "./components/shell/siteStyleContext";
+import { brandFavicon } from "./components/shell/brandIdentity";
+import { readUIPreview, readUIStyle } from "./store/cinema";
 import { AppShell } from "./components/shell/AppShell";
 import CommandPalette from "./components/search/CommandPalette";
 import SourcesModal from "./components/settings/SourcesModal";
@@ -113,6 +116,17 @@ function RoutedApp() {
   const location = useLocation();
   const navigate = useNavigate();
   const showDock = useAppStore((s) => s.cinema.dock);
+  const savedStyle = useAppStore((s) => readUIStyle(s.cinema.uiStyle));
+  const tone = useAppStore((s) => s.cinema.tone);
+  const style = readUIPreview(new URLSearchParams(location.search).get("uiPreview")) ?? savedStyle;
+  useLayoutEffect(() => {
+    document.documentElement.dataset.siteTheme = style;
+    document.querySelector('link[rel="icon"]')?.setAttribute("href", brandFavicon(style));
+  }, [style]);
+  useEffect(() => {
+    const tint = getComputedStyle(document.documentElement).getPropertyValue("--scope-night").trim();
+    if (tint) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tint);
+  }, [style, tone]);
   const choosingProfile = useProfileStore((s) => s.pickerOpen);
   const providers = useAppStore((s) => s.providers);
 
@@ -185,7 +199,7 @@ function RoutedApp() {
   }, [choosingProfile]);
 
   return (
-    <>
+    <SiteStyle.Provider value={style}>
       <DeepLinkHandler />
       <AppShell>
         <AnimatePresence
@@ -234,7 +248,7 @@ function RoutedApp() {
       <TitleDetailModal />
       <div className="grain" aria-hidden="true" />
       <Toaster />
-    </>
+    </SiteStyle.Provider>
   );
 }
 
@@ -243,8 +257,6 @@ export default function App() {
   useLayoutEffect(() => {
     const root = document.documentElement.dataset;
     root.tone = cinema.tone;
-    const tint = getComputedStyle(document.documentElement).getPropertyValue("--scope-night").trim();
-    if (tint) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tint);
     root.compact = String(cinema.compact);
     root.still = String(cinema.still);
   }, [cinema]);

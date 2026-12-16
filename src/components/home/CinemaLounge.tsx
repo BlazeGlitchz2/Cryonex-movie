@@ -6,6 +6,7 @@ import { useProfileStore } from "../../store/useProfileStore";
 import { useUIStore } from "../../store/useUIStore";
 import type { ContinueWatchingEntry, MediaItem } from "../../types/media";
 import { buildWatchPath } from "../shared/catalogueUtils";
+import { Signature } from "../shell/Signature";
 import TmdbImage from "../shared/TmdbImage";
 import type { HomeCatalogueProps } from "./HomeCatalogueTypes";
 import { titleKey } from "./tonight";
@@ -106,7 +107,7 @@ export function CinemaLounge({ section, onSectionChange, featured, search, child
       <div className="cl-frame">
         <aside className="cl-sidebar">
           <div className="cl-brand-line">
-            <button className="cl-wordmark" type="button" onClick={() => onSectionChange("home")}>Cryonex</button>
+            <button className="cl-wordmark" type="button" aria-label="Cryonex Home" onClick={() => onSectionChange("home")}><Signature /></button>
             <button className="cl-profile cl-profile-phone" type="button" aria-label="Switch profile" onClick={() => openProfiles(true)}>
               {active?.name[0]?.toUpperCase() || <UserRound size={17} aria-hidden />}
             </button>

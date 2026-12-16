@@ -2,6 +2,7 @@ import { ArrowUpRight, Clapperboard, History, Search, Settings } from "lucide-re
 import { Link } from "react-router-dom";
 import { useUIStore } from "../../store/useUIStore";
 import type { MediaItem } from "../../types/media";
+import { Signature } from "../shell/Signature";
 import TmdbImage from "../shared/TmdbImage";
 import type { HomeSection, HomeStyleProps } from "./HomeCatalogueTypes";
 import "./community-home.css";
@@ -52,7 +53,7 @@ export function CommunityHome({ variant, section, onSectionChange, featured, sea
   const name = variant === "mosaic" ? "Mosaic" : "Video Store";
   return <div className="ch-home" data-community-style={variant}>
     <header className="ch-top">
-      <button type="button" className="ch-brand" onClick={() => onSectionChange("home")}>Cryonex</button>
+      <button type="button" className="ch-brand" aria-label="Cryonex Home" onClick={() => onSectionChange("home")}><Signature /></button>
       <div className="ch-tools"><Link to="/continue" aria-label="Continue watching" title="Continue watching"><History size={18} /></Link>
       <Link to="/settings" aria-label="Settings" title="Settings"><Settings size={18} /></Link></div>
     </header>

@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import ManageProfilesModal from "../profile/ManageProfilesModal";
 import { WhoIsWatchingGate } from "../profile/WhoIsWatchingGate";
 import { EXPO_OUT } from "../../services/motion";
-import { UI_STYLES, readUIStyle, readUIPreview, isCommunityStyle, isRepertoryStyle, type UIStyle } from "../../store/cinema";
+import { UI_STYLES, readUIPreview, isCommunityStyle, isRepertoryStyle, type UIStyle } from "../../store/cinema";
 import { useAppStore } from "../../store/useAppStore";
 import { useProfileStore } from "../../store/useProfileStore";
 import { useAppearanceStore } from "../../store/useAppearanceStore";
@@ -13,6 +13,7 @@ import { CustomHomeBackdrop } from "./CustomHomeBackdrop";
 import { AmbientBackdrop } from "./AmbientBackdrop";
 import "./platform.css";
 import "./ui-styles.css";
+import { useSiteStyle } from "./siteStyleContext";
 import { BottomNav } from "./BottomNav";
 import { TopBar } from "./TopBar";
 
@@ -28,9 +29,16 @@ function isTheaterRoute(pathname: string) {
   );
 }
 
+const PREVIEW_PAGES = [
+  ["/", "Home"], ["/movies", "Movies"], ["/series", "Series"], ["/anime", "Anime"],
+  ["/my-list", "My List"], ["/continue", "Continue Watching"], ["/settings", "Settings"],
+] as const;
+
 function LiveLookBar({ style }: { style: UIStyle }) {
   const setCinema = useAppStore((state) => state.setCinema);
   const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   return <section className="cx-live-look" aria-label="Live interface preview">
     <div><strong>Live preview</strong><span>Not saved yet</span></div>
@@ -42,6 +50,13 @@ function LiveLookBar({ style }: { style: UIStyle }) {
         document.getElementById("canvas-scroll")?.scrollTo({ top: 0 });
       }}>
         {UI_STYLES.map((look) => <option key={look.id} value={look.id}>{look.label}</option>)}
+      </select>
+    </label>
+    <label><span className="sr-only">Page to preview</span>
+      <select aria-label="Page to preview" value={PREVIEW_PAGES.some(([url]) => url === pathname) ? pathname : ""}
+        onChange={(event) => navigate(event.target.value + "?uiPreview=" + style, { replace: true })}>
+        {!PREVIEW_PAGES.some(([url]) => url === pathname) && <option value="" disabled>Current page</option>}
+        {PREVIEW_PAGES.map(([url, label]) => <option key={url} value={url}>{label}</option>)}
       </select>
     </label>
     <div className="cx-live-look-actions">
@@ -57,11 +72,10 @@ function LiveLookBar({ style }: { style: UIStyle }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const savedStyle = useAppStore((state) => readUIStyle(state.cinema.uiStyle));
   const pickerOpen = useProfileStore((state) => state.pickerOpen);
   const { pathname, search } = useLocation();
-  const preview = pathname === "/" ? readUIPreview(new URLSearchParams(search).get("uiPreview")) : null;
-  const uiStyle = preview ?? savedStyle;
+  const preview = readUIPreview(new URLSearchParams(search).get("uiPreview"));
+  const uiStyle = useSiteStyle();
   const isDesktop = useSyncExternalStore(subscribeDesktop, () => DESKTOP_QUERY.matches);
   const customHome = pathname === "/" && (uiStyle === "crossbar" || uiStyle === "cinema-lounge" || isRepertoryStyle(uiStyle) || isCommunityStyle(uiStyle));
   const isTheater = isTheaterRoute(pathname);

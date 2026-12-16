@@ -9,7 +9,7 @@ import { CommunityHome } from "../components/home/CommunityHome";
 import { CrossbarHome } from "../components/home/CrossbarHome";
 import { homeSections, useHomeCatalogue } from "../components/home/useHomeCatalogue";
 import type { HomeSection, HomeStyleProps } from "../components/home/HomeCatalogueTypes";
-import { readUIStyle, readUIPreview, isCommunityStyle, isRepertoryStyle } from "../store/cinema";
+import { isCommunityStyle, isRepertoryStyle } from "../store/cinema";
 import { BentoHero } from "../components/home/BentoHero";
 import { ContinueWatchingRow } from "../components/home/ContinueWatchingRow";
 import { ForYou } from "../components/home/ForYou";
@@ -22,6 +22,7 @@ import {
   fetchPopularMovies, fetchPopularTv, fetchTopRatedMovies,
   fetchTopRatedTv, fetchTrendingAll,
 } from "../services/tmdb";
+import { useSiteStyle } from "../components/shell/siteStyleContext";
 import { useProfileStore } from "../store/useProfileStore";
 import { useAppStore } from "../store/useAppStore";
 import type { MediaType } from "../types/media";
@@ -119,9 +120,8 @@ function LoungeShelves() {
 }
 
 function HomeExperience() {
-  const savedStyle = useAppStore((s) => readUIStyle(s.cinema.uiStyle));
+  const style = useSiteStyle();
   const [params, setParams] = useSearchParams();
-  const style = readUIPreview(params.get("uiPreview")) ?? savedStyle;
   const current = params.get("browse");
   const section = homeSections.find(([key]) => key === current)?.[0] ?? "home";
   const useLounge = style === "cinema-lounge";

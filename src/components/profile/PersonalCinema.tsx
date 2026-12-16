@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useState, type ReactNode } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import { DEFAULT_CINEMA, PALETTES, UI_STYLES, type Cinema, type UIStyle } from "../../store/cinema";
+import { brandFavicon } from "../shell/brandIdentity";
 import { WallpaperControls } from "./WallpaperControls";
 import { ChoiceGroup } from "../shared/ChoiceGroup";
 import { Switch } from "../settings/Switch";
@@ -94,12 +95,12 @@ export function PersonalCinema() {
     <div className="studio-controls">
       <section>
         <h2>Interface style</h2>
-        <p>Choose a layout to compare, then preview it with your real Home feed or apply it. Your library and the separate Anime page stay the same.</p>
+        <p>Compare full-site designs, logos, and colours. Preview any look before applying it. Your library and the Anime catalogue stay the same.</p>
         <div className="studio-look-demo">
           <span className="studio-style-preview studio-preview-large" data-preview={selected.id} aria-hidden="true"><i /><i /><i /><i /></span>
           <div>
             <p className="studio-look-status">{selected.id === c.uiStyle ? "Current layout" : "Not applied"}</p>
-            <h3>{selected.label}</h3>
+            <h3 className="cx-look-name"><img src={brandFavicon(selected.id)} alt="" width={28} height={26} />{selected.label}</h3>
             <p>{selected.hint}</p>
             <div className="studio-preview-actions">
               <Link data-action="secondary" to={"/?uiPreview=" + selected.id}>Live preview <ChevronRight size={16} aria-hidden /></Link>
