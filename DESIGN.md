@@ -293,3 +293,27 @@ Browser QA: build or serve with fixture mode as in `tests/browser/watch-party.mj
 and run `tests/browser/playback-recovery.mjs` against the local server along
 with `tests/playback-recovery.mjs`. Use a generated same-origin MP4. No actual
 provider availability, source licensing, or live playback is inferred.
+
+## Interface styles
+
+Settings → Personalize changes composition per profile; it does not change
+artwork preference, color grade, watch history, or provider configuration.
+Anime retains its own art direction in every profile. The original Screening
+room and Quick browse stay selectable.
+
+- **Horizon:** one continuous film image and a shallow, labeled feature strip
+  under the lead. Navigation stays familiar. Reference: [Netflix TV redesign](https://www.netflix.com/tudum/articles/netflix-new-homepage-layout-user-guide)
+  for readable title facts before play and a small number of visible choices.
+- **Film journal:** editorial serif title separated from a framed still, with
+  restrained rules and a readable desktop split that stacks on phones.
+  Reference: [Criterion Channel](https://www.criterionchannel.com/new) on
+  editorial grouping rather than duplicating poster rails.
+- **Viewing guide:** a contained lead beside a comparison list with format,
+  year, and real ratings. The lead appears before the list on phones,
+  where the bottom navigation already supplies destinations.
+  References: [Apple TV navigation](https://www.apple.com/newsroom/2023/12/redesigned-apple-tv-app-elevates-the-viewing-experience/)
+  and [Plex Discover](https://support.plex.tv/articles/discover/) on navigation
+  separation and quick ways to narrow a choice.
+
+Existing catalogue filters, artwork selection and details remain functional
+across styles. Feature selection never starts playback automatically.

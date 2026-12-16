@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 
 import { fetchMediaDetails, tmdbImageUrl } from "../../services/tmdb";
 import { formatPlaybackTime, formatTimeLeft, RESUME_MIN_SECONDS } from "../../services/watchProgress";
+import { readUIStyle } from "../../store/cinema";
 import { useAppStore } from "../../store/useAppStore";
 import { useToastStore } from "../../store/useToastStore";
 import { useUIStore } from "../../store/useUIStore";
@@ -40,7 +41,7 @@ function FinishTime({ seconds }: { seconds: number }) {
   </span>;
 }
 
-function Feature({ item, reason }: { item: MediaItem; reason: string }) {
+function Feature({ item, reason, editorial }: { item: MediaItem; reason: string; editorial: boolean }) {
   const open = useUIStore((s) => s.openDetail);
   const saved = useAppStore((s) => s.isInWatchlist(item.id, item.mediaType));
   const toggle = useAppStore((s) => s.toggleWatchlist);
@@ -72,7 +73,7 @@ function Feature({ item, reason }: { item: MediaItem; reason: string }) {
   return (
     <div className="film-lead">
       <span className="film-credit">{reason}</span>
-      <TitleArt title={item.title} details={details} />
+      <TitleArt title={item.title} details={editorial ? undefined : details} />
       <div className="film-facts">
         {item.voteAverage > 0 && <span className="film-rating" aria-label={"TMDB rating " + item.voteAverage.toFixed(1) + " out of 10"}>{item.voteAverage.toFixed(1)}<span>/10</span></span>}
         {meta.map((label) => <span key={label}>{label}</span>)}
@@ -117,6 +118,8 @@ export function BentoHero({ items, series, films, loading, error, onRetry }: Ben
   const [start, setStart] = useState(0);
   const [selected, setSelected] = useState(0);
   const phone = useSyncExternalStore(subscribePhone, () => PHONE.matches);
+  const style = useAppStore((s) => readUIStyle(s.cinema.uiStyle));
+  const guide = style === "guide";
   const still = useAppStore((s) => s.cinema.still);
   const reduced = useReducedMotion() || still;
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -147,7 +150,7 @@ export function BentoHero({ items, series, films, loading, error, onRetry }: Ben
     const button = strip?.children[next] as HTMLButtonElement | undefined;
     if (!strip || !button) return;
     if (focus) button.focus({ preventScroll: true });
-    strip.scrollTo({ left: button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2, behavior: reduced ? "auto" : "smooth" });
+    if (!guide) strip.scrollTo({ left: button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2, behavior: reduced ? "auto" : "smooth" });
   };
 
   return (
@@ -157,8 +160,8 @@ export function BentoHero({ items, series, films, loading, error, onRetry }: Ben
         if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const at = Array.from(rail.current?.children ?? []).indexOf(e.target as Element);
         const base = at < 0 ? current : at;
-        const to = e.key === "ArrowLeft" ? base - 1
-          : e.key === "ArrowRight" ? base + 1
+        const to = e.key === "ArrowLeft" || (guide && at >= 0 && e.key === "ArrowUp") ? base - 1
+          : e.key === "ArrowRight" || (guide && at >= 0 && e.key === "ArrowDown") ? base + 1
           : e.key === "Home" && at >= 0 ? 0 : e.key === "End" && at >= 0 ? choices.length - 1 : null;
         if (to == null) return;
         e.preventDefault();
@@ -187,10 +190,10 @@ export function BentoHero({ items, series, films, loading, error, onRetry }: Ben
               width={1280} height={720} fetchPriority="high" fallback={<span />} alt="" className="size-full object-cover" />}
           </motion.div>
         </AnimatePresence>
-        <Feature item={active} reason={choices[current].reason} />
+        <Feature item={active} reason={choices[current].reason} editorial={style === "journal"} />
         <span className="sr-only" aria-live="polite" aria-atomic>{active.title}. {choices[current].reason}</span>
       </div>
-      {choices.length > 1 && <div className="film-selection">
+      {(choices.length > 1 || guide) && <div className="film-selection">
         <div className="film-selector">
           <span aria-hidden>Tonight’s picks</span>
           {picks.length > 3 && <div>
@@ -212,9 +215,18 @@ export function BentoHero({ items, series, films, loading, error, onRetry }: Ben
                 {current === i && <Check size={20} strokeWidth={3} aria-hidden />}
               </span>
               <span className="film-label">{item.title}</span>
+              {guide && <span className="film-list-meta" aria-hidden>
+                {item.mediaType === "movie" ? "Movie" : "Series"}{item.releaseYear ? " · " + item.releaseYear : ""}
+                {item.voteAverage > 0 ? " · " + item.voteAverage.toFixed(1) + "/10" : ""}
+              </span>}
             </button>
           )}
         </div>
+        {guide && <nav className="film-guide-links" aria-label="Browse the library">
+          <Link to="/movies">Movies<ChevronRight size={16} aria-hidden /></Link>
+          <Link to="/series">TV Shows<ChevronRight size={16} aria-hidden /></Link>
+          <Link to="/anime">Anime<ChevronRight size={16} aria-hidden /></Link>
+        </nav>}
       </div>}
     </section>
   );

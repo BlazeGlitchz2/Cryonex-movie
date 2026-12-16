@@ -89,7 +89,7 @@ export function PersonalCinema() {
     <div className="studio-controls">
       <section>
         <h2>Interface style</h2>
-        <p>Change the way you browse. Anime keeps its own design.</p>
+        <p>Pick a layout for this profile. Your color grade, list, and watch history stay the same. Anime keeps its own design.</p>
         <fieldset className="studio-style-list">
           <legend className="sr-only">Interface style</legend>
           {UI_STYLES.map((style) => <label key={style.id} className="studio-style-option">

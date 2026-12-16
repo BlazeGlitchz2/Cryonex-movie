@@ -7,7 +7,9 @@ export const PALETTES = [
 
 export const UI_STYLES = [
   { id: "screening", label: "Screening room", hint: "Full-width artwork and spacious shelves." },
-  { id: "journal", label: "Film journal", hint: "Editorial headings and framed artwork." },
+  { id: "horizon", label: "Horizon", hint: "Edge-to-edge art, much less chrome, and a slim feature strip." },
+  { id: "journal", label: "Film journal", hint: "Big serif titles and framed stills, like a film magazine." },
+  { id: "guide", label: "Viewing guide", hint: "A compact feature beside a list of titles you can compare." },
   { id: "quick", label: "Quick browse", hint: "A smaller spotlight and denser shelves." },
 ] as const;
 

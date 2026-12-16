@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_CINEMA, readCinema } from "../src/store/cinema.ts";
+import { DEFAULT_CINEMA, readCinema, UI_STYLES } from "../src/store/cinema.ts";
 
 test("older profiles get Screening room without dropping custom settings", () => {
   const { uiStyle, ...old } = DEFAULT_CINEMA;
@@ -11,7 +11,7 @@ test("older profiles get Screening room without dropping custom settings", () =>
 });
 
 test("portable preferences only accept one known style", () => {
-  assert.equal(readCinema({ ...DEFAULT_CINEMA, uiStyle: "journal" }).uiStyle, "journal");
-  assert.equal(readCinema({ ...DEFAULT_CINEMA, uiStyle: "quick" }).uiStyle, "quick");
+  assert.equal(new Set(UI_STYLES.map(({ id }) => id)).size, 5);
+  for (const { id } of UI_STYLES) assert.equal(readCinema({ ...DEFAULT_CINEMA, uiStyle: id }).uiStyle, id);
   assert.deepEqual(readCinema({ ...DEFAULT_CINEMA, uiStyle: { bad: true } }), DEFAULT_CINEMA);
 });
