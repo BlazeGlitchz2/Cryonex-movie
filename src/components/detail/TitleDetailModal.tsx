@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronDown, Clapperboard, Play, Plus, RotateCcw, Star, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { relatedPicks } from "../../services/recommendations";
 import { fetchMediaDetails, tmdbImageUrl } from "../../services/tmdb";
 import {
   episodeProgressKey, formatPlaybackTime, formatTimeLeft, progressFraction, RESUME_MIN_SECONDS,
@@ -15,6 +16,7 @@ import { DeferredArt } from "../search/DeferredArt";
 import { containTab, useOverlayFocus, useSearchReturn } from "../search/overlays";
 import { buildWatchPath, standardQueryOptions, watchReturnPath } from "../shared/catalogueUtils";
 import { ServerDropdown } from "../shared/ServerDropdown";
+import { TasteActions } from "../shared/TasteActions";
 import { TitleArt } from "../shared/TitleArt";
 import TmdbImage from "../shared/TmdbImage";
 import CastScroller from "../watch/CastScroller";
@@ -49,17 +51,20 @@ function Save({ title }: { title: MediaItem }) {
   );
 }
 
-function Related({ titles, onOpen }: { titles: MediaItem[]; onOpen: (title: MediaItem) => void }) {
+function Related({ title, onOpen }: { title: MediaDetails; onOpen: (title: MediaItem) => void }) {
+  const hidden = useAppStore((s) => s.taste.hidden);
+  const picks = relatedPicks(title, hidden);
+  if (!picks.length) return null;
   return (
     <section className="cut-related">
       <h3>More like this</h3>
-      {titles.slice(0, 12).map((t) => (
+      {picks.map(({ item: t, reason }) => (
         <div key={t.mediaType + t.id}>
           <button type="button" data-action="tile" data-related={t.mediaType + t.id}
             aria-label={`Open details for ${t.title}`} onClick={() => onOpen(t)}>
             {t.backdropPath && <DeferredArt path={t.backdropPath} />}
             <span><strong>{t.title}</strong>
-              <span>{[t.mediaType === "tv" ? "TV Show" : "Movie", t.releaseYear].filter(Boolean).join(" · ")}</span>
+              <span>{[t.mediaType === "tv" ? "TV Show" : "Movie", t.releaseYear, reason].filter(Boolean).join(" · ")}</span>
             </span>
           </button>
           <Save title={t} />
@@ -262,6 +267,7 @@ function DetailOverlay({ item }: { item: Target }) {
                       </button>
                     )}
                   </div>
+                  <div className="mt-3"><TasteActions item={title} /></div>
                   <div className="cut-source">
                     <ServerDropdown side="top" align="start" triggerVariant="overlay" onOpenChange={setMenu} />
                     {canResume && !alreadyPlaying && (
@@ -297,7 +303,7 @@ function DetailOverlay({ item }: { item: Target }) {
                   <div>
                     <About title={title} />
                     {!!title.cast.length && <section className="detail-cast"><h3>Cast</h3><CastScroller cast={title.cast} /></section>}
-                    {!!title.similar.length && <Related titles={title.similar} onOpen={openRelated} />}
+                    <Related title={title} onOpen={openRelated} />
                   </div>
                 )}
               </div>
