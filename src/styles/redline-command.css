@@ -170,6 +170,9 @@ html[data-site-theme=redline] .studio-tabs button[aria-current] { transform:skew
   html[data-site-theme=redline] .scope-mast .red-menu-trigger span {
     position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
   }
+  :is(.scope-tools,.booth-actions) .red-menu { position:static; }
+  .scope-tools .red-menu-sheet { right:var(--scope-edge); }
+  .booth-actions .red-menu-sheet { right:0; }
   .red-stack-label strong { font-size:2rem; }
   .red-selector { gap:.15rem; }
 }
