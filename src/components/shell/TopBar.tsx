@@ -25,6 +25,7 @@ import { useToastStore } from "../../store/useToastStore";
 import { useUIStore } from "../../store/useUIStore";
 import { Sidebar } from "./Sidebar";
 import { ThemeIcon, ThemeRouteIcon } from "./ThemeIcon";
+import { RedlineMenu } from "./RedlineCommands";
 import { Signature } from "./Signature";
 
 const SECTION_BY_PATH: Record<string, string> = {
@@ -76,7 +77,9 @@ function LibraryMenu() {
 
 export function TopBar({ desktop }: { desktop: boolean }) {
   const { pathname } = useLocation();
-  const y2k = useSiteStyle() === "y2k";
+  const style = useSiteStyle();
+  const y2k = style === "y2k";
+  const redline = style === "redline";
   const native = "__TAURI_INTERNALS__" in window;
   const standalone = native || window.matchMedia("(display-mode: standalone)").matches;
   const [scrolled, setScrolled] = useState(false);
@@ -151,12 +154,12 @@ export function TopBar({ desktop }: { desktop: boolean }) {
             <ArrowLeft size={20} aria-hidden />
           </button>
         )}
-        {desktop && <LibraryMenu />}
+        {desktop && !redline && <LibraryMenu />}
         <Link to="/" aria-label="Cryonex home" onClick={() => document.getElementById("canvas-scroll")?.scrollTo(0, 0)}>
           <Signature />
         </Link>
       </div>
-      {desktop && <nav aria-label="Browse" className="scope-links">
+      {desktop && !redline && <nav aria-label="Browse" className="scope-links">
         {["/", "/movies", "/series", "/anime", "/new", "/my-list"].map((path) => (
           <NavLink key={path} end to={path} onClick={() => {
             if (pathname === path) document.getElementById("canvas-scroll")?.scrollTo(0, 0);
@@ -167,6 +170,7 @@ export function TopBar({ desktop }: { desktop: boolean }) {
         ))}
       </nav>}
       <div className="scope-tools">
+        {redline && <RedlineMenu />}
         <button type="button" className="scope-icon scope-find" title="Search (⌘K / Ctrl+K)"
           onClick={() => setCommandOpen(true)} aria-label={desktop ? "Open search" : "Search"}>
           <ThemeIcon role="search" size={21} />

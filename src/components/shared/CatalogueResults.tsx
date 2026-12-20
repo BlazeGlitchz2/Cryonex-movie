@@ -73,8 +73,8 @@ export function CatalogueResults({ items, layout, heading }: {
     </div>;
   }
   return <div className={`cr-flow ${flow === "posters" ? "catalogue-grid" : "scene-grid"}`} data-catalogue-flow={flow}>
-    {items.map((item) => flow === "posters"
+    {items.map((item, index) => flow === "posters"
       ? <MediaCard key={key(item)} item={item} caption className="w-full min-w-0" />
-      : <SceneCard key={key(item)} item={item} showArt />)}
+      : <SceneCard key={key(item)} item={item} showArt deferArt={index >= 3} />)}
   </div>;
 }

@@ -32,13 +32,20 @@ try{
   const room=p.locator("html[data-site-theme="+id+"]");
   const shot=async(name)=>{await p.evaluate(()=>document.fonts.ready); await p.waitForFunction(()=>Number(getComputedStyle(document.querySelector("#canvas-scroll")).opacity) > .99); if(out)await p.screenshot({path:out+"/"+id+"-"+width+"-"+name+".png"});};
   async function fits(place) {const size=await p.locator("#canvas-scroll").evaluate(x=>x.scrollWidth-x.clientWidth); assert.ok(size<2,id+" "+place+" "+width+" overflow by "+size);}
-  await p.goto(origin+"/settings");await p.locator('input[value="'+id+'"]').check();await p.getByRole("link",{name:"Live preview"}).click();
-  await room.waitFor();await p.locator(".df-still").waitFor();await p.getByRole("button",{name:"Next feature"}).click();await p.getByRole("heading",{name:names[1],exact:true}).waitFor();
+  await p.goto(origin+"/?uiPreview="+id);
+  assert.equal(await p.getByRole("complementary",{name:"Cryonex update"}).count(),0,"Preview must not consume the real launch");
+  await p.goto(origin+"/settings");
+  const update=p.getByRole("complementary",{name:"Cryonex update"});
+  await update.getByRole("button",{name:"Got it"}).click();
+  await p.reload();
+  assert.equal(await update.count(),0,"Dismissal survives reload");
+  await p.locator('input[value="'+id+'"]').check();await p.getByRole("link",{name:"Live preview"}).click();
+  await room.waitFor();await p.locator(id==="redline"?".red-art":".df-still").waitFor();await p.getByRole("button",{name:"Next feature"}).click();await p.getByRole("heading",{name:names[1],exact:true}).waitFor();
   await p.getByRole("button",{name:"Previous feature"}).focus();await p.keyboard.press("Enter");await p.getByRole("heading",{name:names[0],exact:true}).waitFor();
   const bar=p.getByRole("region",{name:"Live interface preview"}); await bar.getByRole("link",{name:"Cancel preview"}).click();
   await p.locator("html[data-site-theme=screening]").waitFor(); await p.getByRole("button",{name:"What’s new",exact:true}).click();
   await p.getByRole("link",{name:"Preview "+label}).click(); await bar.getByRole("button",{name:"Use this style"}).click();
-  await room.waitFor();await p.reload();await room.waitFor();await p.locator(".df-still").waitFor();await fits("Home");await shot("Home");
+  await room.waitFor();await p.reload();await room.waitFor();await p.locator(id==="redline"?".red-art":".df-still").waitFor();await fits("Home");await shot("Home");
   await p.getByRole("button",{name:"Title details for "+names[0]}).click();await p.getByRole("dialog").first().waitFor();if (id==="softform") {
     await p.locator(".cut-about p").first().waitFor();
     assert.equal(await p.locator(".cut-scene .title-art").evaluate(e=>getComputedStyle(e).color),"rgb(248, 255, 251)");
@@ -48,9 +55,47 @@ try{
   await p.goto(origin+"/movies");await p.locator('[data-catalogue-flow="'+id+'"]').waitFor();await fits("Movies");if(id==="softform") assert.equal(await p.locator(".scene-caption b").first().evaluate(e=>getComputedStyle(e).color),"rgb(34, 55, 56)");
   await shot("Movies");
   await p.goto(origin+"/settings?section=updates");await p.getByRole("heading",{name:"Two new ways to browse"}).waitFor();await fits("Updates");await shot("Updates");
+  if (id==="redline") {
+    await p.goto(origin+"/?uiPreview=redline");
+    const menu=p.getByRole("navigation",{name:"Redline commands"});
+    const home=menu.getByRole("link",{name:"Home",exact:true});
+    const movies=menu.getByRole("link",{name:"Movies",exact:true});
+    await home.focus(); await p.keyboard.press("ArrowDown");
+    assert.equal(await movies.evaluate(e=>document.activeElement===e),true);
+    assert.equal(await movies.evaluate(e=>getComputedStyle(e).outlineStyle),"solid");
+    if (width===390) await movies.tap(); else await p.keyboard.press("Enter");
+    await p.waitForURL(/movies\?uiPreview=redline/);
+    await p.getByRole("heading",{name:"Movies",exact:true}).waitFor();
+    const trigger=p.getByRole("button",{name:"Commands",exact:true});
+    await trigger.click();
+    const sub=p.getByRole("navigation",{name:"Cryonex commands"});
+    await sub.getByRole("link",{name:"Home",exact:true}).waitFor();
+    await p.keyboard.press("Escape");
+    assert.equal(await trigger.evaluate(e=>document.activeElement===e),true);
+    assert.equal(await trigger.getAttribute("aria-expanded"),"false");
+    await trigger.click();
+    await sub.getByRole("link",{name:"TV Shows",exact:true}).click();
+    await p.waitForURL(/series\?uiPreview=redline/);
+    await shot("Commands");
+  }
   await p.goto(origin+"/watch/movie/1");await p.locator(".booth-current h2").waitFor();await fits("Theater");await shot("Theater");
   await p.getByRole("button",{name:"Cinema dim",exact:true}).first().click();
   await p.waitForFunction(()=>getComputedStyle(document.querySelector(".booth[data-dim=true]")).backgroundColor==="rgb(0, 0, 0)");
+  await p.evaluate(() => {
+    const payload=JSON.parse(localStorage.getItem("cryonex-profiles"));
+    payload.state.profiles.push({id:"second",name:"Second viewer",color:"rose"});
+    payload.state.activeProfileId="second";
+    localStorage.setItem("cryonex-profiles",JSON.stringify(payload));
+  });
+  await p.reload();
+  assert.equal(await update.count(),0,"Theater does not interrupt playback");
+  await p.goto(origin+"/settings?section=updates");
+  const picker=p.getByRole("button",{name:/Second viewer/}).filter({visible:true});
+  if (await picker.count() > 1) await picker.last().click();
+  await update.getByRole("link",{name:"Patch notes"}).click();
+  await update.waitFor({state:"hidden"});
+  await p.getByRole("heading",{name:"Two new ways to browse"}).waitFor();
+  if (out) await p.screenshot({path:out+"/"+id+"-"+width+"-PermanentNotes.png"});
   await ctx.close(); console.log(id+" / "+width+": chooser, cancel, preview, apply, reload, keyboard title selection, detail dialog, catalogue, release notes, theater and blackout passed");
  }
  assert.deepEqual(errors,[]);

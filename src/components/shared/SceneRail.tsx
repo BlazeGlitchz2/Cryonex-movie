@@ -17,8 +17,8 @@ interface Feedback {
   onRate: (item: MediaItem, vote: keyof Taste) => void;
 }
 
-export function SceneCard({ item, rank, showArt = true, feedback }: {
-  item: MediaItem; rank?: number; showArt?: boolean; feedback?: Feedback;
+export function SceneCard({ item, rank, showArt = true, feedback, deferArt }: {
+  item: MediaItem; rank?: number; showArt?: boolean; feedback?: Feedback; deferArt?: boolean;
 }) {
   const location = useLocation();
   const open = useUIStore((s) => s.openDetail);
@@ -35,7 +35,7 @@ export function SceneCard({ item, rank, showArt = true, feedback }: {
         <span className="scene-shot">
           {showArt && <TmdbImage path={rank ? posterPath || backdropPath : backdropPath || posterPath}
             alt="" width={500} height={rank ? 750 : 281} size={rank ? "w342" : "w500"}
-            className="size-full object-cover" fallback={<span className="scene-blank">{title}</span>} />}
+            className="size-full object-cover" deferOffscreen={deferArt} fallback={<span className="scene-blank">{title}</span>} />}
           {rank && <span className="scene-number" aria-hidden>{rank}</span>}
         </span>
         <span className="scene-caption">

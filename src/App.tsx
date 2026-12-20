@@ -30,6 +30,7 @@ import HomePage from "./pages/HomePage";
 import "./components/shell/site-themes.css";
 import "./components/shell/theme-type.css";
 import "./styles/double-feature.css";
+import "./styles/redline-command.css";
 
 // Route-level code splitting: secondary pages stay split, Home stays eager for instant boot paint.
 const routes = {

@@ -136,7 +136,7 @@ function GenreShelf({ name, items, look }: { name: string; items: MediaItem[]; l
       <div className="flow-strip" ref={strip} onKeyDown={onKey}>
         {items.map((item, index) => {
           const key = titleKey(item);
-          const wide = ["horizon","screening","journal","guide","after-hours","mosaic","y2k"].includes(look)
+          const wide = ["horizon","screening","journal","guide","after-hours","mosaic","y2k","redline","softform"].includes(look)
             || (look === "cinema-lounge" && index === 0);
           return <button key={key} type="button" className="flow-card" data-title={key}
             aria-label={"Open details for " + item.title} title={item.title}
@@ -148,7 +148,7 @@ function GenreShelf({ name, items, look }: { name: string; items: MediaItem[]; l
             <span className="flow-art">
               {(!scroll || index < artLimit) && <TmdbImage path={wide ? item.backdropPath || item.posterPath : item.posterPath || item.backdropPath}
                 size={wide && !playlist ? "w500" : "w342"} width={wide ? 500 : 342} height={wide ? 281 : 513}
-                fetchPriority="low" fallback={<Film size={20} aria-hidden />} />}
+                fetchPriority="low" deferOffscreen fallback={<Film size={20} aria-hidden />} />}
             </span>
             <span className="flow-caption">
               <strong>{item.title}</strong>

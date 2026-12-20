@@ -15,6 +15,7 @@ import "./platform.css";
 import "./ui-styles.css";
 import { useSiteStyle } from "./siteStyleContext";
 import { BottomNav } from "./BottomNav";
+import { ReleaseNotice } from "../settings/ReleaseNotice";
 import { TopBar } from "./TopBar";
 
 const DESKTOP_QUERY = window.matchMedia("(min-width: 1024px)");
@@ -119,7 +120,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             {pickerOpen ? null : children}
           </motion.main>
         </div>
-        {!isDesktop && !isTheater && !customHome && <BottomNav />}
+        {!isDesktop && !isTheater && !customHome && uiStyle !== "redline" && <BottomNav />}
+        <ReleaseNotice />
       </div>
       <AnimatePresence>
         {pickerOpen && <WhoIsWatchingGate key="who-is-watching" />}

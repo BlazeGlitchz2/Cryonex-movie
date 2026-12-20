@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { CinemaLounge } from "../components/home/CinemaLounge";
 import { HomeMovieFeed } from "../components/home/HomeMovieFeed";
 import { RepertoryHome } from "../components/home/RepertoryHome";
+import { RedlineHome } from "../components/home/RedlineHome";
 import { DoubleFeatureHome } from "../components/home/DoubleFeatureHome";
 import { CommunityHome } from "../components/home/CommunityHome";
 import { CrossbarHome } from "../components/home/CrossbarHome";
@@ -168,6 +169,7 @@ function HomeExperience() {
         {!useCrossbar && <HomeMovieFeed featured={featuredTitles} />}
       </> : grid,
     };
+    if (doubleFeature === "redline" && section === "home") return <RedlineHome titles={featuredTitles}>{styleProps.children}</RedlineHome>;
     if (doubleFeature) return <DoubleFeatureHome {...styleProps} variant={doubleFeature} />;
     if (community) return <CommunityHome {...styleProps} variant={community} />;
     if (repertory) return <RepertoryHome {...styleProps} variant={repertory} />;

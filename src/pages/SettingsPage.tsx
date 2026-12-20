@@ -226,7 +226,7 @@ function BackdropPicker() {
 }
 
 const UI_UPDATE_ENTRIES = [
-  {id: "redline", title: "Redline", note: "A Persona-inspired graphic look with original ink-cut lettering, a red poster spread and a numbered catalogue."},
+  {id: "redline", title: "Redline", note: "A Persona 5-inspired command menu: angled navigation, a cut-paper feature reel and a numbered catalogue. Use the arrow keys to move and Enter to choose."},
   {id: "softform", title: "Softform", note: "A light neumorphic deck with inset artwork, raised controls and a tactile title selector. The player stays dark around your film."},
 ] as const;
 const sections = [
@@ -392,6 +392,8 @@ export function SettingsPage() {
           <span className="studio-style-preview" data-preview={id} aria-hidden><i /><i /><i /><i /></span>
           <div><h3>{title}</h3><p>{note}</p><Link to={"/?uiPreview=" + id}>Preview {title} <span aria-hidden>↗</span></Link></div>
         </li>)}</ul>
+        <h3>Smoother browsing</h3>
+        <p>On Chromium browsers, offscreen shelf artwork waits until you’re nearer to it. The featured picture still loads first.</p>
       </section>}
       {page === "personal" && <PersonalCinema />}
       {page === "transfer" && <div className="studio-columns studio-transfer">

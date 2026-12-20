@@ -6,6 +6,22 @@ import { tmdbImageUrl } from "../../services/tmdb";
 type TmdbSize = "w342" | "w500" | "w780" | "w1280" | "original";
 
 const STALL_TIMEOUT_MS = 9000;
+const artworkCallbacks = new WeakMap<Element, () => void>();
+let artworkObserver: IntersectionObserver | undefined;
+
+function watchArtwork(image: HTMLImageElement, near: () => void) {
+  artworkObserver ??= new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      artworkCallbacks.get(entry.target)?.();
+      artworkCallbacks.delete(entry.target);
+      artworkObserver?.unobserve(entry.target);
+    }
+  }, { rootMargin: "300px" });
+  artworkCallbacks.set(image, near);
+  artworkObserver.observe(image);
+  return () => { artworkObserver?.unobserve(image); artworkCallbacks.delete(image); };
+}
 
 interface TmdbImageProps {
   path?: string | null;
@@ -17,6 +33,7 @@ interface TmdbImageProps {
   height?: number;
   fetchPriority?: "high" | "low" | "auto";
   transparent?: boolean;
+  deferOffscreen?: boolean;
   fallback?: ReactNode;
 }
 
@@ -30,8 +47,14 @@ function TmdbImageInner({
   height,
   fetchPriority,
   transparent = false,
+  deferOffscreen = false,
   fallback,
 }: TmdbImageProps) {
+  // The native WebView and WebKit keep the established eager paint workaround.
+  const defer = deferOffscreen && typeof window !== "undefined" &&
+    !("__TAURI_INTERNALS__" in window) && typeof IntersectionObserver !== "undefined" &&
+    /(?:Chrome|Chromium)\//.test(navigator.userAgent);
+  const [near, setNear] = useState(false);
   const [downgraded, setDowngraded] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -59,9 +82,15 @@ function TmdbImageInner({
     };
   }, []);
 
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!defer || !img || near || loaded || failed) return;
+    return watchArtwork(img, () => setNear(true));
+  }, [defer, failed, loaded, near]);
+
   // Watchdog for stalled requests that neither load nor emit onError in WKWebView
   useEffect(() => {
-    if (loaded || failed || !base) {
+    if (loaded || failed || !base || (defer && !near)) {
       return;
     }
     const stallTimer = window.setTimeout(() => {
@@ -92,7 +121,7 @@ function TmdbImageInner({
       setFailed(true);
     }, STALL_TIMEOUT_MS);
     return () => window.clearTimeout(stallTimer);
-  }, [loaded, failed, base, attempt, downgraded, src, path, size]);
+  }, [loaded, failed, base, attempt, downgraded, src, path, size, defer, near]);
 
   // Revive failed art when connectivity or tab visibility returns
   useEffect(() => {
@@ -160,11 +189,11 @@ function TmdbImageInner({
       alt={alt}
       width={width}
       height={height}
-      fetchPriority={fetchPriority}
-      loading="eager"
+      fetchPriority={defer ? "low" : fetchPriority}
+      loading={defer ? "lazy" : "eager"}
       decoding={fetchPriority === "high" ? "sync" : "async"}
       draggable={false}
-      style={isKenBurns ? undefined : { transform: "translateZ(0)" }}
+      style={isKenBurns || defer ? undefined : { transform: "translateZ(0)" }}
       onLoad={() => {
         if (retryTimer.current !== null) {
           window.clearTimeout(retryTimer.current);

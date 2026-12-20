@@ -30,7 +30,7 @@ export const UI_STYLES = [
   { id: "y2k", label: "Y2K Media", hint: "Brushed silver, translucent blue glass and a classic desktop-player layout." },
   { id: "mosaic", label: "Mosaic", hint: "A gallery of film stills with an oversized lead and a staggered photo wall." },
   { id: "video-store", label: "Video Store", hint: "Physical-style cases and curated shelves like a neighborhood video shop." },
-  { id: "redline", label: "Redline", hint: "A red-and-ink film poster with cut-paper titles and a selectable weekly shortlist." },
+  { id: "redline", label: "Redline", hint: "A red-and-black command menu with cut-paper titles and an interactive feature reel." },
   { id: "softform", label: "Softform", hint: "A light neumorphic screening deck with sculpted keys and inset artwork." },
   { id: "quick", label: "Quick browse", hint: "A smaller spotlight and denser shelves." },
 ] as const;

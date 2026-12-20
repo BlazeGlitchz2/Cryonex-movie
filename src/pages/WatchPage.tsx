@@ -1,3 +1,5 @@
+import { RedlineMenu } from "../components/shell/RedlineCommands";
+import { useSiteStyle } from "../components/shell/siteStyleContext";
 import { watchReturnPath } from "../components/shared/catalogueUtils";
 import { PlaybackMarker } from "../components/watch/PlaybackMarker";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -86,6 +88,7 @@ function Synopsis({ text }: { text: string }) {
 }
 
 export default function WatchPage() {
+  const redline = useSiteStyle() === "redline";
   const params = useParams<{ id?: string; mediaType?: string }>();
   const location = useLocation();
   const backTo = watchReturnPath(location.state?.from);
@@ -415,6 +418,7 @@ export default function WatchPage() {
           </h1>
         </div>
         <div className="booth-actions">
+          {redline && <RedlineMenu />}
           {details && (
             <button type="button" className="booth-ctl booth-save" aria-pressed={isInWatchlist}
               aria-label={isInWatchlist ? `Remove ${details.title} from My List` : `Add ${details.title} to My List`}
