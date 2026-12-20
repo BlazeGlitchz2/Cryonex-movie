@@ -60,6 +60,8 @@ export const brandIdentities: Record<UIStyle, BrandStyle> = {
     field: "#3b211b",
     edge: "#efa853", highlight: "#fff1c9", radius: 3,
   },
+  redline: { field: "#201316", edge: "#ff4b42", highlight: "#fff4d8", radius: 1 },
+  softform: { field: "#d5e0e1", edge: "#14545b", highlight: "#23363e", radius: 13 },
   quick: {
     field: "#191e24",
     edge: "#ced9eb", highlight: "#fff", radius: 6,

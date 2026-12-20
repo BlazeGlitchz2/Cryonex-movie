@@ -13,11 +13,11 @@ const flows = {
   screening: "posters", horizon: "scenes", journal: "journal", guide: "schedule",
   "cinema-lounge": "rails", crossbar: "crossbar", marquee: "marquee", index: "index",
   "after-hours": "broadcast", orbit: "orbit", y2k: "playlist", mosaic: "mosaic",
-  "video-store": "cases", quick: "quick",
+  "video-store": "cases", redline: "redline", softform: "softform", quick: "quick",
 } as const satisfies Record<UIStyle, string>;
 
 type Layout = (typeof flows)[UIStyle];
-const ledger: readonly Layout[] = ["journal", "schedule", "broadcast", "crossbar", "index", "playlist", "quick"];
+const ledger: readonly Layout[] = ["journal", "schedule", "broadcast", "crossbar", "index", "playlist", "quick", "redline"];
 
 function ResultsRail({ title, label, children }: { title: string; label: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);

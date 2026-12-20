@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { PersonalCinema, ProfileHeader } from "../components/profile/PersonalCinema";
 import { CinemaPassPanel } from "../components/profile/CinemaPassPanel";
 import "./settings.css";
@@ -225,9 +225,13 @@ function BackdropPicker() {
   );
 }
 
+const UI_UPDATE_ENTRIES = [
+  {id: "redline", title: "Redline", note: "A Persona-inspired graphic look with original ink-cut lettering, a red poster spread and a numbered catalogue."},
+  {id: "softform", title: "Softform", note: "A light neumorphic deck with inset artwork, raised controls and a tactile title selector. The player stays dark around your film."},
+] as const;
 const sections = [
   ["personal", "Personalize"], ["transfer", "Transfer"],
-  ["device", "Device"], ["data", "Data"],
+  ["device", "Device"], ["data", "Data"], ["updates", "What’s new"],
 ] as const;
 
 export function SettingsPage() {
@@ -380,6 +384,15 @@ export function SettingsPage() {
           </button>
         ))}
       </nav>
+      {page === "updates" && <section className="studio-updates" aria-labelledby="double-feature-update">
+        <p className="update-kicker">Patch notes · Appearance</p>
+        <h2 id="double-feature-update">Two new ways to browse</h2>
+        <p>Preview either look in your cinema. Nothing changes for your profile until you apply it.</p>
+        <ul>{UI_UPDATE_ENTRIES.map(({id, title, note}) => <li key={id}>
+          <span className="studio-style-preview" data-preview={id} aria-hidden><i /><i /><i /><i /></span>
+          <div><h3>{title}</h3><p>{note}</p><Link to={"/?uiPreview=" + id}>Preview {title} <span aria-hidden>↗</span></Link></div>
+        </li>)}</ul>
+      </section>}
       {page === "personal" && <PersonalCinema />}
       {page === "transfer" && <div className="studio-columns studio-transfer">
         <aside>

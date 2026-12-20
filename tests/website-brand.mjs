@@ -17,7 +17,7 @@ test("all looks restyle the original Cryonex artwork without replacing its silho
     assert.match(svg,/<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
     assert.doesNotMatch(svg,/<script|<image|href=|<foreignObject/i);
   }
-  assert.equal(tones.size,14);
+  assert.equal(tones.size,16);
   assert.equal(brandIdentities.screening.edge,"#8ee6f7");
-  assert.equal(icons.size,14);
+  assert.equal(icons.size,16);
 });

@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { CinemaLounge } from "../components/home/CinemaLounge";
 import { HomeMovieFeed } from "../components/home/HomeMovieFeed";
 import { RepertoryHome } from "../components/home/RepertoryHome";
+import { DoubleFeatureHome } from "../components/home/DoubleFeatureHome";
 import { CommunityHome } from "../components/home/CommunityHome";
 import { CrossbarHome } from "../components/home/CrossbarHome";
 import { homeSections, useHomeCatalogue } from "../components/home/useHomeCatalogue";
@@ -123,7 +124,8 @@ function HomeExperience() {
   const useCrossbar = style === "crossbar";
   const repertory = isRepertoryStyle(style) ? style : null;
   const community = isCommunityStyle(style) ? style : null;
-  const customHome = useCrossbar || useLounge || repertory !== null || community !== null;
+  const doubleFeature = style === "softform" || style === "redline" ? style : null;
+  const customHome = doubleFeature !== null || useCrossbar || useLounge || repertory !== null || community !== null;
   const onSectionChange = (value: HomeSection) => {
     if (section === value) return;
     const next = new URLSearchParams(params);
@@ -166,6 +168,7 @@ function HomeExperience() {
         {!useCrossbar && <HomeMovieFeed featured={featuredTitles} />}
       </> : grid,
     };
+    if (doubleFeature) return <DoubleFeatureHome {...styleProps} variant={doubleFeature} />;
     if (community) return <CommunityHome {...styleProps} variant={community} />;
     if (repertory) return <RepertoryHome {...styleProps} variant={repertory} />;
     return useCrossbar ? <CrossbarHome {...styleProps} /> : <CinemaLounge {...styleProps} />;

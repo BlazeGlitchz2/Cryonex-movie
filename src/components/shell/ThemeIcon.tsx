@@ -29,6 +29,8 @@ const themedIcons: Record<Exclude<UIStyle, "y2k">, Family> = {
   orbit: [Compass, CirclePlay, Monitor, Sparkles, BookmarkCheck, Telescope, SlidersHorizontal],
   mosaic: [Wallpaper, Aperture, Video, PanelsTopLeft, FolderHeart, Search, SlidersHorizontal],
   "video-store": [Box, CassetteTape, Tv, Clapperboard, LibraryBig, ScanSearch, Settings2],
+  redline: [Clapperboard, Film, ListVideo, SquarePlay, BookMarked, ScanSearch, SlidersHorizontal],
+  softform: [CirclePlay, Aperture, Tv, Disc, FolderHeart, Search, Settings2],
   quick: [CircleDot, Play, Monitor, SquarePlay, Bookmark, Search, ListFilter],
 };
 
