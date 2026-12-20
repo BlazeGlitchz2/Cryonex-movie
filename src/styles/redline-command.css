@@ -176,3 +176,8 @@ html[data-site-theme=redline] .studio-tabs button[aria-current] { transform:skew
   .red-stack-label strong { font-size:2rem; }
   .red-selector { gap:.15rem; }
 }
+@media(max-width:660px) {
+  /* The preview controls reserve their own space; keep the home mast out of it. */
+  html[data-site-theme=redline] .cx-live-look ~ .scope-mast[data-bleed=true] { position:relative; inset:auto; }
+  html[data-site-theme=redline] .cx-live-look ~ #canvas-scroll .red-home { padding-top:0; }
+}
